@@ -19,6 +19,7 @@ import org.rnote.android.editor.EditorSettings
 import org.rnote.android.editor.EditorState
 import org.rnote.android.model.RnoteError
 import org.rnote.android.ui.RnoteApp
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     private val editorModel: EditorViewModel by viewModels()
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
         get() = this::state.isInitialized
 
     private lateinit var settings: EditorSettings
+    private var pendingFit = false
     private lateinit var openDocumentLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var saveDocumentLauncher: ActivityResultLauncher<String>
 
@@ -43,6 +45,15 @@ class MainActivity : ComponentActivity() {
         if (!editorModel.settingsLoaded) {
             settings.loadInto(state)
             editorModel.settingsLoaded = true
+        }
+        if (!editorModel.recoveryChecked) {
+            editorModel.recoveryChecked = true
+            val recovery = File(filesDir, EditorState.AUTOSAVE_FILE_NAME)
+            if (recovery.isFile) {
+                runCatching { state.restoreRecovery(recovery) }
+                    .onSuccess { pendingFit = true }
+                    .onFailure { recovery.delete() }
+            }
         }
 
         openDocumentLauncher =
@@ -76,6 +87,10 @@ class MainActivity : ComponentActivity() {
                     state = state,
                     onCanvasView = {
                         canvasView = it
+                        if (pendingFit) {
+                            pendingFit = false
+                            it.fitContent()
+                        }
                         drainAutomation()
                     },
                     onOpenDocument = {
@@ -85,12 +100,24 @@ class MainActivity : ComponentActivity() {
                     },
                     onSaveDocument = { saveDocumentLauncher.launch(documentName()) },
                     onPersistInputMode = settings::saveInputMode,
-                    onExit = { finish() },
+                    onExit = {
+                        state.discardRecovery()
+                        finish()
+                    },
                 )
             }
         }
         current = this
         drainAutomation()
+    }
+
+    override fun onStop() {
+        if (this::state.isInitialized && state.document.dirty) {
+            runCatching {
+                state.writeRecovery(File(filesDir, EditorState.AUTOSAVE_FILE_NAME))
+            }
+        }
+        super.onStop()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

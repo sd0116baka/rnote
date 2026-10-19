@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
@@ -19,6 +20,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.rnote.android.canvas.CanvasView
+import org.rnote.android.editor.EditorState
 import org.rnote.android.editor.InputMode
 import org.rnote.android.editor.Tool
 import java.io.File
@@ -47,6 +49,7 @@ class EditorBehaviorTest {
         instrumentation.targetContext
             .getSharedPreferences("rnote-editor", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        File(instrumentation.targetContext.filesDir, EditorState.AUTOSAVE_FILE_NAME).delete()
     }
 
     @After
@@ -442,6 +445,23 @@ class EditorBehaviorTest {
         var after = ""
         scenario.onActivity { after = it.canvasView!!.cameraDescription() }
         assertEquals("The camera must survive recreation", before, after)
+    }
+
+    @Test
+    fun unsavedWorkIsRecoveredAfterTheAppStops() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 300f to 200f))
+        assertEquals(1, elementCount())
+
+        // Leaving the foreground writes the recovery copy.
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.close()
+
+        launchEditor()
+        assertEquals("Unsaved work must be recovered", 1, elementCount())
+        val state = runCommand(JSONObject().put("type", "state"))
+        assertTrue("Recovered work must count as unsaved", state.getBoolean("dirty"))
+        assertFalse("A recovered document starts with no history", state.getBoolean("canUndo"))
     }
 
     @Test

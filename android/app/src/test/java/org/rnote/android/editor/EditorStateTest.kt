@@ -11,6 +11,7 @@ import org.rnote.android.model.InkPoint
 import org.rnote.android.model.NoteDocument
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 class EditorStateTest {
     private fun points(vararg coordinates: Pair<Float, Float>): List<InkPoint> =
@@ -37,6 +38,56 @@ class EditorStateTest {
 
         assertTrue(state.redo())
         assertEquals(1, state.document.elements.size)
+    }
+
+    @Test
+    fun recoveryCopyRestoresUnsavedWorkAndStaysDirty() {
+        val directory = createTempDir()
+        try {
+            val file = File(directory, EditorState.AUTOSAVE_FILE_NAME)
+            val state = EditorState()
+            state.addStroke(points(0f to 0f, 100f to 0f))
+            assertTrue(state.document.dirty)
+
+            state.writeRecovery(file)
+            assertTrue(file.isFile)
+            assertTrue("Writing a recovery copy must not save the document", state.document.dirty)
+
+            val restored = EditorState()
+            restored.restoreRecovery(file)
+            assertEquals(1, restored.document.elements.size)
+            assertTrue("Recovered work is unsaved", restored.document.dirty)
+            assertFalse(restored.canUndo)
+
+            restored.discardRecovery()
+            assertFalse("A discard must remove the recovery copy", file.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun savingOrReplacingTheDocumentDropsTheRecoveryCopy() {
+        val directory = createTempDir()
+        try {
+            val file = File(directory, EditorState.AUTOSAVE_FILE_NAME)
+            val state = EditorState()
+            state.addStroke(points(0f to 0f, 100f to 0f))
+            state.writeRecovery(file)
+            assertTrue(file.isFile)
+
+            val target = File(directory, "saved.rnote")
+            state.saveTo(target)
+            assertFalse("A save must drop the recovery copy", file.exists())
+            assertFalse(state.document.dirty)
+
+            state.addStroke(points(0f to 10f, 100f to 10f))
+            state.writeRecovery(file)
+            state.newDocument()
+            assertFalse("A new document must drop the recovery copy", file.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 
     @Test

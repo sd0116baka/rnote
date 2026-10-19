@@ -186,6 +186,7 @@ object EditorAutomation {
             .put("inputMode", state.inputMode.name)
             .put("zoom", (zoom ?: 1f).toDouble())
             .put("documentRevision", state.document.revision)
+            .put("dirty", state.document.dirty)
             .put("nativeCoreAvailable", NativeCore.isAvailable())
             .put("nativeCoreVersion", NativeCore.version())
     }

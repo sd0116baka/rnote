@@ -10,4 +10,5 @@ import org.rnote.android.editor.EditorState
 class EditorViewModel : ViewModel() {
     val state = EditorState()
     var settingsLoaded = false
+    var recoveryChecked = false
 }

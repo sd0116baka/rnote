@@ -214,6 +214,11 @@ class NoteDocument {
         notifyPersisted()
     }
 
+    /** Marks the content as unsaved, for example after a recovery load. */
+    fun markDirty() {
+        dirty = true
+    }
+
     /** Marks the current content as persisted after a stream save. */
     fun markSaved() {
         notifyPersisted()

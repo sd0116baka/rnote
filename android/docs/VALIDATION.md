@@ -3,6 +3,8 @@
 日期：2026-10-19。验证范围：Debug 构建、Android 平板模拟器。
 本记录区分模拟器结果与真机结果。模拟器输入不等于真机手写笔验证。
 
+验证期间模拟器出现 2 次系统服务无响应。重启模拟器并关闭窗口动画后，完整 19 项设备测试一次通过（54 秒）。
+
 ## 环境
 
 | 项目 | 值 |
@@ -22,7 +24,7 @@
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
 - 大小：15,771,210 字节
-- SHA-256：`5d83475b50a934689e5c1a62dfc81e5b6d83055864009d107dbf623eb6236b6d`
+- SHA-256：`a696cf55523ce4249964cfe97851c147da86ee53913daac1eeabfcf9b5c421e0`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -33,7 +35,7 @@ cd android
 ```
 
 - `BUILD SUCCESSFUL`。
-- JVM 单元测试 27 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、流式保存/打开；Camera 与 InputPolicy。
+- JVM 单元测试 30 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开；Camera 与 InputPolicy。
 
 ## 设备测试
 
@@ -42,10 +44,10 @@ adb -s emulator-5556 install -r app/build/outputs/apk/androidTest/debug/app-debu
 adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-结果：16 项全部通过（`OK (16 tests)`）。
+结果：19 项全部通过（`OK (19 tests)`）。
 
 - `NativeCoreTest`（5 项）：JNI 库加载、版本、三种建模模式、笔迹显示列表、颜色、200 次分配/释放无崩溃。
-- `EditorBehaviorTest`（11 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；有未保存改动时返回键不结束 Activity。
+- `EditorBehaviorTest`（14 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复。
 
 ## 端到端验证
 
@@ -65,6 +67,9 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 旋转保留视图 | 缩放到 5.78 后旋转为竖屏 | 旋转前后 `zoom` 都是 5.78 |
 | 视图设备测试 | `viewSurvivesConfigurationChange` | 平移并缩放后重建 Activity，`cameraDescription()` 完全一致 |
 | 自动化视图一致 | 设备测试 `automationNewAndOpenFitTheViewLikeTheUi` | 自动化 `new` / `open` 与界面一样重新适配视图 |
+| 后台恢复 | 画 1 笔后按 HOME，`am kill` 杀进程，再启动 | 启动前存在 `files/autosave.rnote`；重启后恢复 1 个对象、`dirty=true`、无历史 |
+| 恢复副本清理 | 恢复后执行显式保存，再列出 `files/` | `autosave.rnote` 被删除；`dirty=false` |
+| 恢复设备测试 | `unsavedWorkIsRecoveredAfterTheAppStops` | 停止前台后重新启动，未保存内容恢复 |
 | 界面重建保留文档 | 设备测试 `ActivityScenario.recreate()` | 文档、对象数与修订号不变；`canUndo=true` |
 | 新建确认 | 画 1 笔后点击 `New` | 显示 `Discard changes?`；`Cancel` 保留 1 笔；`Discard` 清空 |
 | 返回键保护 | 画 1 笔后按返回键 | 显示 `Discard changes?`；`Cancel` 后仍为 1 个对象且可撤销 |

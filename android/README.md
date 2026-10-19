@@ -15,6 +15,7 @@
 - 撤销、重做，最多 99 步；平移、缩放和切换工具不写入历史。
 - 旋转、分屏和窗口尺寸变化时保留当前文档、视图位置与撤销历史。
 - 有未保存改动时按返回键先询问；确认后才离开应用。
+- 应用进入后台时写入恢复副本。进程被系统回收后再次打开会恢复未保存内容，并标记为未保存。显式保存、打开或新建会删除该副本。
 - 单指平移，双指捏合缩放，`Fit canvas` 回到适合视图。
 - 默认输入模式与 iPad 版一致：**手指移动画布，手写笔使用当前工具绘制**。
 - 右侧参数栏：笔宽预设 2 / 8 / 16，滑杆 0.1–32；8 个颜色色块。
@@ -23,7 +24,7 @@
 - 打开旧版文件（0.5 至 0.15），读取时自动升级格式。
 - 保存时同时写入 `android_title` 与 `ipad_title`；iPad 版可读取同一标题。
 
-暂不支持：文本输入、位图 / 矢量图编辑与显示（保留原始 JSON，显示橙色占位）、形状工具、PDF 导入导出、文档标签页、自动保存、笔音效。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
+暂不支持：文本输入、位图 / 矢量图编辑与显示（保留原始 JSON，显示橙色占位）、形状工具、PDF 导入导出、文档标签页、笔音效。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
 
 ## 输入模式
 
@@ -111,10 +112,10 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 ## 测试
 
 ```sh
-./gradlew :app:testDebugUnitTest            # 27 项 JVM 单元测试
+./gradlew :app:testDebugUnitTest            # 30 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 16 项
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 19 项
 ```
 
 有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。

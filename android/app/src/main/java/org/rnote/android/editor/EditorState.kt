@@ -6,6 +6,7 @@ import org.rnote.android.core.NativeCore
 import org.rnote.android.model.Element
 import org.rnote.android.model.InkPoint
 import org.rnote.android.model.NoteDocument
+import org.rnote.android.model.RnoteFile
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -16,6 +17,10 @@ import java.io.OutputStream
  * does not change the document rules.
  */
 class EditorState {
+    companion object {
+        const val AUTOSAVE_FILE_NAME = "autosave.rnote"
+    }
+
     var document: NoteDocument = NoteDocument()
         private set
     var tool: Tool = Tool.PEN
@@ -111,6 +116,37 @@ class EditorState {
         notifyChanged()
     }
 
+    /** Path of the recovery copy, when one exists. */
+    var recoveryFile: File? = null
+        private set
+
+    /**
+     * Writes a recovery copy of unsaved work. It does not change the document
+     * file, the dirty flag or the undo history.
+     */
+    fun writeRecovery(file: File) {
+        RnoteFile.writeAtomically(file, document.encode())
+        recoveryFile = file
+    }
+
+    /** Loads a recovery copy as unsaved work. Undo history starts empty. */
+    fun restoreRecovery(file: File) {
+        val next = NoteDocument()
+        next.decode(file.readBytes())
+        next.markDirty()
+        document = next.also { it.onChanged = { notifyChanged() } }
+        recoveryFile = file
+        eraseCheckpointed = false
+        resetView()
+        notifyChanged()
+    }
+
+    /** Drops the recovery copy after an explicit save, open or discard. */
+    fun discardRecovery() {
+        recoveryFile?.delete()
+        recoveryFile = null
+    }
+
     /** Records the camera after pan, zoom or fit. View changes never touch history. */
     fun recordCamera(offsetX: Float, offsetY: Float, zoom: Float) {
         viewOffsetX = offsetX
@@ -131,6 +167,7 @@ class EditorState {
         }
         eraseCheckpointed = false
         resetView()
+        discardRecovery()
         notifyChanged()
     }
 
@@ -143,6 +180,7 @@ class EditorState {
         document = next.also { it.onChanged = { notifyChanged() } }
         eraseCheckpointed = false
         resetView()
+        discardRecovery()
         notifyChanged()
     }
 
@@ -152,11 +190,13 @@ class EditorState {
         document = next.also { it.onChanged = { notifyChanged() } }
         eraseCheckpointed = false
         resetView()
+        discardRecovery()
         notifyChanged()
     }
 
     fun saveTo(file: File) {
         document.save(file)
+        discardRecovery()
         notifyChanged()
     }
 
@@ -165,6 +205,7 @@ class EditorState {
         stream.write(document.encode())
         stream.flush()
         document.markSaved()
+        discardRecovery()
     }
 
     fun undo(): Boolean {

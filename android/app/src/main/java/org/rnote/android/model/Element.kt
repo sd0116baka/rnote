@@ -1,0 +1,235 @@
+package org.rnote.android.model
+
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.hypot
+
+/**
+ * One entry of the upstream stroke store. The raw JSON is kept exactly as read
+ * so unknown object kinds survive a save. Android renders brush and shape
+ * strokes through the native core and shows a labeled placeholder for object
+ * kinds it cannot draw yet.
+ */
+class Element(
+    raw: JSONObject,
+    layer: Any = JSONObject().put("user_layer", 0),
+    val id: Long = nextId(),
+) {
+    var raw: JSONObject = raw
+        set(value) {
+            field = value
+            rebuild()
+        }
+
+    var layer: Any = layer
+        set(value) {
+            field = value
+            revision++
+        }
+
+    var kind: String = "unknown"
+        private set
+    var supported: Boolean = true
+        private set
+    var strokeWidth: Float = 2f
+        private set
+    var strokeColor: Int = 0xFF000000.toInt()
+        private set
+    var fillColor: Int? = null
+        private set
+    var constantWidth: Boolean = false
+        private set
+    var ink: List<InkPoint> = emptyList()
+        private set
+    var bounds: Bounds = Bounds(0f, 0f, 100f, 40f)
+        private set
+
+    /** Increments whenever geometry or layer changes. Used for render caches. */
+    var revision: Long = 0
+        private set
+
+    init {
+        rebuild()
+    }
+
+    fun rebuild() {
+        revision++
+        ink = emptyList()
+        supported = true
+        kind = raw.keys().asSequence().firstOrNull() ?: "unknown"
+        val body = raw.optJSONObject(kind) ?: JSONObject()
+        val styles = body.optJSONObject("style") ?: JSONObject()
+        val style = styles.optJSONObject("smooth") ?: styles.optJSONObject("rough")
+            ?: styles.optJSONObject("textured") ?: JSONObject()
+        strokeWidth = style.optDouble("stroke_width", 2.0).toFloat()
+        strokeColor = rgba(style.optJSONObject("stroke_color")) ?: 0xFF000000.toInt()
+        fillColor = style.optJSONObject("fill_color")?.let(::rgba)
+        constantWidth = style.optString("pressure_curve", "linear") == "const"
+
+        when (kind) {
+            "brushstroke" -> {
+                ink = readBrushInk(body.optJSONObject("path"))
+                bounds = if (ink.isEmpty()) Bounds(0f, 0f, 1f, 1f)
+                else Bounds.ofPoints(ink).expanded(maxOf(strokeWidth / 2f, 1f))
+            }
+            "shapestroke" -> {
+                val shape = body.optJSONObject("shape") ?: JSONObject()
+                val points = mutableListOf<InkPoint>()
+                collectPoints(shape, points)
+                addShapeExtents(shape, points)
+                bounds = if (points.isEmpty()) Bounds(0f, 0f, 1f, 1f)
+                else Bounds.ofPoints(points).expanded(maxOf(strokeWidth / 2f, 1f))
+            }
+            else -> {
+                val rect = body.optJSONObject("rectangle")
+                val half = rect?.optJSONObject("cuboid")?.optJSONArray("half_extents")
+                val affine = rect?.optJSONArray("affine")
+                if (half != null && half.length() == 2) {
+                    val hx = half.optDouble(0, 50.0).toFloat()
+                    val hy = half.optDouble(1, 20.0).toFloat()
+                    val tx = affine?.takeIf { it.length() == 6 }?.optDouble(4, 0.0)
+                        ?.toFloat() ?: 0f
+                    val ty = affine?.takeIf { it.length() == 6 }?.optDouble(5, 0.0)
+                        ?.toFloat() ?: 0f
+                    bounds = Bounds(tx - hx, ty - hy, tx + hx, ty + hy)
+                } else {
+                    val affine = body.optJSONArray("affine")
+                    val tx = affine?.takeIf { it.length() == 6 }?.optDouble(4, 30.0)
+                        ?.toFloat() ?: 30f
+                    val ty = affine?.takeIf { it.length() == 6 }?.optDouble(5, 20.0)
+                        ?.toFloat() ?: 20f
+                    bounds = Bounds(tx, ty, tx + 100f, ty + 40f)
+                }
+                supported = false
+            }
+        }
+    }
+
+    /** True when the stroke or its placeholder area is close enough to the point. */
+    fun hit(x: Float, y: Float, tolerance: Float): Boolean {
+        val reach = maxOf(strokeWidth / 2f, 1f) + tolerance
+        if (!bounds.expanded(reach).contains(x, y)) return false
+        if (ink.size >= 2) {
+            for (i in 1 until ink.size) {
+                if (distanceToSegment(x, y, ink[i - 1], ink[i]) <= reach) return true
+            }
+            return false
+        }
+        if (ink.size == 1) {
+            return hypot(x - ink[0].x, y - ink[0].y) <= reach
+        }
+        // Shapes and preserved unknown objects fall back to their bounds.
+        return bounds.expanded(tolerance).contains(x, y)
+    }
+
+    companion object {
+        private var ids = 0L
+        fun nextId(): Long = ++ids
+
+        private fun distanceToSegment(x: Float, y: Float, a: InkPoint, b: InkPoint): Double {
+            val dx = b.x - a.x
+            val dy = b.y - a.y
+            val lengthSquared = dx * dx + dy * dy
+            if (lengthSquared <= 0.0001f) return hypot((x - a.x).toDouble(), (y - a.y).toDouble())
+            val t = (((x - a.x) * dx + (y - a.y) * dy) / lengthSquared).coerceIn(0f, 1f)
+            return hypot((x - (a.x + t * dx)).toDouble(), (y - (a.y + t * dy)).toDouble())
+        }
+
+        private fun readPoint(json: JSONObject?): InkPoint? {
+            val pos = json?.optJSONArray("pos") ?: return null
+            if (pos.length() < 2) return null
+            return InkPoint(
+                pos.optDouble(0, 0.0).toFloat(),
+                pos.optDouble(1, 0.0).toFloat(),
+                json.optDouble("pressure", 0.5).toFloat().coerceIn(0f, 1f),
+            )
+        }
+
+        private fun readBrushInk(path: JSONObject?): List<InkPoint> {
+            if (path == null) return emptyList()
+            val start = readPoint(path.optJSONObject("start")) ?: return emptyList()
+            val ink = mutableListOf(start)
+            val segments = path.optJSONArray("segments") ?: return ink
+            for (i in 0 until segments.length()) {
+                val segment = segments.optJSONObject(i) ?: continue
+                val key = segment.keys().asSequence().firstOrNull() ?: continue
+                val body = segment.optJSONObject(key) ?: continue
+                val end = readPoint(body.optJSONObject("end")) ?: continue
+                val previous = ink.last()
+                when (key) {
+                    "quadbezto", "cubbezto" -> {
+                        val cp1 = readPoint(body.optJSONObject("cp"))
+                            ?: readPoint(body.optJSONObject("cp1"))
+                            ?: previous
+                        val cp2 = if (key == "cubbezto") readPoint(body.optJSONObject("cp2")) ?: end
+                        else null
+                        for (step in 1..16) {
+                            val t = step / 16.0
+                            val u = 1 - t
+                            val px: Double
+                            val py: Double
+                            if (cp2 == null) {
+                                px = u * u * previous.x + 2 * u * t * cp1.x + t * t * end.x
+                                py = u * u * previous.y + 2 * u * t * cp1.y + t * t * end.y
+                            } else {
+                                px = u * u * u * previous.x + 3 * u * u * t * cp1.x +
+                                    3 * u * t * t * cp2.x + t * t * t * end.x
+                                py = u * u * u * previous.y + 3 * u * u * t * cp1.y +
+                                    3 * u * t * t * cp2.y + t * t * t * end.y
+                            }
+                            val pressure = previous.pressure * (1 - t) + end.pressure * t
+                            ink.add(InkPoint(px.toFloat(), py.toFloat(), pressure.toFloat()))
+                        }
+                    }
+                    else -> ink.add(end)
+                }
+            }
+            return ink
+        }
+
+        /** Collects candidate points so bounds are sensible even for advanced shapes. */
+        private fun collectPoints(value: Any?, out: MutableList<InkPoint>) {
+            when (value) {
+                is JSONObject -> {
+                    for (key in value.keys()) {
+                        collectPoints(value.opt(key), out)
+                    }
+                }
+                is JSONArray -> {
+                    if (value.length() == 2 &&
+                        value.opt(0) is Number && value.opt(1) is Number
+                    ) {
+                        out.add(
+                            InkPoint(
+                                value.optDouble(0, 0.0).toFloat(),
+                                value.optDouble(1, 0.0).toFloat(),
+                                1f,
+                            ),
+                        )
+                    } else {
+                        for (i in 0 until value.length()) collectPoints(value.opt(i), out)
+                    }
+                }
+            }
+        }
+
+        private fun addShapeExtents(shape: JSONObject, points: MutableList<InkPoint>) {
+            val kind = shape.keys().asSequence().firstOrNull() ?: return
+            val body = shape.optJSONObject(kind) ?: return
+            val affine = body.optJSONArray("affine")
+            val tx = affine?.takeIf { it.length() == 6 }?.optDouble(4, 0.0)?.toFloat() ?: 0f
+            val ty = affine?.takeIf { it.length() == 6 }?.optDouble(5, 0.0)?.toFloat() ?: 0f
+            val half = when (kind) {
+                "rect" -> body.optJSONObject("cuboid")?.optJSONArray("half_extents")
+                "ellipse" -> body.optJSONArray("radii")
+                else -> null
+            }
+            if (half != null && half.length() == 2) {
+                val hx = half.optDouble(0, 0.0).toFloat()
+                val hy = half.optDouble(1, 0.0).toFloat()
+                points.add(InkPoint(tx - hx, ty - hy, 1f))
+                points.add(InkPoint(tx + hx, ty + hy, 1f))
+            }
+        }
+    }
+}

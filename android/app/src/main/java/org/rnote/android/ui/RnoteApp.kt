@@ -1,0 +1,343 @@
+package org.rnote.android.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import org.rnote.android.canvas.CanvasView
+import org.rnote.android.editor.EditorState
+import org.rnote.android.editor.InputMode
+import org.rnote.android.editor.Tool
+import java.util.Locale
+
+private val InkColors = listOf(
+    0xFF1B1B1F.toInt(),
+    0xFFE53935.toInt(),
+    0xFFFB8C00.toInt(),
+    0xFFFDD835.toInt(),
+    0xFF43A047.toInt(),
+    0xFF1E88E5.toInt(),
+    0xFF8E24AA.toInt(),
+    0xFFFFFFFF.toInt(),
+)
+
+private val WidthPresets = listOf(2f, 8f, 16f)
+
+/** Immutable view of the editor that changes when [EditorState.revision] changes. */
+private data class EditorSnapshot(
+    val revision: Long,
+    val name: String,
+    val dirty: Boolean,
+    val tool: Tool,
+    val inkColor: Int,
+    val inkWidth: Float,
+    val inputMode: InputMode,
+    val canUndo: Boolean,
+    val canRedo: Boolean,
+)
+
+@Composable
+fun RnoteApp(
+    state: EditorState,
+    onCanvasView: (CanvasView) -> Unit,
+    onOpenDocument: () -> Unit,
+    onSaveDocument: () -> Unit,
+    onPersistInputMode: (InputMode) -> Unit,
+) {
+    var revision by remember(state) { mutableLongStateOf(state.revision) }
+    DisposableEffect(state) {
+        val listener: () -> Unit = { revision = state.revision }
+        state.addListener(listener)
+        onDispose { state.removeListener(listener) }
+    }
+
+    var showSettings by remember { mutableStateOf(false) }
+    var showNewConfirm by remember { mutableStateOf(false) }
+    val canvas = remember { mutableStateOf<CanvasView?>(null) }
+
+    val snapshot = EditorSnapshot(
+        revision = revision,
+        name = state.document.file?.name ?: "${state.document.title}.rnote",
+        dirty = state.document.dirty,
+        tool = state.tool,
+        inkColor = state.inkColor,
+        inkWidth = state.inkWidth,
+        inputMode = state.inputMode,
+        canUndo = state.canUndo,
+        canRedo = state.canRedo,
+    )
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            EditorHeader(
+                snapshot = snapshot,
+                onNew = {
+                    if (snapshot.dirty) {
+                        showNewConfirm = true
+                    } else {
+                        state.newDocument()
+                        canvas.value?.invalidateDocument()
+                        canvas.value?.fitContent()
+                    }
+                },
+                onOpen = onOpenDocument,
+                onSave = onSaveDocument,
+                onSettings = { showSettings = true },
+            )
+            Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                AndroidView(
+                    factory = { context ->
+                        CanvasView(context, state).also {
+                            canvas.value = it
+                            onCanvasView(it)
+                        }
+                    },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+                ParameterPanel(
+                    snapshot = snapshot,
+                    onWidth = state::setInkWidth,
+                    onColor = state::setInkColor,
+                    modifier = Modifier.width(168.dp).fillMaxHeight(),
+                )
+            }
+            EditorToolbar(
+                snapshot = snapshot,
+                onTool = state::setTool,
+                onUndo = { state.undo() },
+                onRedo = { state.redo() },
+                onFit = { canvas.value?.fitContent() },
+            )
+        }
+    }
+
+    if (showSettings) {
+        SettingsDialog(
+            inputMode = snapshot.inputMode,
+            onSelect = { mode ->
+                state.setInputMode(mode)
+                onPersistInputMode(mode)
+            },
+            onClose = { showSettings = false },
+        )
+    }
+    if (showNewConfirm) {
+        AlertDialog(
+            onDismissRequest = { showNewConfirm = false },
+            title = { Text("Discard changes?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showNewConfirm = false
+                        state.newDocument()
+                        canvas.value?.invalidateDocument()
+                        canvas.value?.fitContent()
+                    },
+                ) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewConfirm = false }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun EditorHeader(
+    snapshot: EditorSnapshot,
+    onNew: () -> Unit,
+    onOpen: () -> Unit,
+    onSave: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (snapshot.dirty) "${snapshot.name} •" else snapshot.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onNew) { Text("New") }
+            TextButton(onClick = onOpen) { Text("Open") }
+            TextButton(onClick = onSave) { Text("Save") }
+            TextButton(onClick = onSettings) { Text("Settings") }
+        }
+    }
+}
+
+@Composable
+private fun ParameterPanel(
+    snapshot: EditorSnapshot,
+    onWidth: (Float) -> Unit,
+    onColor: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Width", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (width in WidthPresets) {
+                    val selected = snapshot.inkWidth == width
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outline,
+                                shape = MaterialTheme.shapes.small,
+                            )
+                            .clickable { onWidth(width) }
+                            .padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(width.toInt().toString())
+                    }
+                }
+            }
+            Slider(
+                value = snapshot.inkWidth,
+                onValueChange = onWidth,
+                valueRange = 0.1f..32f,
+            )
+            Text(String.format(Locale.US, "%.1f", snapshot.inkWidth))
+
+            Text("Color", style = MaterialTheme.typography.labelLarge)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (row in InkColors.chunked(4)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (color in row) {
+                            val selected = snapshot.inkColor == color
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(color))
+                                    .border(
+                                        width = if (selected) 3.dp else 1.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outline,
+                                        shape = CircleShape,
+                                    )
+                                    .clickable { onColor(color) },
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun EditorToolbar(
+    snapshot: EditorSnapshot,
+    onTool: (Tool) -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onFit: () -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (tool in listOf(Tool.PEN, Tool.MARKER, Tool.ERASER)) {
+                FilterChip(
+                    selected = snapshot.tool == tool,
+                    onClick = { onTool(tool) },
+                    label = { Text(toolLabel(tool)) },
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            TextButton(onClick = onUndo, enabled = snapshot.canUndo) { Text("Undo") }
+            TextButton(onClick = onRedo, enabled = snapshot.canRedo) { Text("Redo") }
+            Spacer(modifier = Modifier.weight(1f))
+            TextButton(onClick = onFit) { Text("Fit canvas") }
+        }
+    }
+}
+
+@Composable
+private fun SettingsDialog(
+    inputMode: InputMode,
+    onSelect: (InputMode) -> Unit,
+    onClose: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Input") },
+        text = {
+            Column {
+                for (mode in InputMode.entries) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(mode) }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = inputMode == mode, onClick = { onSelect(mode) })
+                        Text(inputModeLabel(mode))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+    )
+}
+
+private fun toolLabel(tool: Tool): String = when (tool) {
+    Tool.PEN -> "Pen"
+    Tool.MARKER -> "Marker"
+    Tool.ERASER -> "Eraser"
+    Tool.HAND -> "Hand"
+}
+
+private fun inputModeLabel(mode: InputMode): String = when (mode) {
+    InputMode.FINGER_PAN_PENCIL_DRAW -> "Finger: Pan · Pencil: Draw"
+    InputMode.FINGER_AND_PENCIL_DRAW -> "Finger & Pencil: Draw"
+}

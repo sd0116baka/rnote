@@ -1,0 +1,205 @@
+package org.rnote.android.editor
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.rnote.android.core.NativeCore
+import org.rnote.android.model.Element
+import org.rnote.android.model.InkPoint
+import org.rnote.android.model.NoteDocument
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+
+/**
+ * Editor state shared by the Compose shell, the canvas and the automation
+ * entry point. The canvas and automation call these same methods, so input
+ * does not change the document rules.
+ */
+class EditorState {
+    var document: NoteDocument = NoteDocument()
+        private set
+    var tool: Tool = Tool.PEN
+        private set
+    var previousTool: Tool = Tool.PEN
+        private set
+    var inkColor: Int = 0xFF1B1B1F.toInt()
+        private set
+    var inkWidth: Float = 2f
+        private set
+    var brushStyle: String = "smooth"
+        private set
+    var pressureCurve: String = "linear"
+        private set
+    var inputMode: InputMode = InputMode.FINGER_PAN_PENCIL_DRAW
+        private set
+    var revision: Long = 0
+        private set
+
+    private var eraseCheckpointed = false
+    private val listeners = LinkedHashSet<() -> Unit>()
+
+    val canUndo: Boolean get() = document.canUndo
+    val canRedo: Boolean get() = document.canRedo
+
+    init {
+        document.onChanged = { notifyChanged() }
+    }
+
+    fun addListener(listener: () -> Unit) {
+        listeners.add(listener)
+    }
+
+    fun removeListener(listener: () -> Unit) {
+        listeners.remove(listener)
+    }
+
+    fun notifyChanged() {
+        revision++
+        listeners.toList().forEach { it() }
+    }
+
+    fun setTool(next: Tool) {
+        if (tool == next) return
+        previousTool = tool
+        tool = next
+        eraseCheckpointed = false
+        notifyChanged()
+    }
+
+    fun setInkColor(color: Int) {
+        if (inkColor == color) return
+        inkColor = color
+        notifyChanged()
+    }
+
+    fun setInkWidth(width: Float) {
+        val clamped = width.coerceIn(0.1f, 32f)
+        if (inkWidth == clamped) return
+        inkWidth = clamped
+        notifyChanged()
+    }
+
+    fun setBrushStyle(style: String) {
+        if (brushStyle == style) return
+        brushStyle = style
+        notifyChanged()
+    }
+
+    fun setPressureCurve(curve: String) {
+        if (pressureCurve == curve) return
+        pressureCurve = curve
+        notifyChanged()
+    }
+
+    fun setTitle(title: String) {
+        if (document.title == title) return
+        document.title = title
+        notifyChanged()
+    }
+
+    fun setInputMode(mode: InputMode) {
+        if (inputMode == mode) return
+        inputMode = mode
+        notifyChanged()
+    }
+
+    fun newDocument(title: String = "Untitled") {
+        document = NoteDocument().also {
+            it.title = title
+            it.onChanged = { notifyChanged() }
+        }
+        eraseCheckpointed = false
+        notifyChanged()
+    }
+
+    fun open(stream: InputStream, displayName: String? = null) {
+        val next = NoteDocument()
+        next.decode(stream.readBytes())
+        if (!displayName.isNullOrBlank()) {
+            next.title = displayName.removeSuffix(".rnote")
+        }
+        document = next.also { it.onChanged = { notifyChanged() } }
+        eraseCheckpointed = false
+        notifyChanged()
+    }
+
+    fun loadFrom(file: File) {
+        val next = NoteDocument()
+        next.load(file)
+        document = next.also { it.onChanged = { notifyChanged() } }
+        eraseCheckpointed = false
+        notifyChanged()
+    }
+
+    fun saveTo(file: File) {
+        document.save(file)
+        notifyChanged()
+    }
+
+    /** Saves through a document-provider stream; the caller owns the stream. */
+    fun save(stream: OutputStream) {
+        stream.write(document.encode())
+        stream.flush()
+        document.markSaved()
+    }
+
+    fun undo(): Boolean {
+        val changed = document.undo()
+        notifyChanged()
+        return changed
+    }
+
+    fun redo(): Boolean {
+        val changed = document.redo()
+        notifyChanged()
+        return changed
+    }
+
+    /**
+     * Commits a stroke through the same path the canvas uses: upstream stroke
+     * modeling first, then one document checkpoint.
+     */
+    fun addStroke(points: List<InkPoint>, toolOverride: Tool? = null): Element? {
+        if (points.isEmpty()) return null
+        val usedTool = toolOverride ?: tool
+        val marker = usedTool == Tool.MARKER
+        val element = NoteDocument.brush(
+            points,
+            inkColor,
+            inkWidth,
+            marker = marker,
+            styleName = if (marker) "smooth" else brushStyle,
+            curve = pressureCurve,
+        )
+        val samples = JSONArray()
+        points.forEach { samples.put(it.toJson().put("time", it.time)) }
+        val modeled = NativeCore.buildPath(samples, 2)
+        if (modeled != null && modeled.optJSONArray("segments") != null) {
+            val raw = JSONObject(element.raw.toString())
+            raw.getJSONObject("brushstroke").put("path", JSONObject(modeled.toString()))
+            element.raw = raw
+        }
+        document.add(element)
+        return element
+    }
+
+    fun beginEraseGesture() {
+        eraseCheckpointed = false
+    }
+
+    /** Removes every stroke under the pointer. One checkpoint per gesture. */
+    fun eraseAt(x: Float, y: Float, tolerance: Float): Boolean {
+        val hits = document.elements.filter { it.hit(x, y, tolerance) }
+        if (hits.isEmpty()) return false
+        if (!eraseCheckpointed) {
+            document.checkpoint()
+            eraseCheckpointed = true
+        }
+        document.removeAll(hits, checkpoint = false)
+        return true
+    }
+
+    fun endEraseGesture() {
+        eraseCheckpointed = false
+    }
+}

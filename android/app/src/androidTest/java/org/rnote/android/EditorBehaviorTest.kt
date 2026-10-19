@@ -1,0 +1,405 @@
+package org.rnote.android
+
+import android.content.Context
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rnote.android.canvas.CanvasView
+import org.rnote.android.editor.InputMode
+import org.rnote.android.editor.Tool
+import java.io.File
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * Emulator checks for the input and document contract. Stylus events are
+ * synthesized with TOOL_TYPE_STYLUS; this verifies the code path, not a real
+ * pen's latency, pressure or palm rejection.
+ */
+@RunWith(AndroidJUnit4::class)
+class EditorBehaviorTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private lateinit var scenario: ActivityScenario<MainActivity>
+    private lateinit var activity: MainActivity
+    private lateinit var canvas: CanvasView
+
+    private class Session(
+        val scenario: ActivityScenario<MainActivity>,
+        val activity: MainActivity,
+        val canvas: CanvasView,
+    )
+
+    @Before
+    fun clearPreferences() {
+        instrumentation.targetContext
+            .getSharedPreferences("rnote-editor", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+    }
+
+    @After
+    fun closeEditor() {
+        if (::scenario.isInitialized) scenario.close()
+    }
+
+    private fun launchEditor(): Session {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        val canvasRef = AtomicReference<CanvasView?>()
+        val activityRef = AtomicReference<MainActivity?>()
+        val deadline = SystemClock.uptimeMillis() + 15_000
+        while (canvasRef.get() == null && SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity { activity ->
+                activityRef.set(activity)
+                canvasRef.set(activity.canvasView)
+            }
+            if (canvasRef.get() == null) Thread.sleep(50)
+        }
+        activity = activityRef.get() ?: error("Activity did not start")
+        canvas = canvasRef.get() ?: error("Canvas did not attach")
+        return Session(scenario, activity, canvas)
+    }
+
+    private fun onMain(block: () -> Unit) {
+        instrumentation.runOnMainSync(block)
+    }
+
+    private fun elementCount(): Int {
+        var count = -1
+        scenario.onActivity { count = it.state.document.elements.size }
+        return count
+    }
+
+    private fun documentRevision(): Long {
+        var revision = -1L
+        scenario.onActivity { revision = it.state.document.revision }
+        return revision
+    }
+
+    private fun runCommand(command: JSONObject): JSONObject {
+        val result = AtomicReference<JSONObject>()
+        scenario.onActivity { result.set(it.applyAutomationCommand(command)) }
+        return result.get()
+    }
+
+    private fun strokeCommand(vararg points: Pair<Float, Float>): JSONObject {
+        val array = JSONArray()
+        for ((x, y) in points) array.put(JSONArray().put(x.toDouble()).put(y.toDouble()))
+        return JSONObject().put("type", "stroke").put("points", array)
+    }
+
+    private fun pointer(
+        toolType: Int,
+        x: Float,
+        y: Float,
+        pressure: Float = 0.7f,
+    ): Pair<Array<MotionEvent.PointerProperties>, Array<MotionEvent.PointerCoords>> {
+        val properties = arrayOf(MotionEvent.PointerProperties().apply {
+            id = 0
+            this.toolType = toolType
+        })
+        val coordinates = arrayOf(MotionEvent.PointerCoords().apply {
+            this.x = x
+            this.y = y
+            this.pressure = pressure
+            this.size = 1f
+        })
+        return properties to coordinates
+    }
+
+    private fun stylusStroke(points: List<Pair<Float, Float>>, pressure: Float = 0.7f) {
+        val start = SystemClock.uptimeMillis()
+        val source = InputDevice.SOURCE_STYLUS
+        var index = 0
+        for ((x, y) in points) {
+            val (properties, coordinates) = pointer(MotionEvent.TOOL_TYPE_STYLUS, x, y, pressure)
+            val action = when (index) {
+                0 -> MotionEvent.ACTION_DOWN
+                points.lastIndex -> MotionEvent.ACTION_UP
+                else -> MotionEvent.ACTION_MOVE
+            }
+            val event = MotionEvent.obtain(
+                start,
+                start + index * 16L,
+                action,
+                1,
+                properties,
+                coordinates,
+                0,
+                0,
+                1f,
+                1f,
+                0,
+                0,
+                source,
+                0,
+            )
+            onMain { canvas.dispatchTouchEvent(event) }
+            event.recycle()
+            index++
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+    }
+
+    private fun fingerStroke(fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        stylusStrokeWithTool(
+            MotionEvent.TOOL_TYPE_FINGER,
+            InputDevice.SOURCE_TOUCHSCREEN,
+            listOf(fromX to fromY, (fromX + toX) / 2f to (fromY + toY) / 2f, toX to toY),
+        )
+    }
+
+    private fun stylusStrokeWithTool(
+        toolType: Int,
+        source: Int,
+        points: List<Pair<Float, Float>>,
+    ) {
+        val start = SystemClock.uptimeMillis()
+        points.forEachIndexed { index, (x, y) ->
+            val (properties, coordinates) = pointer(toolType, x, y, 0.5f)
+            val action = when (index) {
+                0 -> MotionEvent.ACTION_DOWN
+                points.lastIndex -> MotionEvent.ACTION_UP
+                else -> MotionEvent.ACTION_MOVE
+            }
+            val event = MotionEvent.obtain(
+                start, start + index * 16L, action, 1, properties, coordinates,
+                0, 0, 1f, 1f, 0, 0, source, 0,
+            )
+            onMain { canvas.dispatchTouchEvent(event) }
+            event.recycle()
+        }
+        instrumentation.waitForIdleSync()
+    }
+
+    /** Two-finger pinch with pointer ids 0 and 1. */
+    private fun pinch(fromDistance: Float, toDistance: Float) {
+        val start = SystemClock.uptimeMillis()
+        val centerX = canvas.width / 2f
+        val centerY = canvas.height / 2f
+        fun properties(ids: IntArray) = Array(ids.size) { index ->
+            MotionEvent.PointerProperties().apply {
+                id = ids[index]
+                toolType = MotionEvent.TOOL_TYPE_FINGER
+            }
+        }
+        fun coordinates(ids: IntArray, distance: Float) = Array(ids.size) { index ->
+            MotionEvent.PointerCoords().apply {
+                x = centerX + if (index == 0) -distance / 2f else distance / 2f
+                y = centerY
+                pressure = 0.5f
+                size = 1f
+            }
+        }
+        fun send(action: Int, ids: IntArray, distance: Float, time: Long) {
+            val event = MotionEvent.obtain(
+                start,
+                start + time,
+                action,
+                ids.size,
+                properties(ids),
+                coordinates(ids, distance),
+                0,
+                0,
+                1f,
+                1f,
+                0,
+                0,
+                InputDevice.SOURCE_TOUCHSCREEN,
+                0,
+            )
+            onMain { canvas.dispatchTouchEvent(event) }
+            event.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, intArrayOf(0), fromDistance, 0)
+        send(
+            MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            intArrayOf(0, 1),
+            fromDistance,
+            16,
+        )
+        send(MotionEvent.ACTION_MOVE, intArrayOf(0, 1), toDistance, 32)
+        send(
+            MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            intArrayOf(0, 1),
+            toDistance,
+            48,
+        )
+        send(MotionEvent.ACTION_UP, intArrayOf(0), toDistance, 64)
+        instrumentation.waitForIdleSync()
+    }
+
+    @Test
+    fun stylusDrawsCommitUndoAndRedo() {
+        launchEditor()
+        val before = elementCount()
+        stylusStroke(listOf(600f to 400f, 700f to 420f, 800f to 400f))
+        assertEquals("Stylus stroke should add one object", before + 1, elementCount())
+        assertTrue("Stroke should be undoable", runCommand(JSONObject().put("type", "state"))
+            .getBoolean("canUndo"))
+
+        assertTrue(runCommand(JSONObject().put("type", "undo")).getBoolean("ok"))
+        assertEquals(before, elementCount())
+        assertTrue(runCommand(JSONObject().put("type", "redo")).getBoolean("ok"))
+        assertEquals(before + 1, elementCount())
+    }
+
+    @Test
+    fun fingerPansByDefaultWithoutTouchingTheDocument() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 200f to 150f))
+        val revisionBefore = documentRevision()
+        val worldBefore = AtomicReference<FloatArray>()
+        scenario.onActivity { worldBefore.set(it.canvasView!!.screenToWorld(500f, 500f)) }
+
+        fingerStroke(400f, 400f, 600f, 500f)
+
+        assertEquals("Panning must not add objects", 1, elementCount())
+        assertEquals("Panning must not change document history", revisionBefore, documentRevision())
+        val worldAfter = AtomicReference<FloatArray>()
+        scenario.onActivity { worldAfter.set(it.canvasView!!.screenToWorld(500f, 500f)) }
+        assertNotEquals(
+            "The camera offset must change",
+            worldBefore.get()[0],
+            worldAfter.get()[0],
+            0.01f,
+        )
+    }
+
+    @Test
+    fun fingerDrawsWhenFingerDrawModeIsSelected() {
+        launchEditor()
+        onMain { activity.state.setInputMode(InputMode.FINGER_AND_PENCIL_DRAW) }
+        fingerStroke(500f, 500f, 800f, 600f)
+        assertEquals(1, elementCount())
+    }
+
+    @Test
+    fun twoFingerPinchChangesZoomOnly() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 200f to 150f))
+        val revisionBefore = documentRevision()
+        val zoomBefore = AtomicReference<Float>()
+        scenario.onActivity { zoomBefore.set(it.canvasView!!.zoom()) }
+
+        pinch(fromDistance = 200f, toDistance = 500f)
+
+        val zoomAfter = AtomicReference<Float>()
+        scenario.onActivity { zoomAfter.set(it.canvasView!!.zoom()) }
+        assertTrue(
+            "Pinch must zoom in (before=${zoomBefore.get()}, after=${zoomAfter.get()})",
+            zoomAfter.get() > zoomBefore.get(),
+        )
+        assertEquals("Zooming must not add objects", 1, elementCount())
+        assertEquals("Zooming must not change history", revisionBefore, documentRevision())
+    }
+
+    @Test
+    fun stylusEraserRemovesCommittedStrokeAndUndoRestoresIt() {
+        launchEditor()
+        stylusStroke(listOf(600f to 400f, 700f to 420f, 800f to 400f))
+        assertEquals(1, elementCount())
+
+        onMain { activity.state.setTool(Tool.ERASER) }
+        stylusStroke(listOf(610f to 401f, 700f to 421f))
+        assertEquals("Stylus eraser must remove the stroke", 0, elementCount())
+
+        assertTrue(runCommand(JSONObject().put("type", "undo")).getBoolean("ok"))
+        assertEquals(1, elementCount())
+    }
+
+    @Test
+    fun eraserRemovesStrokesAndUndoRestoresThem() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 300f to 100f))
+        runCommand(strokeCommand(100f to 300f, 300f to 300f))
+        assertEquals(2, elementCount())
+
+        val erased = runCommand(
+            JSONObject().put("type", "erase").put("x", 200).put("y", 100)
+                .put("tolerance", 4),
+        )
+        assertTrue(erased.getBoolean("ok"))
+        assertEquals(1, elementCount())
+
+        runCommand(JSONObject().put("type", "undo"))
+        assertEquals(2, elementCount())
+    }
+
+    @Test
+    fun saveReloadKeepContentEditable() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 200f to 200f))
+        runCommand(strokeCommand(120f to 100f, 220f to 200f))
+        val file = File(instrumentation.targetContext.filesDir, "behavior-test.rnote")
+        file.delete()
+        val saved = runCommand(
+            JSONObject().put("type", "save").put("path", file.absolutePath),
+        )
+        assertTrue(saved.optString("error", "no error"), saved.getBoolean("ok"))
+        assertTrue("The document file must exist", file.isFile && file.length() > 0)
+
+        runCommand(JSONObject().put("type", "new"))
+        assertEquals(0, elementCount())
+        val opened = runCommand(
+            JSONObject().put("type", "open").put("path", file.absolutePath),
+        )
+        assertTrue(opened.optString("error", "no error"), opened.getBoolean("ok"))
+        assertEquals(2, elementCount())
+
+        // The reloaded document continues to edit and undo like a live one.
+        runCommand(strokeCommand(300f to 300f, 400f to 400f))
+        assertEquals(3, elementCount())
+        runCommand(JSONObject().put("type", "undo"))
+        assertEquals(2, elementCount())
+    }
+
+    @Test
+    fun automationToolAndStateMatchTheUiModel() {
+        launchEditor()
+        val marker = runCommand(JSONObject().put("type", "tool").put("name", "marker"))
+        assertTrue(marker.getBoolean("ok"))
+        assertEquals(Tool.MARKER.name, marker.getString("tool"))
+
+        val stroke = runCommand(strokeCommand(100f to 100f, 200f to 200f))
+        assertEquals(1, stroke.getInt("elementCount"))
+        assertEquals(1, stroke.getInt("supportedCount"))
+        assertEquals(0, stroke.getInt("unsupportedCount"))
+
+        val pan = runCommand(JSONObject().put("type", "pan").put("dx", 40).put("dy", 20))
+        assertEquals("Panning keeps the document", 1, pan.getInt("elementCount"))
+    }
+
+    @Test
+    fun inputModePersistsAcrossRecreation() {
+        launchEditor()
+        val result = runCommand(
+            JSONObject().put("type", "setInputMode").put("mode", "finger_and_pencil"),
+        )
+        assertTrue(result.getBoolean("ok"))
+
+        scenario.recreate()
+        val canvasRef = AtomicReference<CanvasView?>()
+        val deadline = SystemClock.uptimeMillis() + 15_000
+        while (canvasRef.get() == null && SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity { canvasRef.set(it.canvasView) }
+            if (canvasRef.get() == null) Thread.sleep(50)
+        }
+        var mode: InputMode? = null
+        scenario.onActivity { mode = it.state.inputMode }
+        assertNotNull(canvasRef.get())
+        assertEquals(InputMode.FINGER_AND_PENCIL_DRAW, mode)
+    }
+
+}

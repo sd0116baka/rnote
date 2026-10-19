@@ -1,0 +1,121 @@
+# Rnote for Android — 0.2.3 平板版
+
+基于上游 Rnote **0.15.0**（`ec11d95605e06278aa87888eab56f0232c1a9be4`）。
+这一版首次提供 Android 平板应用。
+
+- 界面外壳：Kotlin + Jetpack Compose。
+- 画布输入与绘制：自定义 `CanvasView`。
+- 笔迹建模、笔迹分割与显示列表：复用上游 Rust `rnote-compose`，经 NDK 静态库与 JNI 调用。
+- 文档模型与 `.rnote` 读写：Kotlin 实现，行为对齐 iPad 版。
+
+## 功能
+
+- 新建、打开、保存 `.rnote` 文件，使用系统文件选择器（SAF）。
+- 笔、标记笔、橡皮；橡皮按整笔删除。
+- 撤销、重做，最多 99 步；平移、缩放和切换工具不写入历史。
+- 单指平移，双指捏合缩放，`Fit canvas` 回到适合视图。
+- 默认输入模式与 iPad 版一致：**手指移动画布，手写笔使用当前工具绘制**。
+- 右侧参数栏：笔宽预设 2 / 8 / 16，滑杆 0.1–32；8 个颜色色块。
+- 无限画布与页面布局：页面边框、背景颜色、点阵或线纹背景。
+- 打开官方 0.15 测试文件：414 个对象，410 个可绘制，4 个保留但不编辑。
+- 打开旧版文件（0.5 至 0.15），读取时自动升级格式。
+
+暂不支持：文本输入、位图 / 矢量图编辑与显示（保留原始 JSON，显示橙色占位）、形状工具、PDF 导入导出、文档标签页、自动保存、笔音效。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
+
+## 输入模式
+
+在 **Settings → Input** 中切换：
+
+- `Finger: Pan · Pencil: Draw`：默认。手指只移动画布，手写笔绘制。
+- `Finger & Pencil: Draw`：手指与手写笔都绘制；双指平移画布。
+
+模式跨重启保存。模拟器没有物理手写笔时，用第二项验证绘制。
+
+## 构建
+
+需要：
+
+- JDK 17。
+- Android SDK：platform 35、build-tools。
+- Android NDK `28.2.13676358`（`local.properties` 或 `ANDROID_NDK_HOME` 指向 SDK 下的 NDK 目录）。
+- Rust 工具链与 `aarch64-linux-android` target（`rustup target add aarch64-linux-android`）。
+
+```sh
+cd android
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17
+export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
+export PATH="$JAVA_HOME/bin:$PATH"
+./gradlew :app:assembleDebug
+```
+
+Gradle 任务 `buildRustCore` 调用 `scripts/build-core.sh`，自动交叉编译 Rust 静态库。
+产物：`android/app/build/outputs/apk/debug/app-debug.apk`。
+
+Debug 与 Release 使用同一 `applicationId`（`org.rnote.android`）。日常验证使用 Debug。
+
+## 安装与启动
+
+```sh
+adb -s <serial> install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb -s <serial> shell am start -n org.rnote.android/.MainActivity
+```
+
+覆盖安装保持包名、签名与数据目录。不要为安装卸载应用。包内版本：`0.2.3`（versionCode 6），minSdk 26，targetSdk 35。
+
+## 自动化接口（仅 Debug）
+
+Debug 构建注册导出的广播接收器：
+
+- 组件：`org.rnote.android/.automation.AutomationReceiver`
+- action：`org.rnote.android.AUTOMATION`
+- extra：`command`，值为一条 JSON 命令
+
+它调用与界面相同的 `EditorState` 和 `CanvasView` 方法。Release 构建不包含该接收器。
+
+```sh
+adb -s <serial> shell 'am broadcast -n org.rnote.android/.automation.AutomationReceiver \
+  -a org.rnote.android.AUTOMATION --es command "{\"type\":\"state\"}"'
+```
+
+JSON 要经过 adb 的两层 shell，内层双引号必须转义。命令执行后读取结果：
+
+```sh
+adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
+```
+
+同一结果写入 logcat，标签为 `RNOTE_AUTOMATION`。
+
+| `type` | 其他字段 | 行为 |
+| --- | --- | --- |
+| `new` | — | 新建空文档 |
+| `stroke` | `points`: `[[x,y],...]`，可选 `pressure` | 追加一条世界坐标笔迹 |
+| `erase` | `x`, `y`，可选 `tolerance` | 删除触点下的整条笔迹 |
+| `undo` / `redo` | — | 撤销 / 重做 |
+| `pan` | `dx`, `dy`（屏幕像素） | 平移视图 |
+| `zoom` | `factor`，可选 `x`, `y` | 以指定屏幕点缩放 |
+| `save` | `path` | 保存；路径须在应用 `files/` 或 `cache/` 内 |
+| `open` | `path` | 打开；路径限制同上 |
+| `state` | — | 只返回状态 |
+| `tool` | `name`: `pen` / `marker` / `eraser` / `hand` | 切换工具 |
+| `setInputMode` | `mode`: `finger_pan` / `finger_and_pencil` | 切换输入模式并保存 |
+
+结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`tool`、`inputMode`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
+
+限制：应用必须在前台。进程被杀后，先执行 `am start` 再发命令；系统会阻止后台启动界面。打开较大的文件需要等待解析完成，再读取状态文件。
+
+## 测试
+
+```sh
+./gradlew :app:testDebugUnitTest            # 25 项 JVM 单元测试
+./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
+adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 14 项
+```
+
+有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。
+
+## 模拟器与真机验证
+
+模拟器验证结果见 [docs/VALIDATION.md](docs/VALIDATION.md)。
+
+模拟器输入不等于真机手写笔验证。以下项目仍待真机测试：书写延迟、压感与倾斜手感、掌拒、悬停、第三方笔侧键。

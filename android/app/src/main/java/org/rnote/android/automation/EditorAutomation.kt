@@ -1,0 +1,192 @@
+package org.rnote.android.automation
+
+import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
+import org.rnote.android.MainActivity
+import org.rnote.android.core.NativeCore
+import org.rnote.android.editor.EditorSettings
+import org.rnote.android.editor.EditorState
+import org.rnote.android.editor.InputMode
+import org.rnote.android.editor.Tool
+import org.rnote.android.model.InkPoint
+import org.rnote.android.model.RnoteError
+import java.io.File
+
+/**
+ * JSON command entry used by debug instrumentation and the debug broadcast
+ * receiver. Commands call the same [EditorState] and canvas methods as the UI.
+ */
+object EditorAutomation {
+    const val TAG = "RNOTE_AUTOMATION"
+    const val STATE_FILE_NAME = "automation-state.json"
+
+    fun execute(activity: MainActivity, command: JSONObject): JSONObject {
+        val result = JSONObject()
+        if (!activity.isStateReady) {
+            result.put("ok", false)
+            result.put("error", "The editor state is not ready.")
+            persist(activity, result)
+            Log.i(TAG, result.toString())
+            return result
+        }
+        try {
+            run(activity, command.optString("type"), command)
+            result.put("ok", true)
+        } catch (error: Exception) {
+            result.put("error", (error as? RnoteError)?.message ?: error.message ?: "The command failed.")
+            result.put("ok", false)
+        }
+        fillState(activity.state, activity.canvasView?.zoom(), result)
+        persist(activity, result)
+        Log.i(TAG, result.toString())
+        return result
+    }
+
+    private fun run(activity: MainActivity, type: String, command: JSONObject) {
+        val state = activity.state
+        when (type) {
+            "new" -> state.newDocument()
+            "stroke" -> stroke(state, command)
+            "erase" -> erase(state, command)
+            "undo" -> state.undo()
+            "redo" -> state.redo()
+            "pan" -> {
+                val canvas = activity.canvasView ?: throw RnoteError("The canvas is not ready.")
+                canvas.panBy(
+                    command.optDouble("dx", 0.0).toFloat(),
+                    command.optDouble("dy", 0.0).toFloat(),
+                )
+            }
+            "zoom" -> {
+                val canvas = activity.canvasView ?: throw RnoteError("The canvas is not ready.")
+                val factor = command.optDouble("factor", 1.0).toFloat()
+                if (factor <= 0f) throw RnoteError("The zoom factor must be positive.")
+                val focusX = command.optDouble("x", canvas.width / 2.0).toFloat()
+                val focusY = command.optDouble("y", canvas.height / 2.0).toFloat()
+                canvas.zoomBy(factor, focusX, focusY)
+            }
+            "save" -> {
+                val file = allowedFile(activity, command.optString("path"))
+                state.saveTo(file)
+                state.setTitle(file.nameWithoutExtension)
+            }
+            "open" -> {
+                val file = allowedFile(activity, command.optString("path"))
+                if (!file.isFile) throw RnoteError("The document does not exist.")
+                state.loadFrom(file)
+            }
+            "state" -> Unit
+            "tool" -> state.setTool(tool(command.optString("name")))
+            "setInputMode" -> {
+                val mode = inputMode(command.optString("mode"))
+                state.setInputMode(mode)
+                EditorSettings(activity).saveInputMode(mode)
+            }
+            else -> throw RnoteError("Unknown command type: $type")
+        }
+    }
+
+    private fun stroke(state: EditorState, command: JSONObject) {
+        val values = command.optJSONArray("points") ?: throw RnoteError("A stroke needs points.")
+        val points = mutableListOf<InkPoint>()
+        for (index in 0 until values.length()) {
+            val point = readPoint(values.opt(index), index) ?: continue
+            points.add(point)
+        }
+        if (points.isEmpty()) throw RnoteError("A stroke needs at least one point.")
+        state.addStroke(points) ?: throw RnoteError("The stroke could not be added.")
+    }
+
+    private fun readPoint(value: Any?, index: Int): InkPoint? {
+        if (value is JSONArray) {
+            if (value.length() < 2) return null
+            return InkPoint(
+                value.optDouble(0, 0.0).toFloat(),
+                value.optDouble(1, 0.0).toFloat(),
+                value.optDouble(2, 0.5).toFloat().coerceIn(0f, 1f),
+                index * 8.0,
+            )
+        }
+        if (value is JSONObject) {
+            val position = value.optJSONArray("pos")
+            val x = position?.optDouble(0) ?: value.optDouble("x", Double.NaN)
+            val y = position?.optDouble(1) ?: value.optDouble("y", Double.NaN)
+            if (x.isNaN() || y.isNaN()) return null
+            return InkPoint(
+                x.toFloat(),
+                y.toFloat(),
+                value.optDouble("pressure", 0.5).toFloat().coerceIn(0f, 1f),
+                index * 8.0,
+            )
+        }
+        return null
+    }
+
+    private fun erase(state: EditorState, command: JSONObject) {
+        val x = command.optDouble("x", Double.NaN).toFloat()
+        val y = command.optDouble("y", Double.NaN).toFloat()
+        if (x.isNaN() || y.isNaN()) throw RnoteError("Erase needs x and y.")
+        val tolerance = command.optDouble("tolerance", 6.0).toFloat()
+        state.beginEraseGesture()
+        try {
+            state.eraseAt(x, y, tolerance)
+        } finally {
+            state.endEraseGesture()
+        }
+    }
+
+    /** The UI and automation both stay inside the app files and cache folders. */
+    private fun allowedFile(activity: MainActivity, rawPath: String): File {
+        if (rawPath.isBlank()) throw RnoteError("A file path is required.")
+        val file = File(rawPath)
+        if (!file.isAbsolute) throw RnoteError("The file path must be absolute.")
+        val canonical = file.canonicalFile
+        val roots = listOf(activity.filesDir.canonicalFile, activity.cacheDir.canonicalFile)
+        val allowed = roots.any { root ->
+            canonical.path == root.path || canonical.path.startsWith(root.path + File.separator)
+        }
+        if (!allowed) throw RnoteError("The file path is outside the app storage.")
+        return canonical
+    }
+
+    private fun tool(name: String): Tool = when (name.trim().uppercase()) {
+        "PEN", "BRUSH" -> Tool.PEN
+        "MARKER", "HIGHLIGHTER" -> Tool.MARKER
+        "ERASER" -> Tool.ERASER
+        "HAND" -> Tool.HAND
+        else -> throw RnoteError("Unknown tool: $name")
+    }
+
+    private fun inputMode(name: String): InputMode {
+        val key = name.filter(Char::isLetterOrDigit).uppercase()
+        return when (key) {
+            "FINGERPANPENCILDRAW", "FINGERPAN", "PAN" -> InputMode.FINGER_PAN_PENCIL_DRAW
+            "FINGERANDPENCILDRAW", "FINGERANDPENCIL", "DRAW" -> InputMode.FINGER_AND_PENCIL_DRAW
+            else -> throw RnoteError("Unknown input mode: $name")
+        }
+    }
+
+    private fun fillState(state: EditorState, zoom: Float?, result: JSONObject) {
+        val elements = state.document.elements
+        result
+            .put("title", state.document.title)
+            .put("elementCount", elements.size)
+            .put("supportedCount", elements.count { it.supported })
+            .put("unsupportedCount", elements.count { !it.supported })
+            .put("canUndo", state.canUndo)
+            .put("canRedo", state.canRedo)
+            .put("tool", state.tool.name)
+            .put("inputMode", state.inputMode.name)
+            .put("zoom", (zoom ?: 1f).toDouble())
+            .put("documentRevision", state.document.revision)
+            .put("nativeCoreAvailable", NativeCore.isAvailable())
+            .put("nativeCoreVersion", NativeCore.version())
+    }
+
+    private fun persist(activity: MainActivity, result: JSONObject) {
+        runCatching {
+            File(activity.filesDir, STATE_FILE_NAME).writeText(result.toString())
+        }
+    }
+}

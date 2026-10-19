@@ -1,0 +1,148 @@
+package org.rnote.android
+
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
+import org.json.JSONObject
+import org.rnote.android.automation.EditorAutomation
+import org.rnote.android.canvas.CanvasView
+import org.rnote.android.editor.EditorSettings
+import org.rnote.android.editor.EditorState
+import org.rnote.android.model.RnoteError
+import org.rnote.android.ui.RnoteApp
+
+class MainActivity : ComponentActivity() {
+    lateinit var state: EditorState
+        private set
+
+    var canvasView: CanvasView? = null
+        private set
+
+    internal val isStateReady: Boolean
+        get() = this::state.isInitialized
+
+    private lateinit var settings: EditorSettings
+    private lateinit var openDocumentLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var saveDocumentLauncher: ActivityResultLauncher<String>
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        state = EditorState()
+        settings = EditorSettings(this)
+        settings.loadInto(state)
+
+        openDocumentLauncher =
+            registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri == null) return@registerForActivityResult
+                try {
+                    val stream = contentResolver.openInputStream(uri)
+                        ?: throw RnoteError("Could not open the document.")
+                    stream.use { state.open(it, displayName(uri)) }
+                    canvasView?.fitContent()
+                } catch (error: Exception) {
+                    showError(error)
+                }
+            }
+        saveDocumentLauncher =
+            registerForActivityResult(ActivityResultContracts.CreateDocument("application/x-rnote")) { uri ->
+                if (uri == null) return@registerForActivityResult
+                try {
+                    val stream = contentResolver.openOutputStream(uri)
+                        ?: throw RnoteError("Could not save the document.")
+                    stream.use { state.save(it) }
+                    displayName(uri)?.removeSuffix(".rnote")?.let(state::setTitle)
+                } catch (error: Exception) {
+                    showError(error)
+                }
+            }
+
+        setContent {
+            MaterialTheme {
+                RnoteApp(
+                    state = state,
+                    onCanvasView = {
+                        canvasView = it
+                        drainAutomation()
+                    },
+                    onOpenDocument = {
+                        openDocumentLauncher.launch(
+                            arrayOf("application/x-rnote", "application/octet-stream"),
+                        )
+                    },
+                    onSaveDocument = { saveDocumentLauncher.launch(documentName()) },
+                    onPersistInputMode = settings::saveInputMode,
+                )
+            }
+        }
+        current = this
+        drainAutomation()
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        drainAutomation()
+    }
+
+    override fun onDestroy() {
+        if (current === this) current = null
+        canvasView = null
+        super.onDestroy()
+    }
+
+    fun applyAutomationCommand(command: JSONObject): JSONObject =
+        EditorAutomation.execute(this, command)
+
+    /** Executes queued debug automation commands on the main thread. */
+    internal fun drainAutomation() {
+        if (!this::state.isInitialized || canvasView == null) return
+        val commands = synchronized(pendingAutomation) {
+            if (pendingAutomation.isEmpty()) return
+            pendingAutomation.toList().also { pendingAutomation.clear() }
+        }
+        for (command in commands) applyAutomationCommand(command)
+    }
+
+    private fun documentName(): String =
+        state.document.file?.name ?: "${state.document.title}.rnote"
+
+    private fun displayName(uri: Uri): String? {
+        val cursor = contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        ) ?: return null
+        return cursor.use {
+            if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null
+        }
+    }
+
+    private fun showError(error: Exception) {
+        val message = (error as? RnoteError)?.message
+            ?: error.message
+            ?: "The operation failed."
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    companion object {
+        private val pendingAutomation = ArrayDeque<JSONObject>()
+
+        @Volatile
+        private var current: MainActivity? = null
+
+        /** Queues one command and runs it in the activity on the main thread. */
+        fun enqueueAutomation(command: JSONObject) {
+            synchronized(pendingAutomation) { pendingAutomation.addLast(command) }
+            Handler(Looper.getMainLooper()).post { current?.drainAutomation() }
+        }
+    }
+}

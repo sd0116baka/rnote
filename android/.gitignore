@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+.cxx/
+*.iml
+.idea/
+rnote-android-core/target/
+.kotlin/

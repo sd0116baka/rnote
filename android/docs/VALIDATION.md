@@ -1,0 +1,104 @@
+# Android 验证记录 — 0.2.3
+
+日期：2026-10-19。验证范围：Debug 构建、Android 平板模拟器。
+本记录区分模拟器结果与真机结果。模拟器输入不等于真机手写笔验证。
+
+## 环境
+
+| 项目 | 值 |
+| --- | --- |
+| 主机 | macOS 27.0，arm64 |
+| JDK | 17（Homebrew openjdk@17） |
+| Rust / Cargo | 1.99.0 |
+| Android NDK | 28.2.13676358 |
+| Gradle / AGP / Kotlin | 8.11.1 / 8.7.3 / 2.0.21 |
+| Compose BOM | 2024.12.01 |
+| compileSdk / minSdk / targetSdk | 35 / 26 / 35 |
+| 模拟器 AVD | `rnote_tablet_api361`（Pixel Tablet） |
+| 系统 | Android 16（API 36），arm64-v8a，2560×1600，320 dpi，4 GB RAM |
+| adb serial | `emulator-5556` |
+
+验证 APK：
+
+- 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
+- 大小：15,726,644 字节
+- SHA-256：`6c7a4327f278c33de3ed6341ed6bc6bbe66736f870f74496ef09bc86443f1e2d`
+- 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
+
+## 构建与 JVM 测试
+
+```sh
+cd android
+./gradlew :app:assembleDebug :app:testDebugUnitTest
+```
+
+- `BUILD SUCCESSFUL`。
+- JVM 单元测试 25 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级；编辑状态历史、橡皮单检查点、流式保存/打开；Camera 与 InputPolicy。
+
+## 设备测试
+
+```sh
+adb -s emulator-5556 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+结果：14 项全部通过（`OK (14 tests)`）。
+
+- `NativeCoreTest`（5 项）：JNI 库加载、版本、三种建模模式、笔迹显示列表、颜色、200 次分配/释放无崩溃。
+- `EditorBehaviorTest`（9 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存。
+
+## 端到端验证
+
+| 步骤 | 方法 | 结果 |
+| --- | --- | --- |
+| 覆盖安装、启动 | `adb install -r`、`am start` | 启动成功；版本 0.2.3（6）；无崩溃日志 |
+| 新建文档 | `new` 自动化命令 | `elementCount=0`，历史为空 |
+| 手指绘制 | Finger & Pencil 模式下 `input swipe` | 0 → 1；再次滑动 → 2 |
+| 默认模式平移 | `Finger: Pan` 下 `input swipe` | 对象数与文档修订号不变；屏幕同一点的世界坐标改变 |
+| 双指缩放 | 合成双指 `MotionEvent`（设备测试） | 缩放增大；对象数与历史不变 |
+| 手指橡皮 | Finger & Pencil 模式下选中橡皮并 `input swipe` | 1 → 0 |
+| 界面撤销/重做 | 点击底部 `Undo`、`Redo` | 2 → 1 → 2；`canRedo` 状态同步变化 |
+| 保存 `.rnote` | 点击 `Save`，系统选择器保存 | `Downloads/Untitled.rnote` 写入 1211 字节；焦点返回应用 |
+| 打开 `.rnote` | `New` 后点击 `Open`，选择该文件 | 恢复 1 个对象；历史为空；视图自动适合内容 |
+| 输入模式持久化 | `Settings` 切换为默认模式，强制停止后重启 | 重启后仍为 `FINGER_PAN_PENCIL_DRAW` |
+| 新建确认 | 画 1 笔后点击 `New` | 显示 `Discard changes?`；`Cancel` 保留 1 笔；`Discard` 清空 |
+| 官方 0.15 fixture | 推入应用 `files/`，`open` 命令 | 414 个对象；410 个可绘制；4 个保留（文本 1、位图 1、矢量图 2） |
+| 官方 fixture 再保存 | `save` 后拉回文件并比较 | 版本 0.15.0；各类对象数量同上；相机一致；应用重新打开仍为 414 个对象 |
+| 旧版 fixture | 打开 0.5.13 测试文件 | 408 个对象；404 个可绘制；4 个保留；无崩溃 |
+| 原生核心状态 | `state` 命令 | `nativeCoreAvailable=true`，`nativeCoreVersion=0.1.0` |
+
+渲染检查：打开 0.15 fixture 的截图中，画布有白色页面与点阵背景，画布区域检测到 9902 个深色笔迹像素；4 个不支持对象显示橙色占位（混合色 RGB 255,244,224）。界面层级检查确认标题、`New` / `Open` / `Save` / `Settings`、宽度 2 / 8 / 16、颜色区、`Pen` / `Marker` / `Eraser` / `Undo` / `Redo` / `Fit canvas`。
+
+再保存说明：写回文件时，引擎组件数组从 981 个槽位压缩为 415 个。空槽位没有笔迹内容；对象、绘制顺序和图层保留。组件版本字段重写为当前写入格式。
+
+Release 清单检查：`processReleaseMainManifest` 通过；合并后的 Release 清单不包含 `AutomationReceiver`。
+
+## 未验证项
+
+- 真机手写笔：书写延迟、压感、倾斜、掌拒、悬停、第三方笔侧键。
+- 真机文件选择器以外的云盘 provider；本次只验证本机 Downloads。
+- 横竖屏旋转、分屏和多窗口。
+- 大型文档性能；本次最大 fixture 为 414 个对象。
+- 纹理（textured）与粗笔（rough）笔刷的完整渲染；当前显示简化笔迹。
+- Release 签名 APK 的安装；按要求只验证 Debug。
+
+## 复现命令
+
+```sh
+cd android
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17
+export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
+export PATH="$JAVA_HOME/bin:$PATH"
+
+./gradlew :app:assembleDebug :app:testDebugUnitTest
+adb -s emulator-5556 install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5556 shell am start -n org.rnote.android/.MainActivity
+```
+
+自动化示例：
+
+```sh
+adb -s emulator-5556 shell 'am broadcast -n org.rnote.android/.automation.AutomationReceiver \
+  -a org.rnote.android.AUTOMATION --es command "{\"type\":\"state\"}"'
+adb -s emulator-5556 shell run-as org.rnote.android cat files/automation-state.json
+```

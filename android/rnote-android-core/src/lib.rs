@@ -1,0 +1,397 @@
+//! Native Android adapter for the upstream Rnote drawing core.
+//!
+//! Brush modeling, pressure curves, textured/rough composition and the shape
+//! state machines run the same `rnote-compose` code as the desktop application.
+//! The Android layer only supplies pointer samples and paints the returned
+//! platform-neutral display list.
+use kurbo::{Affine, PathEl, Point, Rect, Shape as KurboShape};
+use piet::{
+    Color, Error, FixedGradient, ImageFormat, InterpolationMode, IntoBrush, NullImage, NullText,
+    NullTextLayout, RenderContext, StrokeStyle,
+};
+use rnote_compose::{PenPath, Shape, Style, style::Composer};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    borrow::Cow,
+    ffi::{CStr, CString, c_char},
+    panic::{AssertUnwindSafe, catch_unwind},
+};
+
+#[derive(Clone)]
+struct Brush(Color);
+struct Recording {
+    commands: Vec<Value>,
+    matrix: Affine,
+    stack: Vec<Affine>,
+    text: NullText,
+}
+impl Recording {
+    fn new() -> Self {
+        Self {
+            commands: vec![],
+            matrix: Affine::IDENTITY,
+            stack: vec![],
+            text: NullText,
+        }
+    }
+    fn path(shape: impl KurboShape) -> Vec<Vec<f64>> {
+        shape
+            .path_elements(0.05)
+            .map(|p| match p {
+                PathEl::MoveTo(p) => vec![0., p.x, p.y],
+                PathEl::LineTo(p) => vec![1., p.x, p.y],
+                PathEl::QuadTo(a, b) => vec![2., a.x, a.y, b.x, b.y],
+                PathEl::CurveTo(a, b, c) => vec![3., a.x, a.y, b.x, b.y, c.x, c.y],
+                PathEl::ClosePath => vec![4.],
+            })
+            .collect()
+    }
+    fn paint(
+        &mut self,
+        shape: impl KurboShape,
+        brush: &impl IntoBrush<Self>,
+        op: &str,
+        width: f64,
+        style: Option<&StrokeStyle>,
+    ) {
+        let bbox = shape.bounding_box();
+        let brush = brush.make_brush(self, || bbox);
+        let (r, g, b, a) = brush.0.as_rgba();
+        let mut command = json!({"op":op,"path":Self::path(shape),"color":[r,g,b,a],"width":width,"transform":self.matrix.as_coeffs()});
+        if let Some(s) = style {
+            command["cap"] = json!(match s.line_cap {
+                piet::LineCap::Butt => 0,
+                piet::LineCap::Round => 1,
+                piet::LineCap::Square => 2,
+            });
+            command["join"] = json!(match s.line_join {
+                piet::LineJoin::Miter { .. } => 0,
+                piet::LineJoin::Round => 1,
+                piet::LineJoin::Bevel => 2,
+            });
+            command["dash"] = json!(s.dash_pattern.to_vec());
+            command["dashOffset"] = json!(s.dash_offset);
+            command["miter"] = json!(s.miter_limit().unwrap_or(10.));
+        }
+        self.commands.push(command);
+    }
+}
+impl IntoBrush<Recording> for Brush {
+    fn make_brush<'b>(&'b self, _: &mut Recording, _: impl FnOnce() -> Rect) -> Cow<'b, Brush> {
+        Cow::Borrowed(self)
+    }
+}
+impl RenderContext for Recording {
+    type Brush = Brush;
+    type Image = NullImage;
+    type Text = NullText;
+    type TextLayout = NullTextLayout;
+    fn status(&mut self) -> Result<(), Error> {
+        Ok(())
+    }
+    fn solid_brush(&mut self, color: Color) -> Brush {
+        Brush(color)
+    }
+    fn gradient(&mut self, _: impl Into<FixedGradient>) -> Result<Brush, Error> {
+        Err(Error::NotSupported)
+    }
+    fn clear(&mut self, region: impl Into<Option<Rect>>, color: Color) {
+        if let Some(r) = region.into() {
+            self.fill(r, &color)
+        }
+    }
+    fn stroke(&mut self, shape: impl KurboShape, brush: &impl IntoBrush<Self>, width: f64) {
+        self.paint(shape, brush, "stroke", width, None)
+    }
+    fn stroke_styled(
+        &mut self,
+        shape: impl KurboShape,
+        brush: &impl IntoBrush<Self>,
+        width: f64,
+        style: &StrokeStyle,
+    ) {
+        self.paint(shape, brush, "stroke", width, Some(style))
+    }
+    fn fill(&mut self, shape: impl KurboShape, brush: &impl IntoBrush<Self>) {
+        self.paint(shape, brush, "fill", 0., None)
+    }
+    fn fill_even_odd(&mut self, shape: impl KurboShape, brush: &impl IntoBrush<Self>) {
+        self.paint(shape, brush, "evenodd", 0., None)
+    }
+    fn clip(&mut self, shape: impl KurboShape) {
+        self.commands.push(
+            json!({"op":"clip","path":Self::path(shape),"transform":self.matrix.as_coeffs()}),
+        );
+    }
+    fn text(&mut self) -> &mut NullText {
+        &mut self.text
+    }
+    fn draw_text(&mut self, _: &NullTextLayout, _: impl Into<Point>) {}
+    fn save(&mut self) -> Result<(), Error> {
+        self.stack.push(self.matrix);
+        self.commands.push(json!({"op":"save"}));
+        Ok(())
+    }
+    fn restore(&mut self) -> Result<(), Error> {
+        self.matrix = self.stack.pop().ok_or(Error::StackUnbalance)?;
+        self.commands.push(json!({"op":"restore"}));
+        Ok(())
+    }
+    fn finish(&mut self) -> Result<(), Error> {
+        Ok(())
+    }
+    fn transform(&mut self, t: Affine) {
+        self.matrix *= t
+    }
+    fn current_transform(&self) -> Affine {
+        self.matrix
+    }
+    fn capture_image_area(&mut self, _: impl Into<Rect>) -> Result<NullImage, Error> {
+        Err(Error::NotSupported)
+    }
+    fn make_image_with_stride(
+        &mut self,
+        _: usize,
+        _: usize,
+        _: usize,
+        _: &[u8],
+        _: ImageFormat,
+    ) -> Result<NullImage, Error> {
+        Err(Error::NotSupported)
+    }
+    fn draw_image(&mut self, _: &NullImage, _: impl Into<Rect>, _: InterpolationMode) {}
+    fn draw_image_area(
+        &mut self,
+        _: &NullImage,
+        _: impl Into<Rect>,
+        _: impl Into<Rect>,
+        _: InterpolationMode,
+    ) {
+    }
+    fn blurred_rect(&mut self, _: Rect, _: f64, _: &impl IntoBrush<Self>) {}
+}
+#[derive(Deserialize)]
+struct BrushStroke {
+    path: PenPath,
+    style: Style,
+}
+#[derive(Deserialize)]
+struct ShapeStroke {
+    shape: Shape,
+    style: Style,
+}
+
+pub fn compose(value: Value) -> Result<Value, String> {
+    let mut recording = Recording::new();
+    let bounds = if let Some(brush) = value.get("brushstroke") {
+        let stroke: BrushStroke =
+            serde_json::from_value(brush.clone()).map_err(|e| e.to_string())?;
+        if matches!(stroke.style, Style::Rough(_)) {
+            return Err("Rough brush strokes are not supported by upstream".into());
+        }
+        let bounds = stroke.path.composed_bounds(&stroke.style);
+        stroke.path.draw_composed(&mut recording, &stroke.style);
+        bounds
+    } else if let Some(shape) = value.get("shapestroke") {
+        let stroke: ShapeStroke =
+            serde_json::from_value(shape.clone()).map_err(|e| e.to_string())?;
+        if matches!(stroke.style, Style::Textured(_)) && !matches!(stroke.shape, Shape::Line(_)) {
+            return Err("Textured shapes are not supported by upstream".into());
+        }
+        let bounds = stroke.shape.composed_bounds(&stroke.style);
+        stroke.shape.draw_composed(&mut recording, &stroke.style);
+        bounds
+    } else {
+        return Err("Expected a brushstroke or shapestroke".into());
+    };
+    Ok(
+        json!({"bounds":[bounds.mins.x,bounds.mins.y,bounds.maxs.x,bounds.maxs.y],"commands":recording.commands}),
+    )
+}
+
+/// All string results are owned by Rust and must be released with rnote_string_free.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rnote_compose_json(input: *const c_char) -> *mut c_char {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        if input.is_null() {
+            return Err("Missing input".into());
+        }
+        let bytes = unsafe { CStr::from_ptr(input) }.to_bytes();
+        let value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        compose(value)
+    }));
+    let output = match result {
+        Ok(Ok(value)) => value,
+        Ok(Err(e)) => json!({"error":e}),
+        Err(_) => json!({"error":"Composition failed"}),
+    };
+    CString::new(output.to_string()).unwrap().into_raw()
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rnote_string_free(value: *mut c_char) {
+    if !value.is_null() {
+        drop(unsafe { CString::from_raw(value) });
+    }
+}
+
+/// Run captured pointer samples through Rnote's original stroke modeler.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rnote_build_path(input: *const c_char, mode: i32) -> *mut c_char {
+    use rnote_compose::{
+        Constraints, PenEvent,
+        builders::{
+            PenPathCurvedBuilder, PenPathModeledBuilder, PenPathSimpleBuilder,
+            buildable::{Buildable, BuilderCreator, BuilderProgress},
+        },
+        penpath::Element,
+    };
+    use std::{
+        collections::HashSet,
+        time::{Duration, Instant},
+    };
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Value, String> {
+        if input.is_null() {
+            return Err("Missing samples".into());
+        }
+        let values: Vec<Value> =
+            serde_json::from_slice(unsafe { CStr::from_ptr(input) }.to_bytes())
+                .map_err(|e| e.to_string())?;
+        if values.is_empty() || values.len() > 100_000 {
+            return Err("Invalid sample count".into());
+        }
+        let elements: Vec<Element> = values
+            .iter()
+            .map(|v| serde_json::from_value(v.clone()))
+            .collect::<Result<_, _>>()
+            .map_err(|e| e.to_string())?;
+        let first = elements[0];
+        let now = Instant::now();
+        let mut builder: Box<dyn Buildable<Emit = rnote_compose::penpath::Segment>> = match mode {
+            0 => Box::new(PenPathSimpleBuilder::start(first, now)),
+            1 => Box::new(PenPathCurvedBuilder::start(first, now)),
+            _ => Box::new(PenPathModeledBuilder::start(first, now)),
+        };
+        let mut segments = vec![];
+        let first_time = values[0]["time"].as_f64().unwrap_or(0.);
+        let mut previous_time = 0.;
+        for (i, element) in elements.iter().enumerate().skip(1) {
+            let time = (values[i]["time"].as_f64().unwrap_or(i as f64 / 120.) - first_time)
+                .max(previous_time + 0.0001)
+                .min(86400.);
+            previous_time = time;
+            let result = builder.handle_event(
+                PenEvent::Down {
+                    element: *element,
+                    modifier_keys: HashSet::new(),
+                },
+                now + Duration::from_secs_f64(time),
+                Constraints::default(),
+            );
+            if let BuilderProgress::EmitContinue(s) | BuilderProgress::Finished(s) = result.progress
+            {
+                segments.extend(s)
+            }
+        }
+        let result = builder.handle_event(
+            PenEvent::Up {
+                element: *elements.last().unwrap(),
+                modifier_keys: HashSet::new(),
+            },
+            now + Duration::from_secs_f64(previous_time + 0.008),
+            Constraints::default(),
+        );
+        if let BuilderProgress::EmitContinue(s) | BuilderProgress::Finished(s) = result.progress {
+            segments.extend(s)
+        }
+        serde_json::to_value(PenPath::new_w_segments(first, segments)).map_err(|e| e.to_string())
+    }));
+    let output = match result {
+        Ok(Ok(v)) => v,
+        Ok(Err(e)) => json!({"error":e}),
+        Err(_) => json!({"error":"Stroke modeling failed"}),
+    };
+    CString::new(output.to_string()).unwrap().into_raw()
+}
+
+mod shape_builder;
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rnote_model_path(input: *const c_char) -> *mut c_char {
+    unsafe { rnote_build_path(input, 2) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rnote_core_version() -> *mut c_char {
+    CString::new(env!("CARGO_PKG_VERSION")).unwrap().into_raw()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn take_string(output: *mut c_char) -> String {
+        assert!(!output.is_null());
+        let text = unsafe { CStr::from_ptr(output) }.to_str().unwrap().to_owned();
+        unsafe { rnote_string_free(output) };
+        text
+    }
+
+    fn call_build_path(samples: &Value, mode: i32) -> Value {
+        let input = CString::new(samples.to_string()).unwrap();
+        let output = unsafe { rnote_build_path(input.as_ptr(), mode) };
+        serde_json::from_str(&take_string(output)).unwrap()
+    }
+
+    #[test]
+    fn string_free_is_safe_on_null() {
+        unsafe { rnote_string_free(std::ptr::null_mut()) };
+    }
+
+    #[test]
+    fn core_version_round_trips_through_c_abi() {
+        let version = take_string(unsafe { rnote_core_version() });
+        assert_eq!(version, env!("CARGO_PKG_VERSION"));
+    }
+
+    #[test]
+    fn build_path_modes_emit_pen_path_json() {
+        let samples = json!([
+            {"pos":[20.0,20.0],"pressure":0.3},
+            {"pos":[60.0,25.0],"pressure":0.5},
+            {"pos":[100.0,45.0],"pressure":0.7},
+            {"pos":[140.0,40.0],"pressure":0.8},
+            {"pos":[180.0,60.0],"pressure":0.9}
+        ]);
+        for mode in 0..=2 {
+            let value = call_build_path(&samples, mode);
+            assert!(value.get("error").is_none(), "mode {mode}: {value}");
+            assert_eq!(value["start"]["pos"], json!([20.0, 20.0]), "mode {mode}");
+            assert!(
+                !value["segments"].as_array().unwrap().is_empty(),
+                "mode {mode}: {value}"
+            );
+        }
+    }
+
+    #[test]
+    fn compose_rejects_unknown_object() {
+        assert!(compose(json!({"unknown":{}})).is_err());
+        assert!(compose(json!({})).is_err());
+    }
+
+    #[test]
+    fn upstream_pressure_and_shape_composition() {
+        let brush = json!({"brushstroke":{"path":{"start":{"pos":[0,0],"pressure":0.25},"segments":[{"lineto":{"end":{"pos":[100,100],"pressure":0.9}}}]},"style":{"smooth":{"stroke_width":8}}}});
+        let result = compose(brush).unwrap();
+        assert!(!result["commands"].as_array().unwrap().is_empty());
+        let shape = json!({"shapestroke":{"shape":{"rect":{"cuboid":{"half_extents":[50,30]},"affine":[1,0,0,1,100,100]}},"style":{"rough":{"stroke_width":3,"seed":42}}}});
+        let result = compose(shape).unwrap();
+        assert!(result["commands"].as_array().unwrap().len() > 2);
+    }
+    #[test]
+    fn invalid_input_reports_error() {
+        assert!(compose(json!({"brushstroke":{}})).is_err());
+    }
+}

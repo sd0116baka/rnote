@@ -60,6 +60,9 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
 
     init {
         camera.density = context.resources.displayMetrics.density
+        camera.offsetX = state.viewOffsetX
+        camera.offsetY = state.viewOffsetY
+        camera.zoom = state.viewZoom
         pagePaint.style = Paint.Style.FILL
         patternPaint.style = Paint.Style.FILL
         borderPaint.style = Paint.Style.STROKE
@@ -104,11 +107,13 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
 
     fun panBy(dxPx: Float, dyPx: Float) {
         camera.panBy(dxPx, dyPx)
+        recordCamera()
         invalidate()
     }
 
     fun zoomBy(factor: Float, focusX: Float, focusY: Float) {
         camera.zoomBy(factor, focusX, focusY)
+        recordCamera()
         invalidate()
     }
 
@@ -130,6 +135,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
             union ?: document.paperBounds()
         }
         camera.fit(bounds, width.toFloat(), height.toFloat(), FIT_MARGIN_DP * camera.density)
+        recordCamera()
         invalidate()
     }
 
@@ -394,6 +400,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 lastMidX = center[0]
                 lastMidY = center[1]
                 lastDistance = distance
+                recordCamera()
             }
             Gesture.NONE -> Unit
         }
@@ -528,6 +535,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
             event.getX(second) - event.getX(first),
             event.getY(second) - event.getY(first),
         )
+    }
+
+    private fun recordCamera() {
+        state.recordCamera(camera.offsetX, camera.offsetY, camera.zoom)
     }
 
     private fun pointerKind(toolType: Int): PointerKind = when (toolType) {

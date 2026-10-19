@@ -398,6 +398,23 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun viewSurvivesConfigurationChange() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 300f to 200f))
+        onMain { canvas.panBy(-140f, 80f) }
+        onMain { canvas.zoomBy(1.6f, canvas.width / 2f, canvas.height / 2f) }
+        var before = ""
+        scenario.onActivity { before = it.canvasView!!.cameraDescription() }
+
+        scenario.recreate()
+        refreshEditor()
+
+        var after = ""
+        scenario.onActivity { after = it.canvasView!!.cameraDescription() }
+        assertEquals("The camera must survive recreation", before, after)
+    }
+
+    @Test
     fun backPressKeepsDirtyDocument() {
         launchEditor()
         runCommand(strokeCommand(100f to 100f, 300f to 200f))

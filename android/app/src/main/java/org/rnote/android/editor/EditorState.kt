@@ -26,6 +26,14 @@ class EditorState {
         private set
     var inkWidth: Float = 2f
         private set
+    /** View position, kept so a recreated canvas shows the same place. */
+    var viewOffsetX: Float = 0f
+        private set
+    var viewOffsetY: Float = 0f
+        private set
+    var viewZoom: Float = 1f
+        private set
+
     var brushStyle: String = "smooth"
         private set
     var pressureCurve: String = "linear"
@@ -103,12 +111,26 @@ class EditorState {
         notifyChanged()
     }
 
+    /** Records the camera after pan, zoom or fit. View changes never touch history. */
+    fun recordCamera(offsetX: Float, offsetY: Float, zoom: Float) {
+        viewOffsetX = offsetX
+        viewOffsetY = offsetY
+        viewZoom = zoom
+    }
+
+    private fun resetView() {
+        viewOffsetX = 0f
+        viewOffsetY = 0f
+        viewZoom = 1f
+    }
+
     fun newDocument(title: String = "Untitled") {
         document = NoteDocument().also {
             it.title = title
             it.onChanged = { notifyChanged() }
         }
         eraseCheckpointed = false
+        resetView()
         notifyChanged()
     }
 
@@ -120,6 +142,7 @@ class EditorState {
         }
         document = next.also { it.onChanged = { notifyChanged() } }
         eraseCheckpointed = false
+        resetView()
         notifyChanged()
     }
 
@@ -128,6 +151,7 @@ class EditorState {
         next.load(file)
         document = next.also { it.onChanged = { notifyChanged() } }
         eraseCheckpointed = false
+        resetView()
         notifyChanged()
     }
 

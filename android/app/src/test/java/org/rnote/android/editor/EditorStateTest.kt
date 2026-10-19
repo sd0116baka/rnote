@@ -40,6 +40,20 @@ class EditorStateTest {
     }
 
     @Test
+    fun viewStateIsRememberedAndResetForANewDocument() {
+        val state = EditorState()
+        state.recordCamera(12f, -8f, 2.5f)
+        assertEquals(12f, state.viewOffsetX, 0.001f)
+        assertEquals(-8f, state.viewOffsetY, 0.001f)
+        assertEquals(2.5f, state.viewZoom, 0.001f)
+
+        state.newDocument()
+        assertEquals(0f, state.viewOffsetX, 0.001f)
+        assertEquals(0f, state.viewOffsetY, 0.001f)
+        assertEquals(1f, state.viewZoom, 0.001f)
+    }
+
+    @Test
     fun eraserKeepsPreservedUnsupportedObjects() {
         val state = EditorState()
         val text = JSONObject().put(

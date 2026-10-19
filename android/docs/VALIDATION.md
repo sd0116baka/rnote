@@ -23,8 +23,8 @@
 验证 APK：
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
-- 大小：15,771,210 字节
-- SHA-256：`a696cf55523ce4249964cfe97851c147da86ee53913daac1eeabfcf9b5c421e0`
+- 大小：16,190,752 字节
+- SHA-256：`b134f44871fca709ab7bcdeda0986036f68f8ed40d95b0dc976ff9f094253fa1`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -70,6 +70,7 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 后台恢复 | 画 1 笔后按 HOME，`am kill` 杀进程，再启动 | 启动前存在 `files/autosave.rnote`；重启后恢复 1 个对象、`dirty=true`、无历史 |
 | 恢复副本清理 | 恢复后执行显式保存，再列出 `files/` | `autosave.rnote` 被删除；`dirty=false` |
 | 恢复设备测试 | `unsavedWorkIsRecoveredAfterTheAppStops` | 停止前台后重新启动，未保存内容恢复 |
+| 应用图标 | 检查 APK 资源与 `aapt dump badging` | 含自适应图标 XML 与 432 px 前景图；图形位于 72 dp 安全区内；各密度指向 `ic_launcher.xml` |
 | 界面重建保留文档 | 设备测试 `ActivityScenario.recreate()` | 文档、对象数与修订号不变；`canUndo=true` |
 | 新建确认 | 画 1 笔后点击 `New` | 显示 `Discard changes?`；`Cancel` 保留 1 笔；`Discard` 清空 |
 | 返回键保护 | 画 1 笔后按返回键 | 显示 `Discard changes?`；`Cancel` 后仍为 1 个对象且可撤销 |

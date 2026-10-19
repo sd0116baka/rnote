@@ -1,7 +1,7 @@
 # Rnote for Android — 0.2.3 平板版
 
 基于上游 Rnote **0.15.0**（`ec11d95605e06278aa87888eab56f0232c1a9be4`）。
-这一版首次提供 Android 平板应用。
+这一版首次提供 Android 平板应用。应用图标复用 iPad 版图标，并按 Android 自适应图标打包。
 
 - 界面外壳：Kotlin + Jetpack Compose。
 - 画布输入与绘制：自定义 `CanvasView`。

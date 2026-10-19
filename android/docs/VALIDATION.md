@@ -71,6 +71,7 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 官方 fixture 再保存 | `save` 后拉回文件并比较 | 版本 0.15.0；各类对象数量同上；相机一致；应用重新打开仍为 414 个对象 |
 | 旧版 fixture | 打开 0.5.13 测试文件 | 408 个对象；404 个可绘制；4 个保留；无崩溃 |
 | 原生核心状态 | `state` 命令 | `nativeCoreAvailable=true`，`nativeCoreVersion=0.1.0` |
+| iPad 标题兼容 | 保存后读取文件 JSON | `android_title` 与 `ipad_title` 都为 `Untitled`；仅含 `ipad_title` 的文件也能读出标题 |
 
 渲染检查：打开 0.15 fixture 的截图中，画布有白色页面与点阵背景，画布区域检测到 9902 个深色笔迹像素；4 个不支持对象显示橙色占位（混合色 RGB 255,244,224）。界面层级检查确认标题、`New` / `Open` / `Save` / `Settings`、宽度 2 / 8 / 16、颜色区、`Pen` / `Marker` / `Eraser` / `Undo` / `Redo` / `Fit canvas`。
 

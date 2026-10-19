@@ -109,7 +109,9 @@ class NoteDocument {
 
     fun encode(): ByteArray {
         val store = JSONObject(snapshot.toString())
+        // Both keys are app-level metadata. The iPad app reads "ipad_title".
         store.put("android_title", title)
+        store.put("ipad_title", title)
         val document = store.optJSONObject("document")?.let { JSONObject(it.toString()) } ?: JSONObject()
         val bounds = paperBounds()
         document.put("x", bounds.minX.toDouble())

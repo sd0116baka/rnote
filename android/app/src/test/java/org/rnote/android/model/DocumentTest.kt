@@ -77,6 +77,32 @@ class DocumentTest {
     }
 
     @Test
+    fun savesTitleForBothApps() {
+        val document = NoteDocument()
+        document.title = "Shared title"
+        val bytes = document.encode()
+
+        val wrapper = JSONObject(String(org.rnote.android.model.RnoteFile.decompress(bytes)))
+        val snapshot = wrapper.getJSONObject("data").getJSONObject("engine_snapshot")
+        assertEquals("Shared title", snapshot.getString("android_title"))
+        assertEquals("Shared title", snapshot.getString("ipad_title"))
+
+        val reopened = NoteDocument()
+        reopened.decode(bytes)
+        assertEquals("Shared title", reopened.title)
+
+        // An iPad file carries only "ipad_title"; Android still reads it.
+        val ipadOnly = JSONObject(snapshot.toString())
+        ipadOnly.remove("android_title")
+        val ipadWrapper = JSONObject()
+            .put("version", "0.15.0")
+            .put("data", JSONObject().put("engine_snapshot", ipadOnly))
+        val fromIpad = NoteDocument()
+        fromIpad.decode(org.rnote.android.model.RnoteFile.compress(ipadWrapper.toString().toByteArray()))
+        assertEquals("Shared title", fromIpad.title)
+    }
+
+    @Test
     fun savedFileReloadsAndStaysEditable() {
         val directory = createTempDir()
         try {

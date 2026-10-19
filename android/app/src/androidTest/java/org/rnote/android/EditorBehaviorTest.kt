@@ -398,6 +398,36 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun automationNewAndOpenFitTheViewLikeTheUi() {
+        launchEditor()
+        onMain { canvas.zoomBy(3f, canvas.width / 2f, canvas.height / 2f) }
+        var zoomed = 0f
+        scenario.onActivity { zoomed = it.canvasView!!.zoom() }
+        assertTrue("Setup must zoom in (was $zoomed)", zoomed > 2f)
+
+        runCommand(JSONObject().put("type", "new"))
+        var emptyZoom = 0f
+        scenario.onActivity { emptyZoom = it.canvasView!!.zoom() }
+        assertTrue("New must fit the empty page (was $emptyZoom)", emptyZoom < 1f)
+
+        runCommand(strokeCommand(100f to 100f, 300f to 200f))
+        val file = File(instrumentation.targetContext.filesDir, "fit-test.rnote")
+        file.delete()
+        assertTrue(
+            runCommand(JSONObject().put("type", "save").put("path", file.absolutePath))
+                .getBoolean("ok"),
+        )
+        runCommand(JSONObject().put("type", "new"))
+        runCommand(JSONObject().put("type", "open").put("path", file.absolutePath))
+        var contentZoom = 0f
+        scenario.onActivity { contentZoom = it.canvasView!!.zoom() }
+        assertTrue(
+            "Open must fit the loaded content (empty=$emptyZoom, content=$contentZoom)",
+            contentZoom > emptyZoom,
+        )
+    }
+
+    @Test
     fun viewSurvivesConfigurationChange() {
         launchEditor()
         runCommand(strokeCommand(100f to 100f, 300f to 200f))

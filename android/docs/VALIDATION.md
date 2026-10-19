@@ -64,6 +64,7 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 旋转保留文档 | 画 1 笔后旋转模拟器为竖屏（1600×2560） | 对象数与历史不变；旋转回横屏后仍为 1 个对象 |
 | 旋转保留视图 | 缩放到 5.78 后旋转为竖屏 | 旋转前后 `zoom` 都是 5.78 |
 | 视图设备测试 | `viewSurvivesConfigurationChange` | 平移并缩放后重建 Activity，`cameraDescription()` 完全一致 |
+| 自动化视图一致 | 设备测试 `automationNewAndOpenFitTheViewLikeTheUi` | 自动化 `new` / `open` 与界面一样重新适配视图 |
 | 界面重建保留文档 | 设备测试 `ActivityScenario.recreate()` | 文档、对象数与修订号不变；`canUndo=true` |
 | 新建确认 | 画 1 笔后点击 `New` | 显示 `Discard changes?`；`Cancel` 保留 1 笔；`Discard` 清空 |
 | 返回键保护 | 画 1 笔后按返回键 | 显示 `Discard changes?`；`Cancel` 后仍为 1 个对象且可撤销 |

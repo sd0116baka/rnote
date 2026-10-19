@@ -102,6 +102,8 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `tool` | `name`: `pen` / `marker` / `eraser` / `hand` | 切换工具 |
 | `setInputMode` | `mode`: `finger_pan` / `finger_and_pencil` | 切换输入模式并保存 |
 
+`new` 与 `open` 和界面按钮一样，会清理绘制缓存并重新适配视图。
+
 结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`tool`、`inputMode`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
 
 限制：应用必须在前台。进程被杀后，先执行 `am start` 再发命令；系统会阻止后台启动界面。打开较大的文件需要等待解析完成，再读取状态文件。

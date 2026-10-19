@@ -46,7 +46,11 @@ object EditorAutomation {
     private fun run(activity: MainActivity, type: String, command: JSONObject) {
         val state = activity.state
         when (type) {
-            "new" -> state.newDocument()
+            "new" -> {
+                state.newDocument()
+                activity.canvasView?.invalidateDocument()
+                activity.canvasView?.fitContent()
+            }
             "stroke" -> stroke(state, command)
             "erase" -> erase(state, command)
             "undo" -> state.undo()
@@ -75,6 +79,8 @@ object EditorAutomation {
                 val file = allowedFile(activity, command.optString("path"))
                 if (!file.isFile) throw RnoteError("The document does not exist.")
                 state.loadFrom(file)
+                activity.canvasView?.invalidateDocument()
+                activity.canvasView?.fitContent()
             }
             "state" -> Unit
             "tool" -> state.setTool(tool(command.optString("name")))

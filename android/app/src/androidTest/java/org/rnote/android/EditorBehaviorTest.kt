@@ -71,6 +71,22 @@ class EditorBehaviorTest {
         return Session(scenario, activity, canvas)
     }
 
+    /** Re-reads the Activity and canvas after a recreation. */
+    private fun refreshEditor() {
+        val canvasRef = AtomicReference<CanvasView?>()
+        val activityRef = AtomicReference<MainActivity?>()
+        val deadline = SystemClock.uptimeMillis() + 15_000
+        while (canvasRef.get() == null && SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity { activity ->
+                activityRef.set(activity)
+                canvasRef.set(activity.canvasView)
+            }
+            if (canvasRef.get() == null) Thread.sleep(50)
+        }
+        activity = activityRef.get() ?: error("Activity did not resume")
+        canvas = canvasRef.get() ?: error("Canvas did not attach")
+    }
+
     private fun onMain(block: () -> Unit) {
         instrumentation.runOnMainSync(block)
     }
@@ -379,6 +395,22 @@ class EditorBehaviorTest {
 
         val pan = runCommand(JSONObject().put("type", "pan").put("dx", 40).put("dy", 20))
         assertEquals("Panning keeps the document", 1, pan.getInt("elementCount"))
+    }
+
+    @Test
+    fun documentSurvivesConfigurationChange() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 300f to 200f))
+        assertEquals(1, elementCount())
+        val revisionBefore = documentRevision()
+
+        // ActivityScenario.recreate acts like a rotation.
+        scenario.recreate()
+        refreshEditor()
+
+        assertEquals("The open document must survive recreation", 1, elementCount())
+        assertEquals(revisionBefore, documentRevision())
+        assertTrue(runCommand(JSONObject().put("type", "state")).getBoolean("canUndo"))
     }
 
     @Test

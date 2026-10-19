@@ -61,6 +61,8 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 保存 `.rnote` | 点击 `Save`，系统选择器保存 | `Downloads/Untitled.rnote` 写入 1211 字节；焦点返回应用 |
 | 打开 `.rnote` | `New` 后点击 `Open`，选择该文件 | 恢复 1 个对象；历史为空；视图自动适合内容 |
 | 输入模式持久化 | `Settings` 切换为默认模式，强制停止后重启 | 重启后仍为 `FINGER_PAN_PENCIL_DRAW` |
+| 旋转保留文档 | 画 1 笔后旋转模拟器为竖屏（1600×2560） | 对象数与历史不变；旋转回横屏后仍为 1 个对象 |
+| 界面重建保留文档 | 设备测试 `ActivityScenario.recreate()` | 文档、对象数与修订号不变；`canUndo=true` |
 | 新建确认 | 画 1 笔后点击 `New` | 显示 `Discard changes?`；`Cancel` 保留 1 笔；`Discard` 清空 |
 | 官方 0.15 fixture | 推入应用 `files/`，`open` 命令 | 414 个对象；410 个可绘制；4 个保留（文本 1、位图 1、矢量图 2） |
 | 官方 fixture 再保存 | `save` 后拉回文件并比较 | 版本 0.15.0；各类对象数量同上；相机一致；应用重新打开仍为 414 个对象 |

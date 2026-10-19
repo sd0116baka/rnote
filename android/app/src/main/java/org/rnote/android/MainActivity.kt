@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +21,8 @@ import org.rnote.android.model.RnoteError
 import org.rnote.android.ui.RnoteApp
 
 class MainActivity : ComponentActivity() {
+    private val editorModel: EditorViewModel by viewModels()
+
     lateinit var state: EditorState
         private set
 
@@ -35,9 +38,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        state = EditorState()
+        state = editorModel.state
         settings = EditorSettings(this)
-        settings.loadInto(state)
+        if (!editorModel.settingsLoaded) {
+            settings.loadInto(state)
+            editorModel.settingsLoaded = true
+        }
 
         openDocumentLauncher =
             registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

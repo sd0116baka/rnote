@@ -21,7 +21,7 @@ once_cell = { workspace = true }
 palette = { workspace = true }
 parry2d-f64 = { workspace = true }
 piet = { workspace = true }
-piet-cairo = { workspace = true }
+piet-cairo = { workspace = true, optional = true }
 rand = { workspace = true }
 rand_distr = { workspace = true }
 rand_pcg = { workspace = true }
@@ -33,4 +33,6 @@ svg = { workspace = true }
 tracing = { workspace = true }
 
 [features]
+default = ["cairo"]
+cairo = ["dep:piet-cairo"]
 clap-derive = ["dep:clap"]

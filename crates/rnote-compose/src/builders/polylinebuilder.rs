@@ -119,7 +119,31 @@ impl Buildable for PolylineBuilder {
         )
     }
 
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, zoom: f64) {
+        super::buildable::Previewable::draw_preview(self, cx, style, zoom);
+    }
+}
+
+impl PolylineBuilder {
+    const FINISH_THRESHOLD_DIST: f64 = 8.0;
+
+    /// The current state as a polyline.
+    pub fn state_as_polyline(&self) -> Polyline {
+        Polyline {
+            start: self.start,
+            path: self.path.clone(),
+        }
+    }
+
+    fn pos_in_finish(&self, pos: Vector2) -> bool {
+        (pos - self.path.last().copied().unwrap_or(self.start)).length()
+            < Self::FINISH_THRESHOLD_DIST
+    }
+}
+
+impl super::buildable::Previewable for PolylineBuilder {
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, zoom: f64) {
         cx.save().unwrap();
 
         let mut polyline = self.state_as_polyline();
@@ -140,22 +164,5 @@ impl Buildable for PolylineBuilder {
         }
 
         cx.restore().unwrap();
-    }
-}
-
-impl PolylineBuilder {
-    const FINISH_THRESHOLD_DIST: f64 = 8.0;
-
-    /// The current state as a polyline.
-    pub fn state_as_polyline(&self) -> Polyline {
-        Polyline {
-            start: self.start,
-            path: self.path.clone(),
-        }
-    }
-
-    fn pos_in_finish(&self, pos: Vector2) -> bool {
-        (pos - self.path.last().copied().unwrap_or(self.start)).length()
-            < Self::FINISH_THRESHOLD_DIST
     }
 }

@@ -110,29 +110,9 @@ impl Buildable for PenPathCurvedBuilder {
         )
     }
 
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, _zoom: f64) {
-        if self.buffer.len().saturating_sub(1) < self.i {
-            return;
-        }
-
-        cx.save().unwrap();
-
-        let pen_path = match &self.state {
-            PenPathCurvedBuilderState::Start => {
-                PenPath::try_from_elements(self.buffer[self.i..].iter().copied())
-            }
-            // Skipping the first buffer element as that is the not drained by the segment builder
-            // and is the prev element in the "During" state
-            PenPathCurvedBuilderState::During => {
-                PenPath::try_from_elements(self.buffer[self.i..].iter().skip(1).copied())
-            }
-        };
-
-        if let Some(pen_path) = pen_path {
-            pen_path.draw_composed(cx, style);
-        }
-
-        cx.restore().unwrap();
+        super::buildable::Previewable::draw_preview(self, cx, style, _zoom);
     }
 }
 
@@ -251,5 +231,32 @@ impl PenPathCurvedBuilder {
     fn reset(&mut self) {
         self.buffer.clear();
         self.state = PenPathCurvedBuilderState::Start;
+    }
+}
+
+impl super::buildable::Previewable for PenPathCurvedBuilder {
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, _zoom: f64) {
+        if self.buffer.len().saturating_sub(1) < self.i {
+            return;
+        }
+
+        cx.save().unwrap();
+
+        let pen_path = match &self.state {
+            PenPathCurvedBuilderState::Start => {
+                PenPath::try_from_elements(self.buffer[self.i..].iter().copied())
+            }
+            // Skipping the first buffer element as that is the not drained by the segment builder
+            // and is the prev element in the "During" state
+            PenPathCurvedBuilderState::During => {
+                PenPath::try_from_elements(self.buffer[self.i..].iter().skip(1).copied())
+            }
+        };
+
+        if let Some(pen_path) = pen_path {
+            pen_path.draw_composed(cx, style);
+        }
+
+        cx.restore().unwrap();
     }
 }

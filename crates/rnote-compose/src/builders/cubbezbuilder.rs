@@ -177,7 +177,14 @@ impl Buildable for CubBezBuilder {
         }
     }
 
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, zoom: f64) {
+        super::buildable::Previewable::draw_preview(self, cx, style, zoom);
+    }
+}
+
+impl super::buildable::Previewable for CubBezBuilder {
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, zoom: f64) {
         match &self.state {
             CubBezBuilderState::Cp1 { start, cp1 }
             | CubBezBuilderState::Cp1Finished { start, cp1 } => {

@@ -67,14 +67,9 @@ impl Buildable for RectangleBuilder {
         )
     }
 
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, zoom: f64) {
-        cx.save().unwrap();
-        let rect = self.state_as_rect();
-        rect.draw_composed(cx, style);
-
-        indicators::draw_pos_indicator(cx, PenState::Up, self.start, zoom);
-        indicators::draw_pos_indicator(cx, PenState::Down, self.current, zoom);
-        cx.restore().unwrap();
+        super::buildable::Previewable::draw_preview(self, cx, style, zoom);
     }
 }
 
@@ -87,5 +82,17 @@ impl RectangleBuilder {
         let cuboid = Cuboid::new(half_extents);
 
         Rectangle { cuboid, affine }
+    }
+}
+
+impl super::buildable::Previewable for RectangleBuilder {
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, zoom: f64) {
+        cx.save().unwrap();
+        let rect = self.state_as_rect();
+        rect.draw_composed(cx, style);
+
+        indicators::draw_pos_indicator(cx, PenState::Up, self.start, zoom);
+        indicators::draw_pos_indicator(cx, PenState::Down, self.current, zoom);
+        cx.restore().unwrap();
     }
 }

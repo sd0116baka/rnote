@@ -1,0 +1,6 @@
+build/
+build-*/
+Artifacts/
+*.xcresult
+rnote-ios-core/target/
+.DS_Store

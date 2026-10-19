@@ -1,3 +1,6 @@
+// Cairo-only preview helpers are unused by headless/mobile consumers.
+#![cfg_attr(not(feature = "cairo"), allow(unused_imports, dead_code))]
+
 // Modules
 mod arrowbuilder;
 /// Buildable trait.

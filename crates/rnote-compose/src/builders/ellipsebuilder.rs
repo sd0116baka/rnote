@@ -66,14 +66,9 @@ impl Buildable for EllipseBuilder {
         )
     }
 
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, zoom: f64) {
-        cx.save().unwrap();
-        let ellipse = self.state_as_ellipse();
-        ellipse.draw_composed(cx, style);
-
-        indicators::draw_pos_indicator(cx, PenState::Up, self.start, zoom);
-        indicators::draw_pos_indicator(cx, PenState::Down, self.current, zoom);
-        cx.restore().unwrap();
+        super::buildable::Previewable::draw_preview(self, cx, style, zoom);
     }
 }
 
@@ -84,5 +79,17 @@ impl EllipseBuilder {
         let radii = (self.current - self.start).abs();
 
         Ellipse { radii, affine }
+    }
+}
+
+impl super::buildable::Previewable for EllipseBuilder {
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, zoom: f64) {
+        cx.save().unwrap();
+        let ellipse = self.state_as_ellipse();
+        ellipse.draw_composed(cx, style);
+
+        indicators::draw_pos_indicator(cx, PenState::Up, self.start, zoom);
+        indicators::draw_pos_indicator(cx, PenState::Down, self.current, zoom);
+        cx.restore().unwrap();
     }
 }

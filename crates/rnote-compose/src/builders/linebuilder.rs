@@ -70,14 +70,9 @@ impl Buildable for LineBuilder {
         )
     }
 
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, zoom: f64) {
-        cx.save().unwrap();
-        let line = self.state_as_line();
-        line.draw_composed(cx, style);
-
-        indicators::draw_pos_indicator(cx, PenState::Up, self.start, zoom);
-        indicators::draw_pos_indicator(cx, PenState::Down, self.current, zoom);
-        cx.restore().unwrap();
+        super::buildable::Previewable::draw_preview(self, cx, style, zoom);
     }
 }
 
@@ -88,5 +83,17 @@ impl LineBuilder {
             start: self.start,
             end: self.current,
         }
+    }
+}
+
+impl super::buildable::Previewable for LineBuilder {
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, zoom: f64) {
+        cx.save().unwrap();
+        let line = self.state_as_line();
+        line.draw_composed(cx, style);
+
+        indicators::draw_pos_indicator(cx, PenState::Up, self.start, zoom);
+        indicators::draw_pos_indicator(cx, PenState::Down, self.current, zoom);
+        cx.restore().unwrap();
     }
 }

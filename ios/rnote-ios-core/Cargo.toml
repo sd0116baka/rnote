@@ -1,0 +1,26 @@
+[package]
+name = "rnote-ios-core"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[workspace]
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+rnote-compose = { path = "../../crates/rnote-compose", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+piet = "0.8"
+kurbo = "0.11"
+resvg = "0.47"
+svg2pdf = "0.13"
+hayro-syntax = { git = "https://github.com/LaurenzV/hayro", rev = "56c62b2a25232d5407af8efe819c49ad46605979" }
+hayro-interpret = { git = "https://github.com/LaurenzV/hayro", rev = "56c62b2a25232d5407af8efe819c49ad46605979" }
+hayro-svg = { git = "https://github.com/LaurenzV/hayro", rev = "56c62b2a25232d5407af8efe819c49ad46605979" }
+
+[profile.release]
+lto = true
+codegen-units = 1

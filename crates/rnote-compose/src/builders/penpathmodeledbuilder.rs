@@ -111,22 +111,9 @@ impl Buildable for PenPathModeledBuilder {
         .map(|pp| pp.composed_bounds(style))
     }
 
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, _zoom: f64) {
-        cx.save().unwrap();
-
-        let pen_path = PenPath::try_from_elements(
-            self.buffer
-                .iter()
-                .chain(std::iter::once(&self.prediction_start))
-                .chain(self.prediction_buffer.iter())
-                .copied(),
-        );
-
-        if let Some(pen_path) = pen_path {
-            pen_path.draw_composed(cx, style);
-        }
-
-        cx.restore().unwrap();
+        super::buildable::Previewable::draw_preview(self, cx, style, _zoom);
     }
 }
 
@@ -266,5 +253,25 @@ impl PenPathModeledBuilder {
                 error!("Updating stroke modeler failed while restarting, Err: {e:?}")
             }
         }
+    }
+}
+
+impl super::buildable::Previewable for PenPathModeledBuilder {
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, _zoom: f64) {
+        cx.save().unwrap();
+
+        let pen_path = PenPath::try_from_elements(
+            self.buffer
+                .iter()
+                .chain(std::iter::once(&self.prediction_start))
+                .chain(self.prediction_buffer.iter())
+                .copied(),
+        );
+
+        if let Some(pen_path) = pen_path {
+            pen_path.draw_composed(cx, style);
+        }
+
+        cx.restore().unwrap();
     }
 }

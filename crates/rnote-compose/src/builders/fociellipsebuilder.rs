@@ -142,7 +142,14 @@ impl Buildable for FociEllipseBuilder {
         }
     }
 
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, zoom: f64) {
+        super::buildable::Previewable::draw_preview(self, cx, style, zoom);
+    }
+}
+
+impl super::buildable::Previewable for FociEllipseBuilder {
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, zoom: f64) {
         cx.save().unwrap();
         match &self.state {
             FociEllipseBuilderState::Start(first)

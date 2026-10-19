@@ -45,5 +45,12 @@ pub trait Buildable: std::fmt::Debug {
     fn bounds(&self, style: &Style, zoom: f64) -> Option<Aabb>;
 
     /// Draw with a style.
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, zoom: f64);
+}
+
+/// Platform-neutral live preview used by mobile render contexts.
+pub trait Previewable {
+    /// Draw the builder's current geometry and position indicators.
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, zoom: f64);
 }

@@ -71,14 +71,9 @@ impl Buildable for PenPathSimpleBuilder {
         Some(pen_path.composed_bounds(style))
     }
 
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, _zoom: f64) {
-        cx.save().unwrap();
-
-        if let Some(pen_path) = PenPath::try_from_elements(self.buffer.iter().copied()) {
-            pen_path.draw_composed(cx, style);
-        }
-
-        cx.restore().unwrap();
+        super::buildable::Previewable::draw_preview(self, cx, style, _zoom);
     }
 }
 
@@ -92,5 +87,17 @@ impl PenPathSimpleBuilder {
 
     fn reset(&mut self) {
         self.buffer.clear();
+    }
+}
+
+impl super::buildable::Previewable for PenPathSimpleBuilder {
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, _zoom: f64) {
+        cx.save().unwrap();
+
+        if let Some(pen_path) = PenPath::try_from_elements(self.buffer.iter().copied()) {
+            pen_path.draw_composed(cx, style);
+        }
+
+        cx.restore().unwrap();
     }
 }

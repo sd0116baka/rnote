@@ -70,14 +70,9 @@ impl Buildable for ArrowBuilder {
         )
     }
 
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, zoom: f64) {
-        cx.save().unwrap();
-        let arrow = self.state_as_arrow();
-        arrow.draw_composed(cx, style);
-
-        indicators::draw_pos_indicator(cx, PenState::Up, self.start, zoom);
-        indicators::draw_pos_indicator(cx, PenState::Down, self.tip, zoom);
-        cx.restore().unwrap();
+        super::buildable::Previewable::draw_preview(self, cx, style, zoom);
     }
 }
 
@@ -85,5 +80,17 @@ impl ArrowBuilder {
     /// Returns a configured arrow by the current state of the builder.
     pub fn state_as_arrow(&self) -> Arrow {
         Arrow::new(self.start, self.tip)
+    }
+}
+
+impl super::buildable::Previewable for ArrowBuilder {
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, zoom: f64) {
+        cx.save().unwrap();
+        let arrow = self.state_as_arrow();
+        arrow.draw_composed(cx, style);
+
+        indicators::draw_pos_indicator(cx, PenState::Up, self.start, zoom);
+        indicators::draw_pos_indicator(cx, PenState::Down, self.tip, zoom);
+        cx.restore().unwrap();
     }
 }

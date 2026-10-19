@@ -70,16 +70,9 @@ impl Buildable for CoordSystem3DBuilder {
         )
     }
 
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, zoom: f64) {
-        cx.save().unwrap();
-
-        for line in self.state_as_lines() {
-            line.draw_composed(cx, style);
-        }
-
-        indicators::draw_pos_indicator(cx, PenState::Up, self.tip_z, zoom);
-        indicators::draw_pos_indicator(cx, PenState::Down, self.tip_y, zoom);
-        cx.restore().unwrap();
+        super::buildable::Previewable::draw_preview(self, cx, style, zoom);
     }
 }
 
@@ -127,5 +120,19 @@ impl CoordSystem3DBuilder {
             forward_axis,
             backward_axis,
         ]
+    }
+}
+
+impl super::buildable::Previewable for CoordSystem3DBuilder {
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, zoom: f64) {
+        cx.save().unwrap();
+
+        for line in self.state_as_lines() {
+            line.draw_composed(cx, style);
+        }
+
+        indicators::draw_pos_indicator(cx, PenState::Up, self.tip_z, zoom);
+        indicators::draw_pos_indicator(cx, PenState::Down, self.tip_y, zoom);
+        cx.restore().unwrap();
     }
 }

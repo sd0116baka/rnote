@@ -119,50 +119,9 @@ impl Buildable for GridBuilder {
         }
     }
 
+    #[cfg(feature = "cairo")]
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, zoom: f64) {
-        cx.save().unwrap();
-
-        let mut style = style.clone();
-
-        for line in self.state_as_lines() {
-            line.draw_composed(cx, &style);
-
-            style.advance_seed();
-        }
-
-        match &self.state {
-            GridBuilderState::FirstCell { start, current }
-            | GridBuilderState::FirstCellFinished { start, current } => {
-                indicators::draw_pos_indicator(cx, PenState::Up, *start, zoom);
-                indicators::draw_pos_indicator(cx, PenState::Down, *current, zoom);
-            }
-            GridBuilderState::Grids {
-                start,
-                cell_size,
-                current,
-            } => {
-                indicators::draw_pos_indicator(cx, PenState::Up, *start, zoom);
-
-                let cols = ((current - start)[0] / cell_size[0])
-                    .floor()
-                    .min(Self::CELL_GRID_DIMENSIONS_MAX as f64);
-                let rows = ((current - start)[1] / cell_size[1])
-                    .floor()
-                    .min(Self::CELL_GRID_DIMENSIONS_MAX as f64);
-
-                if cols > 0.0 && rows > 0.0 {
-                    indicators::draw_pos_indicator(cx, PenState::Up, *start + cell_size, zoom);
-                    indicators::draw_pos_indicator(
-                        cx,
-                        PenState::Up,
-                        *start + cell_size * Vector2::new(cols, rows),
-                        zoom,
-                    );
-                }
-            }
-        }
-
-        cx.restore().unwrap();
+        super::buildable::Previewable::draw_preview(self, cx, style, zoom);
     }
 }
 
@@ -240,5 +199,53 @@ impl GridBuilder {
                 lines
             }
         }
+    }
+}
+
+impl super::buildable::Previewable for GridBuilder {
+    fn draw_preview(&self, cx: &mut impl piet::RenderContext, style: &Style, zoom: f64) {
+        cx.save().unwrap();
+
+        let mut style = style.clone();
+
+        for line in self.state_as_lines() {
+            line.draw_composed(cx, &style);
+
+            style.advance_seed();
+        }
+
+        match &self.state {
+            GridBuilderState::FirstCell { start, current }
+            | GridBuilderState::FirstCellFinished { start, current } => {
+                indicators::draw_pos_indicator(cx, PenState::Up, *start, zoom);
+                indicators::draw_pos_indicator(cx, PenState::Down, *current, zoom);
+            }
+            GridBuilderState::Grids {
+                start,
+                cell_size,
+                current,
+            } => {
+                indicators::draw_pos_indicator(cx, PenState::Up, *start, zoom);
+
+                let cols = ((current - start)[0] / cell_size[0])
+                    .floor()
+                    .min(Self::CELL_GRID_DIMENSIONS_MAX as f64);
+                let rows = ((current - start)[1] / cell_size[1])
+                    .floor()
+                    .min(Self::CELL_GRID_DIMENSIONS_MAX as f64);
+
+                if cols > 0.0 && rows > 0.0 {
+                    indicators::draw_pos_indicator(cx, PenState::Up, *start + cell_size, zoom);
+                    indicators::draw_pos_indicator(
+                        cx,
+                        PenState::Up,
+                        *start + cell_size * Vector2::new(cols, rows),
+                        zoom,
+                    );
+                }
+            }
+        }
+
+        cx.restore().unwrap();
     }
 }

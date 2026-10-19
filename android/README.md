@@ -109,10 +109,10 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 ## 测试
 
 ```sh
-./gradlew :app:testDebugUnitTest            # 25 项 JVM 单元测试
+./gradlew :app:testDebugUnitTest            # 27 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 14 项
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 16 项
 ```
 
 有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。

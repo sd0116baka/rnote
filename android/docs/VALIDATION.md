@@ -21,8 +21,8 @@
 验证 APK：
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
-- 大小：15,726,644 字节
-- SHA-256：`6c7a4327f278c33de3ed6341ed6bc6bbe66736f870f74496ef09bc86443f1e2d`
+- 大小：15,771,210 字节
+- SHA-256：`5d83475b50a934689e5c1a62dfc81e5b6d83055864009d107dbf623eb6236b6d`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -33,7 +33,7 @@ cd android
 ```
 
 - `BUILD SUCCESSFUL`。
-- JVM 单元测试 25 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级；编辑状态历史、橡皮单检查点、流式保存/打开；Camera 与 InputPolicy。
+- JVM 单元测试 27 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、流式保存/打开；Camera 与 InputPolicy。
 
 ## 设备测试
 
@@ -42,10 +42,10 @@ adb -s emulator-5556 install -r app/build/outputs/apk/androidTest/debug/app-debu
 adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-结果：14 项全部通过（`OK (14 tests)`）。
+结果：16 项全部通过（`OK (16 tests)`）。
 
 - `NativeCoreTest`（5 项）：JNI 库加载、版本、三种建模模式、笔迹显示列表、颜色、200 次分配/释放无崩溃。
-- `EditorBehaviorTest`（9 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存。
+- `EditorBehaviorTest`（11 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；有未保存改动时返回键不结束 Activity。
 
 ## 端到端验证
 

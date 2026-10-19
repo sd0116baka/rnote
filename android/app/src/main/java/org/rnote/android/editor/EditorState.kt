@@ -189,7 +189,9 @@ class EditorState {
 
     /** Removes every stroke under the pointer. One checkpoint per gesture. */
     fun eraseAt(x: Float, y: Float, tolerance: Float): Boolean {
-        val hits = document.elements.filter { it.hit(x, y, tolerance) }
+        // Unsupported objects are only preserved; erasing them would delete data
+        // that Android cannot show.
+        val hits = document.elements.filter { it.supported && it.hit(x, y, tolerance) }
         if (hits.isEmpty()) return false
         if (!eraseCheckpointed) {
             document.checkpoint()

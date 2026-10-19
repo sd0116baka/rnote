@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.json.JSONArray
+import org.json.JSONObject
+import org.rnote.android.model.Element
 import org.rnote.android.model.InkPoint
 import org.rnote.android.model.NoteDocument
 import java.io.ByteArrayInputStream
@@ -34,6 +37,30 @@ class EditorStateTest {
 
         assertTrue(state.redo())
         assertEquals(1, state.document.elements.size)
+    }
+
+    @Test
+    fun eraserKeepsPreservedUnsupportedObjects() {
+        val state = EditorState()
+        val text = JSONObject().put(
+            "textstroke",
+            JSONObject()
+                .put("text", "preserved")
+                .put("affine", JSONArray().put(1).put(0).put(0).put(1).put(100).put(40)),
+        )
+        state.document.add(Element(text))
+        state.document.add(NoteDocument.brush(points(0f to 0f, 100f to 0f), 0xFF000000.toInt(), 4f))
+        assertFalse(state.document.elements[0].supported)
+        assertEquals(2, state.document.elements.size)
+
+        // The text placeholder bounds cover (100,40) to (200,80).
+        state.beginEraseGesture()
+        assertFalse("An unsupported object must not be erased", state.eraseAt(150f, 60f, 4f))
+        assertEquals(2, state.document.elements.size)
+        assertTrue(state.eraseAt(50f, 0f, 4f))
+        state.endEraseGesture()
+        assertEquals(1, state.document.elements.size)
+        assertEquals("textstroke", state.document.elements[0].kind)
     }
 
     @Test

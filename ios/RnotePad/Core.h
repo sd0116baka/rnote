@@ -1,0 +1,17 @@
+#ifndef RNOTE_IOS_CORE_H
+#define RNOTE_IOS_CORE_H
+#include <stddef.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <os/proc.h>
+char *rnote_build_path(const char *input, int mode);
+char *rnote_build_shape_json(const char *input);
+uint8_t *rnote_svg_pdf(const uint8_t *input, size_t len, size_t *out_len);
+char *rnote_model_path(const char *input);
+char *rnote_compose_json(const char *input);
+void rnote_string_free(char *value);
+uint8_t *rnote_svg_png(const uint8_t *input, size_t len, uint32_t max_dimension, size_t *out_len);
+bool rnote_svg_size(const uint8_t *input, size_t len, double *width, double *height);
+char *rnote_pdf_pages(const uint8_t *input, size_t len);
+void rnote_bytes_free(uint8_t *data, size_t len);
+#endif

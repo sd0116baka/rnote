@@ -1,0 +1,93 @@
+name: RnotePad
+options:
+  bundleIdPrefix: org.rnote
+  deploymentTarget:
+    iOS: '17.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    TARGETED_DEVICE_FAMILY: '2'
+    CODE_SIGNING_ALLOWED: NO
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+    INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+    INFOPLIST_KEY_UIFileSharingEnabled: YES
+    INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+targets:
+  RnotePad:
+    type: application
+    platform: iOS
+    sources:
+      - path: RnotePad
+      - path: Icons
+        buildPhase: resources
+      - path: Samples
+        buildPhase: resources
+      - path: ../crates/rnote-engine/data/fonts
+        buildPhase: resources
+    info:
+      path: RnotePad/Info.plist
+      properties:
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations: {}
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UIAppFonts: [Virgil.ttf, OpenDyslexic-Regular.ttf, TT2020Base-Regular.ttf, GrapeNuts-Regular.ttf]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Rnote document
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [org.rnote.document]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: org.rnote.document
+            UTTypeDescription: Rnote document
+            UTTypeConformsTo: [public.data, public.content]
+            UTTypeTagSpecification:
+              public.filename-extension: [rnote]
+              public.mime-type: application/x-rnote
+    settings:
+      base:
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: NO
+        MARKETING_VERSION: 0.2.0
+        CURRENT_PROJECT_VERSION: 2
+        TARGETED_DEVICE_FAMILY: "2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PRODUCT_BUNDLE_IDENTIFIER: org.rnote.ipad
+        SWIFT_OBJC_BRIDGING_HEADER: RnotePad/Core.h
+        RNOTE_RUST_TARGET: aarch64-apple-ios-sim
+        "RNOTE_RUST_TARGET[sdk=iphoneos*]": aarch64-apple-ios
+        "RNOTE_RUST_TARGET[sdk=iphonesimulator*][arch=x86_64]": x86_64-apple-ios
+        LIBRARY_SEARCH_PATHS: "$(inherited) $(SRCROOT)/rnote-ios-core/target/$(RNOTE_RUST_TARGET)/release"
+        OTHER_LDFLAGS: "$(inherited) -lrnote_ios_core"
+        INFOPLIST_KEY_CFBundleDisplayName: Rnote
+    preBuildScripts:
+      - script: '"$SRCROOT/scripts/build-core.sh"'
+        name: Build upstream Rnote core
+        basedOnDependencyAnalysis: false
+    dependencies:
+      - sdk: libz.tbd
+      - sdk: Security.framework
+  RnotePadTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: RnotePadTests
+      - path: Fixtures
+        buildPhase: resources
+    dependencies:
+      - target: RnotePad
+  RnotePadUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [RnotePadUITests]
+    dependencies:
+      - target: RnotePad
+schemes:
+  RnotePad:
+    build:
+      targets:
+        RnotePad: all
+    test:
+      targets: [RnotePadTests, RnotePadUITests]

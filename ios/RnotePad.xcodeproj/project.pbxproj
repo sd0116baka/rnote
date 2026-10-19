@@ -1,0 +1,973 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		05D76B2391259F7086EACF98 /* text-strikethrough-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 158D3062C47659FEAE7177DF /* text-strikethrough-symbolic.svg */; };
+		0633AB77DAED45220C74E38A /* OpenDyslexic-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5AE71E372D89AD8527026CA0 /* OpenDyslexic-Regular.ttf */; };
+		0AD1B885B13CD6DAD75C8CF2 /* text-align-start-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 58FF539C050A95AED23D77C4 /* text-align-start-symbolic.svg */; };
+		0E77C990491FB9E4CBE64658 /* v0-9-0-test.rnote in Resources */ = {isa = PBXBuildFile; fileRef = 48FEA15083191303BAC07678 /* v0-9-0-test.rnote */; };
+		11D79169DCD14B4F26A72BF1 /* RnoteWorkbench.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0278FD934682280618028065 /* RnoteWorkbench.swift */; };
+		12046F27BEFAD5F8A5957E37 /* TT2020Base-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 73877B5D10445FAB963D55C2 /* TT2020Base-Regular.ttf */; };
+		13142D4241743DF88C0C8A83 /* pen-tools-offsetcameratool-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = E6B8AC063BBC71223D18BA6F /* pen-tools-offsetcameratool-symbolic.svg */; };
+		1A3865696B5F845F018F328B /* canvasmenu-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 11D97DFE4FEFDFAAD200FDF9 /* canvasmenu-symbolic.svg */; };
+		1C084BC49076B1A1206A9264 /* settings-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = BF27B9729F1BFC7EE2E0EFDF /* settings-symbolic.svg */; };
+		1D5FFB314EB0808A22DF26E5 /* v0-14-2-test.rnote in Resources */ = {isa = PBXBuildFile; fileRef = 5EACF1EC59C15AAAECA1EF7D /* v0-14-2-test.rnote */; };
+		28459B3C7099B79BDFF24F81 /* tab-new-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = CD89A8B6590143389F1A2D27 /* tab-new-symbolic.svg */; };
+		28466C566B63F46F96D2FE85 /* InlineTextEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BFD79BA1C154202D7EEFD24 /* InlineTextEditor.swift */; };
+		28DB8AC72041A9423D9E4AC8 /* selection-trash-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 3BF8961EF837BE385601A172 /* selection-trash-symbolic.svg */; };
+		2D4FB9C9D61145445BE0DC90 /* v0-15-0-test.rnote in Resources */ = {isa = PBXBuildFile; fileRef = 2A758BBA509496BE8E3FD030 /* v0-15-0-test.rnote */; };
+		2E04812A3BCF6A784B4941FD /* shapebuilder-cubbez-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = E12CDD693C929BE3C1A937CD /* shapebuilder-cubbez-symbolic.svg */; };
+		3362B951E488BBD677920E5A /* pen-brush-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = B98D530F9E6D5AA889626EF8 /* pen-brush-symbolic.svg */; };
+		34A7CACF78C65F7137435488 /* text-italic-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = F38DDFC5F8C9A9FD618F7B6D /* text-italic-symbolic.svg */; };
+		37A9134D8DD923615235A3F9 /* edit-undo-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 27F77E39EF4606540DB70ACB /* edit-undo-symbolic.svg */; };
+		38D7EBDF2F27A34FDA0F083F /* shapebuilder-quadrantcoordsystem2d-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = CA52EEA501504C40B96AA02C /* shapebuilder-quadrantcoordsystem2d-symbolic.svg */; };
+		3BB1C259D24DD87F1D91BD3D /* pen-eraser-trash-colliding-strokes-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 7BC9C171C89B5FAE9731B7FD /* pen-eraser-trash-colliding-strokes-symbolic.svg */; };
+		3C4C291A15BCA333E277F0BA /* pen-tools-verticalspacetool-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 868849DBC92F91A528D9D2CB /* pen-tools-verticalspacetool-symbolic.svg */; };
+		3D72F7112B65DF179C1FE212 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 19CEF67754696101D4C4C96C /* Assets.xcassets */; };
+		3ED6952431F48BE917EB74F4 /* save-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 96519EB05800FF61EF5F933B /* save-symbolic.svg */; };
+		3F572A2109E6BBCEA9FD780D /* NativeCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4458E31923A7A6D43A96AB95 /* NativeCore.swift */; };
+		40A34FCCCD08F2DF57716295 /* pen-typewriter-fontchooser-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = DBC86B747A131878DC3256A9 /* pen-typewriter-fontchooser-symbolic.svg */; };
+		43B3895B629AC793FD4B4FBB /* text-align-end-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 4B3A6420ED4C84FB9A821F53 /* text-align-end-symbolic.svg */; };
+		470FCF0D0E0486C289F23FC4 /* sidebar-reveal-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 0D9507CFA518524A9AF2855C /* sidebar-reveal-symbolic.svg */; };
+		49B23A9CCEEA83BA4DD2F4E8 /* shapebuilder-coordsystem2d-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = F228633777761B338E1D245E /* shapebuilder-coordsystem2d-symbolic.svg */; };
+		4AB90138C54A68DB2F4C40CD /* pen-brush-style-textured-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = AAFA17841871AF03DCDE6C45 /* pen-brush-style-textured-symbolic.svg */; };
+		4AC0775B69DF5F451542390C /* pen-brush-style-solid-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 888DA6A35CA0872F0D1CE47F /* pen-brush-style-solid-symbolic.svg */; };
+		4C074BCF34AE3ED34CDA7BA7 /* libz.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 3A24C5EAA08728578EED8EC4 /* libz.tbd */; };
+		4CACA2A6B755A50B188634EA /* text-align-fill-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = F056DE07ACA3FD18676B47E8 /* text-align-fill-symbolic.svg */; };
+		4D0B99F120950306521B13B7 /* pen-eraser-split-colliding-strokes-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 317D7BB29DEA601EE6EA7DAC /* pen-eraser-split-colliding-strokes-symbolic.svg */; };
+		4DA73CD16E69254D0F173EC6 /* shapebuilder-fociellipse-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 7C3DAE872A2219B9B55EFF28 /* shapebuilder-fociellipse-symbolic.svg */; };
+		4EEFFF410FC9F898CFA0879F /* selection-resize-lock-aspectratio-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 590F3A42576750F56B96678F /* selection-resize-lock-aspectratio-symbolic.svg */; };
+		508F66D27ECF0B40195E78F0 /* Canvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = D83182B3AAE21BC3BD562A72 /* Canvas.swift */; };
+		50DA399D4530C0A649EEF29A /* pen-tools-laser-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 8F5AA50838E30121B8C2F7FB /* pen-tools-laser-symbolic.svg */; };
+		51384E573BFBF0711291A096 /* selection-deselect-all-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 3732AC8520C9E4E7564164D6 /* selection-deselect-all-symbolic.svg */; };
+		55201A974F42107CF1D23698 /* GrapeNuts-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 67A32317598427B67B7353CD /* GrapeNuts-Regular.ttf */; };
+		555FB40C446D1BAA56B1D3D5 /* shapebuilder-rectangle-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = E90C22E00EE60BBA0EF29E1B /* shapebuilder-rectangle-symbolic.svg */; };
+		56D3B5BF7E18AC578BD42851 /* pen-selector-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = DD6B5294C004F85C92840605 /* pen-selector-symbolic.svg */; };
+		57576E62EE7C8D5CACF0C1DF /* pen-typewriter-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = B1B1C39616DCDFBF84CBDF19 /* pen-typewriter-symbolic.svg */; };
+		5793DAF6405C7DA47E05BA53 /* TextOutlines.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B99B806A349F5210BECC29C /* TextOutlines.swift */; };
+		5ACEF275816133E56204B11C /* pen-brush-style-marker-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = E24FFB9BF3B604F60624195B /* pen-brush-style-marker-symbolic.svg */; };
+		5E76D69635B1404B51F9E317 /* stroke-color-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 05F63779F624A274B5153011 /* stroke-color-symbolic.svg */; };
+		5EEFE7D1AE0CFE42406080C3 /* pen-selector-intersectingpath-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 721E3671F6E660DC2372ACC2 /* pen-selector-intersectingpath-symbolic.svg */; };
+		659A499796ECF2439BFE9875 /* pen-shaper-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 16447A96CA59F2781CF976EB /* pen-shaper-symbolic.svg */; };
+		69B24AFB4961D6F1E6009387 /* text-bold-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = D1F955E420315F1F3392F975 /* text-bold-symbolic.svg */; };
+		6E596F2938DA61F8D142DE6F /* DocumentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58F35AE65AB8EB5BD67565F3 /* DocumentTests.swift */; };
+		70E80E29C18195706F5F2E9E /* pen-selector-single-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 9D79CC1D9AC23E18A04ABF24 /* pen-selector-single-symbolic.svg */; };
+		7568D05B8B9184BDBFA2B405 /* StreamingPNG.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77BEE6B9E6CF4BD86CE6C1FF /* StreamingPNG.swift */; };
+		765E252935CB7BFF4F007E7D /* pen-eraser-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = EC01C595A614B0DC0DF7E609 /* pen-eraser-symbolic.svg */; };
+		7887B4CCB5A65FA55F638616 /* Document.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B2485B712E15573704BEB5B /* Document.swift */; };
+		78D09417B2646FEC2D604243 /* WorkbenchSessions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1541358B4AB530D98C0E3352 /* WorkbenchSessions.swift */; };
+		7A86DB3D8DAC8B578E7A3BA5 /* TextStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85F9CEA5DE72D85BE176D6D7 /* TextStyle.swift */; };
+		7CBEBCE6F0873070BB3441CB /* EditorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B39EEA93A2B1D8B56F5C06 /* EditorTests.swift */; };
+		7FCFFE19BBD098E9CFC9FD2E /* workspacebrowser-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = FD5B424E4A80AF2C99EDE183 /* workspacebrowser-symbolic.svg */; };
+		85764E7CE14E3FA94D66DCF7 /* preferences-color-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 710BD0FF8B20F401B3EF48DD /* preferences-color-symbolic.svg */; };
+		8858A74E57B017F4BE2782E3 /* LICENSES.md in Resources */ = {isa = PBXBuildFile; fileRef = D28D4CA9BC97A53CD873B89D /* LICENSES.md */; };
+		92CE2EC3C32349E5AAB26293 /* WorkbenchInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 347DC028266BC17DB89A0C26 /* WorkbenchInspector.swift */; };
+		9881073686884C6253994B81 /* v0-6-0-test.rnote in Resources */ = {isa = PBXBuildFile; fileRef = CA2E3992ACD7D1945EEA5312 /* v0-6-0-test.rnote */; };
+		9AE2348E14B554A462A7663C /* EditorExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82A6D2FBEB3B75C6F86CA338 /* EditorExtras.swift */; };
+		9CC862137A706CA00C52F1FB /* pen-selector-polygon-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = B3F401F93523DE198F224D95 /* pen-selector-polygon-symbolic.svg */; };
+		A5AB485B8D54C8571F21B932 /* Element.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95596C402E0E998C20618531 /* Element.swift */; };
+		A75098C0EEDE10D65A603E03 /* shapebuilder-polyline-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 6A3FCD18E3AAF551F34E94BA /* shapebuilder-polyline-symbolic.svg */; };
+		AB57CE93737C7B9A127E10DA /* DropSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 461F03B7453FF1755E81DE23 /* DropSupport.swift */; };
+		ACF42E384C687566E3AE8C2F /* edit-redo-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 8EEDDE85146C8A91896EE9E6 /* edit-redo-symbolic.svg */; };
+		AE083FB5AFFAEED00D333967 /* selection-duplicate-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = AF1A20CAB2FD8DB356EE0572 /* selection-duplicate-symbolic.svg */; };
+		B235CC73141C077006E6668B /* DocumentImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6432579E46F8F2760715BA3C /* DocumentImporter.swift */; };
+		B48F877820263159C7D61E07 /* shapebuilder-arrow-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = DD17E8D2F2DEC78ACA50579D /* shapebuilder-arrow-symbolic.svg */; };
+		B6AB040429EE2C327E9EF9C6 /* v0-5-13-test.rnote in Resources */ = {isa = PBXBuildFile; fileRef = 9E7B61671C6DB5619EFAFF1C /* v0-5-13-test.rnote */; };
+		B7B58224FD74B9276F2FD3E9 /* PDFExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = DECF144B805384FCB0591DCE /* PDFExporter.swift */; };
+		BDE2BBAD2F3805B8AE49EE0D /* shapebuilder-grid-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 2BBDFBC303938EFEF2ECD1B8 /* shapebuilder-grid-symbolic.svg */; };
+		C64FD49753A6018B41A4176D /* shapebuilder-line-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 504D7FC3B6D2D75AB5C76271 /* shapebuilder-line-symbolic.svg */; };
+		C8EDD8591BB71A8884261F9A /* shapebuilder-quadbez-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 7D443CD396569D2977CD3B78 /* shapebuilder-quadbez-symbolic.svg */; };
+		C9A83D11D872333F0E5A0E6C /* fill-color-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = CEC7D591D82FE721235EE84D /* fill-color-symbolic.svg */; };
+		CED98987E5BF34B49A52CC30 /* selection-invert-color-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 087EFC7811320E54192E3679 /* selection-invert-color-symbolic.svg */; };
+		D60B3A892A148CD73E93309F /* text-underline-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = DFE2CDC7DE2F39DFFA69B90E /* text-underline-symbolic.svg */; };
+		D7B86688FB7CD6342B351811 /* Virgil.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5F071287CD1A73B6E26130A1 /* Virgil.ttf */; };
+		D92D236D00FC6F5B34286C0A /* pen-tools-zoomtool-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = EE9663E5BB1E3D62772B9DEA /* pen-tools-zoomtool-symbolic.svg */; };
+		DAAF69DF68161B969E74CB4A /* Original Rnote.rnote in Resources */ = {isa = PBXBuildFile; fileRef = F05F380CFF039098508DCA1F /* Original Rnote.rnote */; };
+		E07700A3073317405DC642AB /* pen-selector-rectangle-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 52C3E0773C0CE79DF00A167A /* pen-selector-rectangle-symbolic.svg */; };
+		E36D19635E8FEE647FBEBC3F /* selection-select-all-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = D48557B957976616F58B29A1 /* selection-select-all-symbolic.svg */; };
+		E4FE00416F26F9E210F76867 /* shapebuilder-coordsystem3d-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = C52668F6CC5FC65D3445B091 /* shapebuilder-coordsystem3d-symbolic.svg */; };
+		E8A89473EB064F696D93D453 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2375C393A8F641315E4131F4 /* Security.framework */; };
+		E9EC22C931D0E0F9A674C55B /* text-align-center-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = B6A6965117EBDF0DDD4A9685 /* text-align-center-symbolic.svg */; };
+		EE6F381BDC592BFC49B298C8 /* SVGExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF1CB3FD21C5640116B9E214 /* SVGExport.swift */; };
+		F00E9DD312D6A808292EE64F /* pen-tools-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 22F4BDC7DA944483C626B01F /* pen-tools-symbolic.svg */; };
+		F03CC54FF81695AF179EB931 /* focus-mode-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 31EE883E66D713EED624A0FB /* focus-mode-symbolic.svg */; };
+		F548F575FC58E8FDB47BE9DA /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96D85A8009C85F522BA2F4EB /* App.swift */; };
+		FA636C0472E221CFFC1690B4 /* shapebuilder-ellipse-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 8B7DEE8B1C719E56157C40E5 /* shapebuilder-ellipse-symbolic.svg */; };
+		FA9502DADE0847D6B00D7D79 /* shapebuilder-polygon-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 2E81CB5AA3C9A1E0BF2A6708 /* shapebuilder-polygon-symbolic.svg */; };
+		FEB0A62E7B1E9D513F5D23C6 /* EditorController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2701D0CA6114823DE608C0B /* EditorController.swift */; };
+		FF68E3A6A1911DC315D2FEDC /* v0-5-5-test.rnote in Resources */ = {isa = PBXBuildFile; fileRef = 00993BF317D3422BC4F70C35 /* v0-5-5-test.rnote */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		281FB87779AFC5DAF033FED4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 59344D9E743E49369ACA8FA3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A37B50968CC10E5C57B4EF3;
+			remoteInfo = RnotePad;
+		};
+		B453E22A08AF8BB0B6AF0658 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 59344D9E743E49369ACA8FA3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A37B50968CC10E5C57B4EF3;
+			remoteInfo = RnotePad;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		00993BF317D3422BC4F70C35 /* v0-5-5-test.rnote */ = {isa = PBXFileReference; path = "v0-5-5-test.rnote"; sourceTree = "<group>"; };
+		0278FD934682280618028065 /* RnoteWorkbench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RnoteWorkbench.swift; sourceTree = "<group>"; };
+		05F63779F624A274B5153011 /* stroke-color-symbolic.svg */ = {isa = PBXFileReference; path = "stroke-color-symbolic.svg"; sourceTree = "<group>"; };
+		087EFC7811320E54192E3679 /* selection-invert-color-symbolic.svg */ = {isa = PBXFileReference; path = "selection-invert-color-symbolic.svg"; sourceTree = "<group>"; };
+		0D9507CFA518524A9AF2855C /* sidebar-reveal-symbolic.svg */ = {isa = PBXFileReference; path = "sidebar-reveal-symbolic.svg"; sourceTree = "<group>"; };
+		11D97DFE4FEFDFAAD200FDF9 /* canvasmenu-symbolic.svg */ = {isa = PBXFileReference; path = "canvasmenu-symbolic.svg"; sourceTree = "<group>"; };
+		1541358B4AB530D98C0E3352 /* WorkbenchSessions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkbenchSessions.swift; sourceTree = "<group>"; };
+		158D3062C47659FEAE7177DF /* text-strikethrough-symbolic.svg */ = {isa = PBXFileReference; path = "text-strikethrough-symbolic.svg"; sourceTree = "<group>"; };
+		16447A96CA59F2781CF976EB /* pen-shaper-symbolic.svg */ = {isa = PBXFileReference; path = "pen-shaper-symbolic.svg"; sourceTree = "<group>"; };
+		19CEF67754696101D4C4C96C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1DD65D6B620ECCD66F98F0C9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		22F4BDC7DA944483C626B01F /* pen-tools-symbolic.svg */ = {isa = PBXFileReference; path = "pen-tools-symbolic.svg"; sourceTree = "<group>"; };
+		2375C393A8F641315E4131F4 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		27F77E39EF4606540DB70ACB /* edit-undo-symbolic.svg */ = {isa = PBXFileReference; path = "edit-undo-symbolic.svg"; sourceTree = "<group>"; };
+		29F66A257A60447A9462CEE3 /* RnotePadUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RnotePadUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2A758BBA509496BE8E3FD030 /* v0-15-0-test.rnote */ = {isa = PBXFileReference; path = "v0-15-0-test.rnote"; sourceTree = "<group>"; };
+		2B2485B712E15573704BEB5B /* Document.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Document.swift; sourceTree = "<group>"; };
+		2BBDFBC303938EFEF2ECD1B8 /* shapebuilder-grid-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-grid-symbolic.svg"; sourceTree = "<group>"; };
+		2E81CB5AA3C9A1E0BF2A6708 /* shapebuilder-polygon-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-polygon-symbolic.svg"; sourceTree = "<group>"; };
+		317D7BB29DEA601EE6EA7DAC /* pen-eraser-split-colliding-strokes-symbolic.svg */ = {isa = PBXFileReference; path = "pen-eraser-split-colliding-strokes-symbolic.svg"; sourceTree = "<group>"; };
+		31EE883E66D713EED624A0FB /* focus-mode-symbolic.svg */ = {isa = PBXFileReference; path = "focus-mode-symbolic.svg"; sourceTree = "<group>"; };
+		347DC028266BC17DB89A0C26 /* WorkbenchInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkbenchInspector.swift; sourceTree = "<group>"; };
+		3732AC8520C9E4E7564164D6 /* selection-deselect-all-symbolic.svg */ = {isa = PBXFileReference; path = "selection-deselect-all-symbolic.svg"; sourceTree = "<group>"; };
+		3A24C5EAA08728578EED8EC4 /* libz.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libz.tbd; path = usr/lib/libz.tbd; sourceTree = SDKROOT; };
+		3BF8961EF837BE385601A172 /* selection-trash-symbolic.svg */ = {isa = PBXFileReference; path = "selection-trash-symbolic.svg"; sourceTree = "<group>"; };
+		4458E31923A7A6D43A96AB95 /* NativeCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeCore.swift; sourceTree = "<group>"; };
+		461F03B7453FF1755E81DE23 /* DropSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DropSupport.swift; sourceTree = "<group>"; };
+		48FEA15083191303BAC07678 /* v0-9-0-test.rnote */ = {isa = PBXFileReference; path = "v0-9-0-test.rnote"; sourceTree = "<group>"; };
+		4B3A6420ED4C84FB9A821F53 /* text-align-end-symbolic.svg */ = {isa = PBXFileReference; path = "text-align-end-symbolic.svg"; sourceTree = "<group>"; };
+		4BFD79BA1C154202D7EEFD24 /* InlineTextEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InlineTextEditor.swift; sourceTree = "<group>"; };
+		504D7FC3B6D2D75AB5C76271 /* shapebuilder-line-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-line-symbolic.svg"; sourceTree = "<group>"; };
+		52C3E0773C0CE79DF00A167A /* pen-selector-rectangle-symbolic.svg */ = {isa = PBXFileReference; path = "pen-selector-rectangle-symbolic.svg"; sourceTree = "<group>"; };
+		58F35AE65AB8EB5BD67565F3 /* DocumentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentTests.swift; sourceTree = "<group>"; };
+		58FF539C050A95AED23D77C4 /* text-align-start-symbolic.svg */ = {isa = PBXFileReference; path = "text-align-start-symbolic.svg"; sourceTree = "<group>"; };
+		590F3A42576750F56B96678F /* selection-resize-lock-aspectratio-symbolic.svg */ = {isa = PBXFileReference; path = "selection-resize-lock-aspectratio-symbolic.svg"; sourceTree = "<group>"; };
+		5AE71E372D89AD8527026CA0 /* OpenDyslexic-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "OpenDyslexic-Regular.ttf"; sourceTree = "<group>"; };
+		5EACF1EC59C15AAAECA1EF7D /* v0-14-2-test.rnote */ = {isa = PBXFileReference; path = "v0-14-2-test.rnote"; sourceTree = "<group>"; };
+		5F071287CD1A73B6E26130A1 /* Virgil.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Virgil.ttf; sourceTree = "<group>"; };
+		6432579E46F8F2760715BA3C /* DocumentImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentImporter.swift; sourceTree = "<group>"; };
+		6754CAF75D5C694BBB7E2249 /* RnotePadTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RnotePadTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		67A32317598427B67B7353CD /* GrapeNuts-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "GrapeNuts-Regular.ttf"; sourceTree = "<group>"; };
+		6A3FCD18E3AAF551F34E94BA /* shapebuilder-polyline-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-polyline-symbolic.svg"; sourceTree = "<group>"; };
+		710BD0FF8B20F401B3EF48DD /* preferences-color-symbolic.svg */ = {isa = PBXFileReference; path = "preferences-color-symbolic.svg"; sourceTree = "<group>"; };
+		721E3671F6E660DC2372ACC2 /* pen-selector-intersectingpath-symbolic.svg */ = {isa = PBXFileReference; path = "pen-selector-intersectingpath-symbolic.svg"; sourceTree = "<group>"; };
+		73877B5D10445FAB963D55C2 /* TT2020Base-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "TT2020Base-Regular.ttf"; sourceTree = "<group>"; };
+		77BEE6B9E6CF4BD86CE6C1FF /* StreamingPNG.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamingPNG.swift; sourceTree = "<group>"; };
+		7BC9C171C89B5FAE9731B7FD /* pen-eraser-trash-colliding-strokes-symbolic.svg */ = {isa = PBXFileReference; path = "pen-eraser-trash-colliding-strokes-symbolic.svg"; sourceTree = "<group>"; };
+		7C3DAE872A2219B9B55EFF28 /* shapebuilder-fociellipse-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-fociellipse-symbolic.svg"; sourceTree = "<group>"; };
+		7D443CD396569D2977CD3B78 /* shapebuilder-quadbez-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-quadbez-symbolic.svg"; sourceTree = "<group>"; };
+		82A6D2FBEB3B75C6F86CA338 /* EditorExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorExtras.swift; sourceTree = "<group>"; };
+		85F9CEA5DE72D85BE176D6D7 /* TextStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextStyle.swift; sourceTree = "<group>"; };
+		868849DBC92F91A528D9D2CB /* pen-tools-verticalspacetool-symbolic.svg */ = {isa = PBXFileReference; path = "pen-tools-verticalspacetool-symbolic.svg"; sourceTree = "<group>"; };
+		888DA6A35CA0872F0D1CE47F /* pen-brush-style-solid-symbolic.svg */ = {isa = PBXFileReference; path = "pen-brush-style-solid-symbolic.svg"; sourceTree = "<group>"; };
+		8B7DEE8B1C719E56157C40E5 /* shapebuilder-ellipse-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-ellipse-symbolic.svg"; sourceTree = "<group>"; };
+		8B99B806A349F5210BECC29C /* TextOutlines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextOutlines.swift; sourceTree = "<group>"; };
+		8EEDDE85146C8A91896EE9E6 /* edit-redo-symbolic.svg */ = {isa = PBXFileReference; path = "edit-redo-symbolic.svg"; sourceTree = "<group>"; };
+		8F5AA50838E30121B8C2F7FB /* pen-tools-laser-symbolic.svg */ = {isa = PBXFileReference; path = "pen-tools-laser-symbolic.svg"; sourceTree = "<group>"; };
+		95596C402E0E998C20618531 /* Element.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Element.swift; sourceTree = "<group>"; };
+		96519EB05800FF61EF5F933B /* save-symbolic.svg */ = {isa = PBXFileReference; path = "save-symbolic.svg"; sourceTree = "<group>"; };
+		96D85A8009C85F522BA2F4EB /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		9D79CC1D9AC23E18A04ABF24 /* pen-selector-single-symbolic.svg */ = {isa = PBXFileReference; path = "pen-selector-single-symbolic.svg"; sourceTree = "<group>"; };
+		9E7B61671C6DB5619EFAFF1C /* v0-5-13-test.rnote */ = {isa = PBXFileReference; path = "v0-5-13-test.rnote"; sourceTree = "<group>"; };
+		A0B39EEA93A2B1D8B56F5C06 /* EditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorTests.swift; sourceTree = "<group>"; };
+		A2701D0CA6114823DE608C0B /* EditorController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorController.swift; sourceTree = "<group>"; };
+		AAFA17841871AF03DCDE6C45 /* pen-brush-style-textured-symbolic.svg */ = {isa = PBXFileReference; path = "pen-brush-style-textured-symbolic.svg"; sourceTree = "<group>"; };
+		AEE38F378CA765DBFCB164BC /* RnotePad.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RnotePad.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AF1A20CAB2FD8DB356EE0572 /* selection-duplicate-symbolic.svg */ = {isa = PBXFileReference; path = "selection-duplicate-symbolic.svg"; sourceTree = "<group>"; };
+		B1B1C39616DCDFBF84CBDF19 /* pen-typewriter-symbolic.svg */ = {isa = PBXFileReference; path = "pen-typewriter-symbolic.svg"; sourceTree = "<group>"; };
+		B3F401F93523DE198F224D95 /* pen-selector-polygon-symbolic.svg */ = {isa = PBXFileReference; path = "pen-selector-polygon-symbolic.svg"; sourceTree = "<group>"; };
+		B6A6965117EBDF0DDD4A9685 /* text-align-center-symbolic.svg */ = {isa = PBXFileReference; path = "text-align-center-symbolic.svg"; sourceTree = "<group>"; };
+		B98D530F9E6D5AA889626EF8 /* pen-brush-symbolic.svg */ = {isa = PBXFileReference; path = "pen-brush-symbolic.svg"; sourceTree = "<group>"; };
+		BF27B9729F1BFC7EE2E0EFDF /* settings-symbolic.svg */ = {isa = PBXFileReference; path = "settings-symbolic.svg"; sourceTree = "<group>"; };
+		C52668F6CC5FC65D3445B091 /* shapebuilder-coordsystem3d-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-coordsystem3d-symbolic.svg"; sourceTree = "<group>"; };
+		CA2E3992ACD7D1945EEA5312 /* v0-6-0-test.rnote */ = {isa = PBXFileReference; path = "v0-6-0-test.rnote"; sourceTree = "<group>"; };
+		CA52EEA501504C40B96AA02C /* shapebuilder-quadrantcoordsystem2d-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-quadrantcoordsystem2d-symbolic.svg"; sourceTree = "<group>"; };
+		CC1AAB614C6EF8FF24063029 /* Core.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Core.h; sourceTree = "<group>"; };
+		CD89A8B6590143389F1A2D27 /* tab-new-symbolic.svg */ = {isa = PBXFileReference; path = "tab-new-symbolic.svg"; sourceTree = "<group>"; };
+		CEC7D591D82FE721235EE84D /* fill-color-symbolic.svg */ = {isa = PBXFileReference; path = "fill-color-symbolic.svg"; sourceTree = "<group>"; };
+		D1F955E420315F1F3392F975 /* text-bold-symbolic.svg */ = {isa = PBXFileReference; path = "text-bold-symbolic.svg"; sourceTree = "<group>"; };
+		D28D4CA9BC97A53CD873B89D /* LICENSES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = LICENSES.md; sourceTree = "<group>"; };
+		D48557B957976616F58B29A1 /* selection-select-all-symbolic.svg */ = {isa = PBXFileReference; path = "selection-select-all-symbolic.svg"; sourceTree = "<group>"; };
+		D83182B3AAE21BC3BD562A72 /* Canvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Canvas.swift; sourceTree = "<group>"; };
+		DBC86B747A131878DC3256A9 /* pen-typewriter-fontchooser-symbolic.svg */ = {isa = PBXFileReference; path = "pen-typewriter-fontchooser-symbolic.svg"; sourceTree = "<group>"; };
+		DD17E8D2F2DEC78ACA50579D /* shapebuilder-arrow-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-arrow-symbolic.svg"; sourceTree = "<group>"; };
+		DD6B5294C004F85C92840605 /* pen-selector-symbolic.svg */ = {isa = PBXFileReference; path = "pen-selector-symbolic.svg"; sourceTree = "<group>"; };
+		DECF144B805384FCB0591DCE /* PDFExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFExporter.swift; sourceTree = "<group>"; };
+		DFE2CDC7DE2F39DFFA69B90E /* text-underline-symbolic.svg */ = {isa = PBXFileReference; path = "text-underline-symbolic.svg"; sourceTree = "<group>"; };
+		E12CDD693C929BE3C1A937CD /* shapebuilder-cubbez-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-cubbez-symbolic.svg"; sourceTree = "<group>"; };
+		E24FFB9BF3B604F60624195B /* pen-brush-style-marker-symbolic.svg */ = {isa = PBXFileReference; path = "pen-brush-style-marker-symbolic.svg"; sourceTree = "<group>"; };
+		E6B8AC063BBC71223D18BA6F /* pen-tools-offsetcameratool-symbolic.svg */ = {isa = PBXFileReference; path = "pen-tools-offsetcameratool-symbolic.svg"; sourceTree = "<group>"; };
+		E90C22E00EE60BBA0EF29E1B /* shapebuilder-rectangle-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-rectangle-symbolic.svg"; sourceTree = "<group>"; };
+		EC01C595A614B0DC0DF7E609 /* pen-eraser-symbolic.svg */ = {isa = PBXFileReference; path = "pen-eraser-symbolic.svg"; sourceTree = "<group>"; };
+		EE9663E5BB1E3D62772B9DEA /* pen-tools-zoomtool-symbolic.svg */ = {isa = PBXFileReference; path = "pen-tools-zoomtool-symbolic.svg"; sourceTree = "<group>"; };
+		F056DE07ACA3FD18676B47E8 /* text-align-fill-symbolic.svg */ = {isa = PBXFileReference; path = "text-align-fill-symbolic.svg"; sourceTree = "<group>"; };
+		F05F380CFF039098508DCA1F /* Original Rnote.rnote */ = {isa = PBXFileReference; path = "Original Rnote.rnote"; sourceTree = "<group>"; };
+		F228633777761B338E1D245E /* shapebuilder-coordsystem2d-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-coordsystem2d-symbolic.svg"; sourceTree = "<group>"; };
+		F38DDFC5F8C9A9FD618F7B6D /* text-italic-symbolic.svg */ = {isa = PBXFileReference; path = "text-italic-symbolic.svg"; sourceTree = "<group>"; };
+		FD5B424E4A80AF2C99EDE183 /* workspacebrowser-symbolic.svg */ = {isa = PBXFileReference; path = "workspacebrowser-symbolic.svg"; sourceTree = "<group>"; };
+		FF1CB3FD21C5640116B9E214 /* SVGExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SVGExport.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7E1C640427A3116D38F0D837 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4C074BCF34AE3ED34CDA7BA7 /* libz.tbd in Frameworks */,
+				E8A89473EB064F696D93D453 /* Security.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1379B95B8C4330F9629B7FEC /* fonts */ = {
+			isa = PBXGroup;
+			children = (
+				67A32317598427B67B7353CD /* GrapeNuts-Regular.ttf */,
+				D28D4CA9BC97A53CD873B89D /* LICENSES.md */,
+				5AE71E372D89AD8527026CA0 /* OpenDyslexic-Regular.ttf */,
+				73877B5D10445FAB963D55C2 /* TT2020Base-Regular.ttf */,
+				5F071287CD1A73B6E26130A1 /* Virgil.ttf */,
+			);
+			name = fonts;
+			path = "../crates/rnote-engine/data/fonts";
+			sourceTree = "<group>";
+		};
+		243A9C5467E15E2E2B1B4FD5 /* RnotePadUITests */ = {
+			isa = PBXGroup;
+			children = (
+				A0B39EEA93A2B1D8B56F5C06 /* EditorTests.swift */,
+			);
+			path = RnotePadUITests;
+			sourceTree = "<group>";
+		};
+		270087B2211D00248ACD69C4 /* Samples */ = {
+			isa = PBXGroup;
+			children = (
+				F05F380CFF039098508DCA1F /* Original Rnote.rnote */,
+			);
+			path = Samples;
+			sourceTree = "<group>";
+		};
+		41CCB359C1470DCD02B71FA5 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AEE38F378CA765DBFCB164BC /* RnotePad.app */,
+				6754CAF75D5C694BBB7E2249 /* RnotePadTests.xctest */,
+				29F66A257A60447A9462CEE3 /* RnotePadUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		900398DB9F3B47E238A3F687 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				3A24C5EAA08728578EED8EC4 /* libz.tbd */,
+				2375C393A8F641315E4131F4 /* Security.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		994FF27837C62B29658FCED1 /* Icons */ = {
+			isa = PBXGroup;
+			children = (
+				11D97DFE4FEFDFAAD200FDF9 /* canvasmenu-symbolic.svg */,
+				8EEDDE85146C8A91896EE9E6 /* edit-redo-symbolic.svg */,
+				27F77E39EF4606540DB70ACB /* edit-undo-symbolic.svg */,
+				CEC7D591D82FE721235EE84D /* fill-color-symbolic.svg */,
+				31EE883E66D713EED624A0FB /* focus-mode-symbolic.svg */,
+				E24FFB9BF3B604F60624195B /* pen-brush-style-marker-symbolic.svg */,
+				888DA6A35CA0872F0D1CE47F /* pen-brush-style-solid-symbolic.svg */,
+				AAFA17841871AF03DCDE6C45 /* pen-brush-style-textured-symbolic.svg */,
+				B98D530F9E6D5AA889626EF8 /* pen-brush-symbolic.svg */,
+				317D7BB29DEA601EE6EA7DAC /* pen-eraser-split-colliding-strokes-symbolic.svg */,
+				EC01C595A614B0DC0DF7E609 /* pen-eraser-symbolic.svg */,
+				7BC9C171C89B5FAE9731B7FD /* pen-eraser-trash-colliding-strokes-symbolic.svg */,
+				721E3671F6E660DC2372ACC2 /* pen-selector-intersectingpath-symbolic.svg */,
+				B3F401F93523DE198F224D95 /* pen-selector-polygon-symbolic.svg */,
+				52C3E0773C0CE79DF00A167A /* pen-selector-rectangle-symbolic.svg */,
+				9D79CC1D9AC23E18A04ABF24 /* pen-selector-single-symbolic.svg */,
+				DD6B5294C004F85C92840605 /* pen-selector-symbolic.svg */,
+				16447A96CA59F2781CF976EB /* pen-shaper-symbolic.svg */,
+				8F5AA50838E30121B8C2F7FB /* pen-tools-laser-symbolic.svg */,
+				E6B8AC063BBC71223D18BA6F /* pen-tools-offsetcameratool-symbolic.svg */,
+				22F4BDC7DA944483C626B01F /* pen-tools-symbolic.svg */,
+				868849DBC92F91A528D9D2CB /* pen-tools-verticalspacetool-symbolic.svg */,
+				EE9663E5BB1E3D62772B9DEA /* pen-tools-zoomtool-symbolic.svg */,
+				DBC86B747A131878DC3256A9 /* pen-typewriter-fontchooser-symbolic.svg */,
+				B1B1C39616DCDFBF84CBDF19 /* pen-typewriter-symbolic.svg */,
+				710BD0FF8B20F401B3EF48DD /* preferences-color-symbolic.svg */,
+				96519EB05800FF61EF5F933B /* save-symbolic.svg */,
+				3732AC8520C9E4E7564164D6 /* selection-deselect-all-symbolic.svg */,
+				AF1A20CAB2FD8DB356EE0572 /* selection-duplicate-symbolic.svg */,
+				087EFC7811320E54192E3679 /* selection-invert-color-symbolic.svg */,
+				590F3A42576750F56B96678F /* selection-resize-lock-aspectratio-symbolic.svg */,
+				D48557B957976616F58B29A1 /* selection-select-all-symbolic.svg */,
+				3BF8961EF837BE385601A172 /* selection-trash-symbolic.svg */,
+				BF27B9729F1BFC7EE2E0EFDF /* settings-symbolic.svg */,
+				DD17E8D2F2DEC78ACA50579D /* shapebuilder-arrow-symbolic.svg */,
+				F228633777761B338E1D245E /* shapebuilder-coordsystem2d-symbolic.svg */,
+				C52668F6CC5FC65D3445B091 /* shapebuilder-coordsystem3d-symbolic.svg */,
+				E12CDD693C929BE3C1A937CD /* shapebuilder-cubbez-symbolic.svg */,
+				8B7DEE8B1C719E56157C40E5 /* shapebuilder-ellipse-symbolic.svg */,
+				7C3DAE872A2219B9B55EFF28 /* shapebuilder-fociellipse-symbolic.svg */,
+				2BBDFBC303938EFEF2ECD1B8 /* shapebuilder-grid-symbolic.svg */,
+				504D7FC3B6D2D75AB5C76271 /* shapebuilder-line-symbolic.svg */,
+				2E81CB5AA3C9A1E0BF2A6708 /* shapebuilder-polygon-symbolic.svg */,
+				6A3FCD18E3AAF551F34E94BA /* shapebuilder-polyline-symbolic.svg */,
+				7D443CD396569D2977CD3B78 /* shapebuilder-quadbez-symbolic.svg */,
+				CA52EEA501504C40B96AA02C /* shapebuilder-quadrantcoordsystem2d-symbolic.svg */,
+				E90C22E00EE60BBA0EF29E1B /* shapebuilder-rectangle-symbolic.svg */,
+				0D9507CFA518524A9AF2855C /* sidebar-reveal-symbolic.svg */,
+				05F63779F624A274B5153011 /* stroke-color-symbolic.svg */,
+				CD89A8B6590143389F1A2D27 /* tab-new-symbolic.svg */,
+				B6A6965117EBDF0DDD4A9685 /* text-align-center-symbolic.svg */,
+				4B3A6420ED4C84FB9A821F53 /* text-align-end-symbolic.svg */,
+				F056DE07ACA3FD18676B47E8 /* text-align-fill-symbolic.svg */,
+				58FF539C050A95AED23D77C4 /* text-align-start-symbolic.svg */,
+				D1F955E420315F1F3392F975 /* text-bold-symbolic.svg */,
+				F38DDFC5F8C9A9FD618F7B6D /* text-italic-symbolic.svg */,
+				158D3062C47659FEAE7177DF /* text-strikethrough-symbolic.svg */,
+				DFE2CDC7DE2F39DFFA69B90E /* text-underline-symbolic.svg */,
+				FD5B424E4A80AF2C99EDE183 /* workspacebrowser-symbolic.svg */,
+			);
+			path = Icons;
+			sourceTree = "<group>";
+		};
+		A8F69DBAFF3DE9DF0B83EE4E /* RnotePad */ = {
+			isa = PBXGroup;
+			children = (
+				96D85A8009C85F522BA2F4EB /* App.swift */,
+				19CEF67754696101D4C4C96C /* Assets.xcassets */,
+				D83182B3AAE21BC3BD562A72 /* Canvas.swift */,
+				CC1AAB614C6EF8FF24063029 /* Core.h */,
+				2B2485B712E15573704BEB5B /* Document.swift */,
+				6432579E46F8F2760715BA3C /* DocumentImporter.swift */,
+				461F03B7453FF1755E81DE23 /* DropSupport.swift */,
+				A2701D0CA6114823DE608C0B /* EditorController.swift */,
+				82A6D2FBEB3B75C6F86CA338 /* EditorExtras.swift */,
+				95596C402E0E998C20618531 /* Element.swift */,
+				1DD65D6B620ECCD66F98F0C9 /* Info.plist */,
+				4BFD79BA1C154202D7EEFD24 /* InlineTextEditor.swift */,
+				4458E31923A7A6D43A96AB95 /* NativeCore.swift */,
+				DECF144B805384FCB0591DCE /* PDFExporter.swift */,
+				0278FD934682280618028065 /* RnoteWorkbench.swift */,
+				77BEE6B9E6CF4BD86CE6C1FF /* StreamingPNG.swift */,
+				FF1CB3FD21C5640116B9E214 /* SVGExport.swift */,
+				8B99B806A349F5210BECC29C /* TextOutlines.swift */,
+				85F9CEA5DE72D85BE176D6D7 /* TextStyle.swift */,
+				347DC028266BC17DB89A0C26 /* WorkbenchInspector.swift */,
+				1541358B4AB530D98C0E3352 /* WorkbenchSessions.swift */,
+			);
+			path = RnotePad;
+			sourceTree = "<group>";
+		};
+		CECF42FA206859C2B86BE5A0 /* RnotePadTests */ = {
+			isa = PBXGroup;
+			children = (
+				58F35AE65AB8EB5BD67565F3 /* DocumentTests.swift */,
+			);
+			path = RnotePadTests;
+			sourceTree = "<group>";
+		};
+		F70B367C34397CA680A4490B = {
+			isa = PBXGroup;
+			children = (
+				FF46CC6AAC49512F44F6B252 /* Fixtures */,
+				1379B95B8C4330F9629B7FEC /* fonts */,
+				994FF27837C62B29658FCED1 /* Icons */,
+				A8F69DBAFF3DE9DF0B83EE4E /* RnotePad */,
+				CECF42FA206859C2B86BE5A0 /* RnotePadTests */,
+				243A9C5467E15E2E2B1B4FD5 /* RnotePadUITests */,
+				270087B2211D00248ACD69C4 /* Samples */,
+				900398DB9F3B47E238A3F687 /* Frameworks */,
+				41CCB359C1470DCD02B71FA5 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FF46CC6AAC49512F44F6B252 /* Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				00993BF317D3422BC4F70C35 /* v0-5-5-test.rnote */,
+				9E7B61671C6DB5619EFAFF1C /* v0-5-13-test.rnote */,
+				CA2E3992ACD7D1945EEA5312 /* v0-6-0-test.rnote */,
+				48FEA15083191303BAC07678 /* v0-9-0-test.rnote */,
+				5EACF1EC59C15AAAECA1EF7D /* v0-14-2-test.rnote */,
+				2A758BBA509496BE8E3FD030 /* v0-15-0-test.rnote */,
+			);
+			path = Fixtures;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		00F8727B40450FF91BFB0543 /* RnotePadUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7DBCA1C0077102EC9FB7D8C9 /* Build configuration list for PBXNativeTarget "RnotePadUITests" */;
+			buildPhases = (
+				DE6EC317E3066541E72BA55C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D88C13BFCEAA377D83DCBD07 /* PBXTargetDependency */,
+			);
+			name = RnotePadUITests;
+			packageProductDependencies = (
+			);
+			productName = RnotePadUITests;
+			productReference = 29F66A257A60447A9462CEE3 /* RnotePadUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		5A37B50968CC10E5C57B4EF3 /* RnotePad */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 79646050BA9E0C5B97F0DA7C /* Build configuration list for PBXNativeTarget "RnotePad" */;
+			buildPhases = (
+				B1BD6E4625D6B54B9B4DC818 /* Build upstream Rnote core */,
+				A861F9C93B93777BFB3CD33D /* Sources */,
+				8E95E9220BCF24867E1C150F /* Resources */,
+				7E1C640427A3116D38F0D837 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RnotePad;
+			packageProductDependencies = (
+			);
+			productName = RnotePad;
+			productReference = AEE38F378CA765DBFCB164BC /* RnotePad.app */;
+			productType = "com.apple.product-type.application";
+		};
+		EA5231A1FD978FF25B4AFF68 /* RnotePadTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 90C356B0E84C00493CD4CBDF /* Build configuration list for PBXNativeTarget "RnotePadTests" */;
+			buildPhases = (
+				F2C6FA7094695C96BB36CED9 /* Sources */,
+				AFE5EC3C162CF91A27CEED83 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C8AD7B072FA626ABBFDB4DAC /* PBXTargetDependency */,
+			);
+			name = RnotePadTests;
+			packageProductDependencies = (
+			);
+			productName = RnotePadTests;
+			productReference = 6754CAF75D5C694BBB7E2249 /* RnotePadTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		59344D9E743E49369ACA8FA3 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					00F8727B40450FF91BFB0543 = {
+						TestTargetID = 5A37B50968CC10E5C57B4EF3;
+					};
+				};
+			};
+			buildConfigurationList = 3C81F68E718C6EA26C9C4738 /* Build configuration list for PBXProject "RnotePad" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = F70B367C34397CA680A4490B;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 41CCB359C1470DCD02B71FA5 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5A37B50968CC10E5C57B4EF3 /* RnotePad */,
+				EA5231A1FD978FF25B4AFF68 /* RnotePadTests */,
+				00F8727B40450FF91BFB0543 /* RnotePadUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8E95E9220BCF24867E1C150F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3D72F7112B65DF179C1FE212 /* Assets.xcassets in Resources */,
+				55201A974F42107CF1D23698 /* GrapeNuts-Regular.ttf in Resources */,
+				8858A74E57B017F4BE2782E3 /* LICENSES.md in Resources */,
+				0633AB77DAED45220C74E38A /* OpenDyslexic-Regular.ttf in Resources */,
+				DAAF69DF68161B969E74CB4A /* Original Rnote.rnote in Resources */,
+				12046F27BEFAD5F8A5957E37 /* TT2020Base-Regular.ttf in Resources */,
+				D7B86688FB7CD6342B351811 /* Virgil.ttf in Resources */,
+				1A3865696B5F845F018F328B /* canvasmenu-symbolic.svg in Resources */,
+				ACF42E384C687566E3AE8C2F /* edit-redo-symbolic.svg in Resources */,
+				37A9134D8DD923615235A3F9 /* edit-undo-symbolic.svg in Resources */,
+				C9A83D11D872333F0E5A0E6C /* fill-color-symbolic.svg in Resources */,
+				F03CC54FF81695AF179EB931 /* focus-mode-symbolic.svg in Resources */,
+				5ACEF275816133E56204B11C /* pen-brush-style-marker-symbolic.svg in Resources */,
+				4AC0775B69DF5F451542390C /* pen-brush-style-solid-symbolic.svg in Resources */,
+				4AB90138C54A68DB2F4C40CD /* pen-brush-style-textured-symbolic.svg in Resources */,
+				3362B951E488BBD677920E5A /* pen-brush-symbolic.svg in Resources */,
+				4D0B99F120950306521B13B7 /* pen-eraser-split-colliding-strokes-symbolic.svg in Resources */,
+				765E252935CB7BFF4F007E7D /* pen-eraser-symbolic.svg in Resources */,
+				3BB1C259D24DD87F1D91BD3D /* pen-eraser-trash-colliding-strokes-symbolic.svg in Resources */,
+				5EEFE7D1AE0CFE42406080C3 /* pen-selector-intersectingpath-symbolic.svg in Resources */,
+				9CC862137A706CA00C52F1FB /* pen-selector-polygon-symbolic.svg in Resources */,
+				E07700A3073317405DC642AB /* pen-selector-rectangle-symbolic.svg in Resources */,
+				70E80E29C18195706F5F2E9E /* pen-selector-single-symbolic.svg in Resources */,
+				56D3B5BF7E18AC578BD42851 /* pen-selector-symbolic.svg in Resources */,
+				659A499796ECF2439BFE9875 /* pen-shaper-symbolic.svg in Resources */,
+				50DA399D4530C0A649EEF29A /* pen-tools-laser-symbolic.svg in Resources */,
+				13142D4241743DF88C0C8A83 /* pen-tools-offsetcameratool-symbolic.svg in Resources */,
+				F00E9DD312D6A808292EE64F /* pen-tools-symbolic.svg in Resources */,
+				3C4C291A15BCA333E277F0BA /* pen-tools-verticalspacetool-symbolic.svg in Resources */,
+				D92D236D00FC6F5B34286C0A /* pen-tools-zoomtool-symbolic.svg in Resources */,
+				40A34FCCCD08F2DF57716295 /* pen-typewriter-fontchooser-symbolic.svg in Resources */,
+				57576E62EE7C8D5CACF0C1DF /* pen-typewriter-symbolic.svg in Resources */,
+				85764E7CE14E3FA94D66DCF7 /* preferences-color-symbolic.svg in Resources */,
+				3ED6952431F48BE917EB74F4 /* save-symbolic.svg in Resources */,
+				51384E573BFBF0711291A096 /* selection-deselect-all-symbolic.svg in Resources */,
+				AE083FB5AFFAEED00D333967 /* selection-duplicate-symbolic.svg in Resources */,
+				CED98987E5BF34B49A52CC30 /* selection-invert-color-symbolic.svg in Resources */,
+				4EEFFF410FC9F898CFA0879F /* selection-resize-lock-aspectratio-symbolic.svg in Resources */,
+				E36D19635E8FEE647FBEBC3F /* selection-select-all-symbolic.svg in Resources */,
+				28DB8AC72041A9423D9E4AC8 /* selection-trash-symbolic.svg in Resources */,
+				1C084BC49076B1A1206A9264 /* settings-symbolic.svg in Resources */,
+				B48F877820263159C7D61E07 /* shapebuilder-arrow-symbolic.svg in Resources */,
+				49B23A9CCEEA83BA4DD2F4E8 /* shapebuilder-coordsystem2d-symbolic.svg in Resources */,
+				E4FE00416F26F9E210F76867 /* shapebuilder-coordsystem3d-symbolic.svg in Resources */,
+				2E04812A3BCF6A784B4941FD /* shapebuilder-cubbez-symbolic.svg in Resources */,
+				FA636C0472E221CFFC1690B4 /* shapebuilder-ellipse-symbolic.svg in Resources */,
+				4DA73CD16E69254D0F173EC6 /* shapebuilder-fociellipse-symbolic.svg in Resources */,
+				BDE2BBAD2F3805B8AE49EE0D /* shapebuilder-grid-symbolic.svg in Resources */,
+				C64FD49753A6018B41A4176D /* shapebuilder-line-symbolic.svg in Resources */,
+				FA9502DADE0847D6B00D7D79 /* shapebuilder-polygon-symbolic.svg in Resources */,
+				A75098C0EEDE10D65A603E03 /* shapebuilder-polyline-symbolic.svg in Resources */,
+				C8EDD8591BB71A8884261F9A /* shapebuilder-quadbez-symbolic.svg in Resources */,
+				38D7EBDF2F27A34FDA0F083F /* shapebuilder-quadrantcoordsystem2d-symbolic.svg in Resources */,
+				555FB40C446D1BAA56B1D3D5 /* shapebuilder-rectangle-symbolic.svg in Resources */,
+				470FCF0D0E0486C289F23FC4 /* sidebar-reveal-symbolic.svg in Resources */,
+				5E76D69635B1404B51F9E317 /* stroke-color-symbolic.svg in Resources */,
+				28459B3C7099B79BDFF24F81 /* tab-new-symbolic.svg in Resources */,
+				E9EC22C931D0E0F9A674C55B /* text-align-center-symbolic.svg in Resources */,
+				43B3895B629AC793FD4B4FBB /* text-align-end-symbolic.svg in Resources */,
+				4CACA2A6B755A50B188634EA /* text-align-fill-symbolic.svg in Resources */,
+				0AD1B885B13CD6DAD75C8CF2 /* text-align-start-symbolic.svg in Resources */,
+				69B24AFB4961D6F1E6009387 /* text-bold-symbolic.svg in Resources */,
+				34A7CACF78C65F7137435488 /* text-italic-symbolic.svg in Resources */,
+				05D76B2391259F7086EACF98 /* text-strikethrough-symbolic.svg in Resources */,
+				D60B3A892A148CD73E93309F /* text-underline-symbolic.svg in Resources */,
+				7FCFFE19BBD098E9CFC9FD2E /* workspacebrowser-symbolic.svg in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFE5EC3C162CF91A27CEED83 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1D5FFB314EB0808A22DF26E5 /* v0-14-2-test.rnote in Resources */,
+				2D4FB9C9D61145445BE0DC90 /* v0-15-0-test.rnote in Resources */,
+				B6AB040429EE2C327E9EF9C6 /* v0-5-13-test.rnote in Resources */,
+				FF68E3A6A1911DC315D2FEDC /* v0-5-5-test.rnote in Resources */,
+				9881073686884C6253994B81 /* v0-6-0-test.rnote in Resources */,
+				0E77C990491FB9E4CBE64658 /* v0-9-0-test.rnote in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B1BD6E4625D6B54B9B4DC818 /* Build upstream Rnote core */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build upstream Rnote core";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/scripts/build-core.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A861F9C93B93777BFB3CD33D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F548F575FC58E8FDB47BE9DA /* App.swift in Sources */,
+				508F66D27ECF0B40195E78F0 /* Canvas.swift in Sources */,
+				7887B4CCB5A65FA55F638616 /* Document.swift in Sources */,
+				B235CC73141C077006E6668B /* DocumentImporter.swift in Sources */,
+				AB57CE93737C7B9A127E10DA /* DropSupport.swift in Sources */,
+				FEB0A62E7B1E9D513F5D23C6 /* EditorController.swift in Sources */,
+				9AE2348E14B554A462A7663C /* EditorExtras.swift in Sources */,
+				A5AB485B8D54C8571F21B932 /* Element.swift in Sources */,
+				28466C566B63F46F96D2FE85 /* InlineTextEditor.swift in Sources */,
+				3F572A2109E6BBCEA9FD780D /* NativeCore.swift in Sources */,
+				B7B58224FD74B9276F2FD3E9 /* PDFExporter.swift in Sources */,
+				11D79169DCD14B4F26A72BF1 /* RnoteWorkbench.swift in Sources */,
+				EE6F381BDC592BFC49B298C8 /* SVGExport.swift in Sources */,
+				7568D05B8B9184BDBFA2B405 /* StreamingPNG.swift in Sources */,
+				5793DAF6405C7DA47E05BA53 /* TextOutlines.swift in Sources */,
+				7A86DB3D8DAC8B578E7A3BA5 /* TextStyle.swift in Sources */,
+				92CE2EC3C32349E5AAB26293 /* WorkbenchInspector.swift in Sources */,
+				78D09417B2646FEC2D604243 /* WorkbenchSessions.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DE6EC317E3066541E72BA55C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7CBEBCE6F0873070BB3441CB /* EditorTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F2C6FA7094695C96BB36CED9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6E596F2938DA61F8D142DE6F /* DocumentTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C8AD7B072FA626ABBFDB4DAC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A37B50968CC10E5C57B4EF3 /* RnotePad */;
+			targetProxy = 281FB87779AFC5DAF033FED4 /* PBXContainerItemProxy */;
+		};
+		D88C13BFCEAA377D83DCBD07 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A37B50968CC10E5C57B4EF3 /* RnotePad */;
+			targetProxy = B453E22A08AF8BB0B6AF0658 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1A8F59A6B6AD638C094C6C2A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.rnote.RnotePadUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = RnotePad;
+			};
+			name = Release;
+		};
+		2031AE31584B1471417ED4E1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.rnote.RnotePadUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = RnotePad;
+			};
+			name = Debug;
+		};
+		2B26788B1411B20E54B6F35A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 2;
+				INFOPLIST_FILE = RnotePad/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Rnote;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(SRCROOT)/rnote-ios-core/target/$(RNOTE_RUST_TARGET)/release";
+				MARKETING_VERSION = 0.2.0;
+				OTHER_LDFLAGS = "$(inherited) -lrnote_ios_core";
+				PRODUCT_BUNDLE_IDENTIFIER = org.rnote.ipad;
+				RNOTE_RUST_TARGET = "aarch64-apple-ios-sim";
+				"RNOTE_RUST_TARGET[sdk=iphoneos*]" = "aarch64-apple-ios";
+				"RNOTE_RUST_TARGET[sdk=iphonesimulator*][arch=x86_64]" = "x86_64-apple-ios";
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = RnotePad/Core.h;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		46A83B96C6CA506EB21C8CAA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.rnote.RnotePadTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RnotePad.app/RnotePad";
+			};
+			name = Debug;
+		};
+		5CD82545A2128A6150E10AF4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		AA083E521D00EDE2514BE5E8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
+		FEC3A10ADD60D7912B1DBDAE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 2;
+				INFOPLIST_FILE = RnotePad/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Rnote;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(SRCROOT)/rnote-ios-core/target/$(RNOTE_RUST_TARGET)/release";
+				MARKETING_VERSION = 0.2.0;
+				OTHER_LDFLAGS = "$(inherited) -lrnote_ios_core";
+				PRODUCT_BUNDLE_IDENTIFIER = org.rnote.ipad;
+				RNOTE_RUST_TARGET = "aarch64-apple-ios-sim";
+				"RNOTE_RUST_TARGET[sdk=iphoneos*]" = "aarch64-apple-ios";
+				"RNOTE_RUST_TARGET[sdk=iphonesimulator*][arch=x86_64]" = "x86_64-apple-ios";
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = RnotePad/Core.h;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
+		FF89B8750BA7FF19A13DF3B6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.rnote.RnotePadTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RnotePad.app/RnotePad";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3C81F68E718C6EA26C9C4738 /* Build configuration list for PBXProject "RnotePad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5CD82545A2128A6150E10AF4 /* Debug */,
+				AA083E521D00EDE2514BE5E8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		79646050BA9E0C5B97F0DA7C /* Build configuration list for PBXNativeTarget "RnotePad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2B26788B1411B20E54B6F35A /* Debug */,
+				FEC3A10ADD60D7912B1DBDAE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7DBCA1C0077102EC9FB7D8C9 /* Build configuration list for PBXNativeTarget "RnotePadUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2031AE31584B1471417ED4E1 /* Debug */,
+				1A8F59A6B6AD638C094C6C2A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		90C356B0E84C00493CD4CBDF /* Build configuration list for PBXNativeTarget "RnotePadTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				46A83B96C6CA506EB21C8CAA /* Debug */,
+				FF89B8750BA7FF19A13DF3B6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 59344D9E743E49369ACA8FA3 /* Project object */;
+}

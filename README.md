@@ -22,6 +22,8 @@ an infinite canvas and an adaptive UI for big and small screens.
 
 Written in Rust and GTK4.
 
+**Native iPad port:** this checkout also includes a UIKit application using the upstream Rust drawing core. See [iPad build instructions, features, and validation](ios/README.md).
+
 **Features**
 
 - Adaptive UI focused on stylus input

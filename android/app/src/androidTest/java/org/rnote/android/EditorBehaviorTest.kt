@@ -398,6 +398,20 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun backPressKeepsDirtyDocument() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 300f to 200f))
+        assertEquals(1, elementCount())
+
+        instrumentation.waitForIdleSync()
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        var finishing = true
+        scenario.onActivity { finishing = it.isFinishing }
+        assertFalse("The app must ask before leaving a dirty document", finishing)
+        assertEquals(1, elementCount())
+    }
+
+    @Test
     fun documentSurvivesConfigurationChange() {
         launchEditor()
         runCommand(strokeCommand(100f to 100f, 300f to 200f))

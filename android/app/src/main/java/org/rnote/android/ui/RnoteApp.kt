@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.activity.compose.BackHandler
 import org.rnote.android.canvas.CanvasView
 import org.rnote.android.editor.EditorState
 import org.rnote.android.editor.InputMode
@@ -76,6 +77,7 @@ fun RnoteApp(
     onOpenDocument: () -> Unit,
     onSaveDocument: () -> Unit,
     onPersistInputMode: (InputMode) -> Unit,
+    onExit: () -> Unit,
 ) {
     var revision by remember(state) { mutableLongStateOf(state.revision) }
     DisposableEffect(state) {
@@ -86,6 +88,7 @@ fun RnoteApp(
 
     var showSettings by remember { mutableStateOf(false) }
     var showNewConfirm by remember { mutableStateOf(false) }
+    var showExitConfirm by remember { mutableStateOf(false) }
     val canvas = remember { mutableStateOf<CanvasView?>(null) }
 
     val snapshot = EditorSnapshot(
@@ -99,6 +102,15 @@ fun RnoteApp(
         canUndo = state.canUndo,
         canRedo = state.canRedo,
     )
+
+    // Read the live document state: composition can lag one frame behind a stroke.
+    BackHandler {
+        if (state.document.dirty) {
+            showExitConfirm = true
+        } else {
+            onExit()
+        }
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -152,6 +164,23 @@ fun RnoteApp(
                 onPersistInputMode(mode)
             },
             onClose = { showSettings = false },
+        )
+    }
+    if (showExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            title = { Text("Discard changes?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showExitConfirm = false
+                        onExit()
+                    },
+                ) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitConfirm = false }) { Text("Cancel") }
+            },
         )
     }
     if (showNewConfirm) {

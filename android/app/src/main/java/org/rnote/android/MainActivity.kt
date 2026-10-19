@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onSaveDocument = { saveDocumentLauncher.launch(documentName()) },
                     onPersistInputMode = settings::saveInputMode,
+                    onExit = { finish() },
                 )
             }
         }

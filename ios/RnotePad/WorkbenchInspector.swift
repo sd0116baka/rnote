@@ -424,6 +424,7 @@ extension RnoteWorkbench {
       heading.font = .systemFont(ofSize: 20, weight: .bold)
       heading.heightAnchor.constraint(equalToConstant: 42).isActive = true
       sidebarBody.addArrangedSubview(heading)
+      addPencilSettings()
       for element in editor.paperMenu().children {
         if let menu = element as? UIMenu {
           let row = sidebarRow(menu.title, "gearshape") {}

@@ -128,6 +128,7 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
     }
   }
   @objc func backgroundSave() {
+    canvas.penAudio.stop()
     save()
   }
   @discardableResult func save() -> Bool {

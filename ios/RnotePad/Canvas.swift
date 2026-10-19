@@ -25,6 +25,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
   var tool: Tool = .pen {
     didSet {
       if oldValue != tool {
+        penAudio.stop()
         cancelConstruction()
         selected.removeAll()
       }
@@ -32,6 +33,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
       setNeedsDisplay()
     }
   }
+  let penAudio = PenAudioPlayer()
   var inkColor = UIColor.black
   var inkWidth = 2.0
   var fillColor = UIColor.clear
@@ -346,11 +348,15 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     } else {
       append(t, event: event)
     }
+    if tool == .pen || tool == .marker, hypot(p.x - last.x, p.y - last.y) * zoom > 0.2 {
+      penAudio.moved(marker: tool == .marker)
+    }
     last = p
     setNeedsDisplay()
   }
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
     guard let t = activeTouch, touches.contains(t) else { return }
+    penAudio.stop()
     if tool == .hand {
       if toolsMode == "vertical" { document.notify() }
       if toolsMode == "laser" {
@@ -416,6 +422,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     setNeedsDisplay()
   }
   func cancelStroke() {
+    penAudio.stop()
     if activeTouch != nil
       && ((tool == .select && selectionEdited) || (tool == .eraser && erased)
         || (tool == .hand && toolsMode == "vertical"))

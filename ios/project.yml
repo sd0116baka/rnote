@@ -22,6 +22,10 @@ targets:
       - path: RnotePad
       - path: Icons
         buildPhase: resources
+      - path: ../crates/rnote-engine/data/sounds/brush
+        buildPhase: resources
+      - path: ../crates/rnote-engine/data/sounds/marker
+        buildPhase: resources
       - path: Samples
         buildPhase: resources
       - path: ../crates/rnote-engine/data/fonts

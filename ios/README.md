@@ -1,4 +1,4 @@
-# Rnote for iPad — 0.2.1 笔音效与手写笔手势版
+# Rnote for iPad — 0.2.2 手指导航与笔绘制版
 
 基于上游 Rnote **0.15.0**（`ec11d95605e06278aa87888eab56f0232c1a9be4`）。UIKit 按原项目的界面定义重建工具布局；笔迹、形状和高级构造器直接使用上游 Rust `rnote-compose`。PDF 导入使用上游同版 `hayro-svg`。
 
@@ -17,6 +17,12 @@
 - 原项目图标直接复用。字体、颜色和 Files 选择对话框采用 iPad 系统组件。
 
 详细对照见 [界面交互对齐表](docs/UI_PARITY.md)。
+
+## 手指移动画布，Apple Pencil 绘制
+
+0.2.2 默认启用：单指拖动画布，双指缩放，Apple Pencil 使用当前绘图/橡皮/选择工具。导航手势只接收手指输入，不接收 Pencil 触点。升级时会迁移旧版手指绘图默认值；之后显式选择的模式会跨重启保留。
+
+在 **Workspace → Settings** 中点击 **Finger: Pan · Pencil: Draw** 可切回 **Finger & Pencil: Draw**。手指绘图模式下需要双指平移画布。
 
 ## 笔音效与手写笔手势
 
@@ -82,11 +88,13 @@ rustup target add aarch64-apple-ios-sim aarch64-apple-ios x86_64-apple-ios
 
 ## 本地构建与历史安装包
 
+0.2.2 已通过开发签名覆盖安装到连接的 iPad；当前真机应用构建位于 `build-device-signed/Build/Products/Release-iphoneos/RnotePad.app`。下列 ZIP 是此前的 0.2.1 存档。
+
 - [0.2.1 模拟器 Release 包](Artifacts/RnotePad-0.2.1-Simulator.zip)
 - [0.2.1 iPadOS ARM64 未签名包](Artifacts/RnotePad-0.2.1-iPadOS-unsigned.zip)
 - [SHA-256 校验值](Artifacts/SHA256SUMS-0.2.1.txt)
 
-安装包位于本地 `Artifacts/`。模拟器包解压后可用 `xcrun simctl install booted RnotePad.app` 安装；真机包需要签名。旧版产物保留用于对照；最新源码使用 0.2.1。
+安装包位于本地 `Artifacts/`。模拟器包解压后可用 `xcrun simctl install booted RnotePad.app` 安装；真机包需要签名。旧版产物保留用于对照；最新源码和已连接真机使用 0.2.2。
 
 ## 当前验证范围
 

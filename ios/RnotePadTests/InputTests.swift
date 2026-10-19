@@ -1,0 +1,59 @@
+import UIKit
+import XCTest
+
+@testable import RnotePad
+
+final class InputTests: XCTestCase {
+  @MainActor func testDefaultSeparatesFingerNavigationFromPencilDrawing() throws {
+    let canvas = CanvasView(document: NoteDocument())
+    for tool in Tool.allCases {
+      canvas.tool = tool
+      XCTAssertFalse(canvas.allowsDrawingInput(.direct), tool.rawValue)
+      XCTAssertTrue(canvas.allowsDrawingInput(.pencil), tool.rawValue)
+    }
+    let pan = try XCTUnwrap(
+      canvas.gestureRecognizers?.compactMap { $0 as? UIPanGestureRecognizer }.first)
+    let pinch = try XCTUnwrap(
+      canvas.gestureRecognizers?.compactMap { $0 as? UIPinchGestureRecognizer }.first)
+    XCTAssertEqual(pan.minimumNumberOfTouches, 1)
+    XCTAssertEqual(pan.allowedTouchTypes, [NSNumber(value: UITouch.TouchType.direct.rawValue)])
+    XCTAssertEqual(pinch.allowedTouchTypes, pan.allowedTouchTypes)
+    canvas.tool = .pen
+    canvas.pencilOnly = false
+    XCTAssertTrue(canvas.allowsDrawingInput(.direct))
+    XCTAssertTrue(canvas.allowsDrawingInput(.pencil))
+    XCTAssertEqual(pan.minimumNumberOfTouches, 2)
+    canvas.pencilOnly = true
+    XCTAssertEqual(pan.minimumNumberOfTouches, 1)
+  }
+  @MainActor func testPanMovesViewportWithoutChangingDocumentOrUndoHistory() {
+    let document = NoteDocument()
+    document.add(
+      NoteDocument.shape(
+        "rect", start: .zero, end: CGPoint(x: 100, y: 100), color: .black, width: 2))
+    let canvas = CanvasView(document: document)
+    canvas.offset = CGPoint(x: 50, y: 40)
+    let originalBounds = document.elements[0].bounds
+    let originalHistory = document.undoStates.count
+    let pan = TestPan()
+    pan.testState = .began
+    canvas.panned(pan)
+    pan.testState = .changed
+    pan.testTranslation = CGPoint(x: 80, y: -30)
+    canvas.panned(pan)
+    XCTAssertEqual(canvas.offset, CGPoint(x: 130, y: 10))
+    XCTAssertEqual(document.elements.count, 1)
+    XCTAssertEqual(document.elements[0].bounds, originalBounds)
+    XCTAssertEqual(document.undoStates.count, originalHistory)
+  }
+}
+
+private final class TestPan: UIPanGestureRecognizer {
+  var testTranslation = CGPoint.zero
+  override func translation(in view: UIView?) -> CGPoint { testTranslation }
+  var testState: UIGestureRecognizer.State = .possible
+  override var state: UIGestureRecognizer.State {
+    get { testState }
+    set { testState = newValue }
+  }
+}

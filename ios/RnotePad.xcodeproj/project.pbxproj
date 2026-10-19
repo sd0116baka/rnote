@@ -30,6 +30,7 @@
 		366D9313C4656481CD4D9727 /* marker_12.wav in Resources */ = {isa = PBXBuildFile; fileRef = D5390175709652719A85C04D /* marker_12.wav */; };
 		37A9134D8DD923615235A3F9 /* edit-undo-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 27F77E39EF4606540DB70ACB /* edit-undo-symbolic.svg */; };
 		38D7EBDF2F27A34FDA0F083F /* shapebuilder-quadrantcoordsystem2d-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = CA52EEA501504C40B96AA02C /* shapebuilder-quadrantcoordsystem2d-symbolic.svg */; };
+		3A795654E2B890D144521B68 /* InputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2EB334F859328A13C700BD /* InputTests.swift */; };
 		3BB1C259D24DD87F1D91BD3D /* pen-eraser-trash-colliding-strokes-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 7BC9C171C89B5FAE9731B7FD /* pen-eraser-trash-colliding-strokes-symbolic.svg */; };
 		3BFE8F244E5158351852FD8F /* PencilTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFE893A8BCC5BB551A68DDB2 /* PencilTests.swift */; };
 		3C4C291A15BCA333E277F0BA /* pen-tools-verticalspacetool-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 868849DBC92F91A528D9D2CB /* pen-tools-verticalspacetool-symbolic.svg */; };
@@ -228,6 +229,7 @@
 		CA2E3992ACD7D1945EEA5312 /* v0-6-0-test.rnote */ = {isa = PBXFileReference; path = "v0-6-0-test.rnote"; sourceTree = "<group>"; };
 		CA52EEA501504C40B96AA02C /* shapebuilder-quadrantcoordsystem2d-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-quadrantcoordsystem2d-symbolic.svg"; sourceTree = "<group>"; };
 		CC1AAB614C6EF8FF24063029 /* Core.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Core.h; sourceTree = "<group>"; };
+		CD2EB334F859328A13C700BD /* InputTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputTests.swift; sourceTree = "<group>"; };
 		CD89A8B6590143389F1A2D27 /* tab-new-symbolic.svg */ = {isa = PBXFileReference; path = "tab-new-symbolic.svg"; sourceTree = "<group>"; };
 		CEC7D591D82FE721235EE84D /* fill-color-symbolic.svg */ = {isa = PBXFileReference; path = "fill-color-symbolic.svg"; sourceTree = "<group>"; };
 		CFE893A8BCC5BB551A68DDB2 /* PencilTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PencilTests.swift; sourceTree = "<group>"; };
@@ -453,6 +455,7 @@
 			isa = PBXGroup;
 			children = (
 				58F35AE65AB8EB5BD67565F3 /* DocumentTests.swift */,
+				CD2EB334F859328A13C700BD /* InputTests.swift */,
 				CFE893A8BCC5BB551A68DDB2 /* PencilTests.swift */,
 			);
 			path = RnotePadTests;
@@ -751,6 +754,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6E596F2938DA61F8D142DE6F /* DocumentTests.swift in Sources */,
+				3A795654E2B890D144521B68 /* InputTests.swift in Sources */,
 				3BFE8F244E5158351852FD8F /* PencilTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -808,7 +812,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				INFOPLIST_FILE = RnotePad/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Rnote;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
@@ -817,7 +821,7 @@
 					"@executable_path/Frameworks",
 				);
 				LIBRARY_SEARCH_PATHS = "$(inherited) $(SRCROOT)/rnote-ios-core/target/$(RNOTE_RUST_TARGET)/release";
-				MARKETING_VERSION = 0.2.1;
+				MARKETING_VERSION = 0.2.2;
 				OTHER_LDFLAGS = "$(inherited) -lrnote_ios_core";
 				PRODUCT_BUNDLE_IDENTIFIER = org.rnote.ipad;
 				RNOTE_RUST_TARGET = "aarch64-apple-ios-sim";
@@ -985,7 +989,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				INFOPLIST_FILE = RnotePad/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Rnote;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
@@ -994,7 +998,7 @@
 					"@executable_path/Frameworks",
 				);
 				LIBRARY_SEARCH_PATHS = "$(inherited) $(SRCROOT)/rnote-ios-core/target/$(RNOTE_RUST_TARGET)/release";
-				MARKETING_VERSION = 0.2.1;
+				MARKETING_VERSION = 0.2.2;
 				OTHER_LDFLAGS = "$(inherited) -lrnote_ios_core";
 				PRODUCT_BUNDLE_IDENTIFIER = org.rnote.ipad;
 				RNOTE_RUST_TARGET = "aarch64-apple-ios-sim";

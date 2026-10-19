@@ -62,11 +62,13 @@ extension EditorController {
     return UIMenu(children: [
       patterns, layouts, sizes, colors,
       UIAction(
-        title: "Toggle Pencil-only drawing", image: UIImage(systemName: "applepencil")
+        title: "Toggle Finger Pan / Finger Drawing", image: UIImage(systemName: "applepencil")
       ) {
         [weak self] _ in
         guard let self else { return }
         self.canvas.pencilOnly.toggle()
+        self.workbench.rememberControlPreferences()
+        self.workbench.rebuildSidebar()
         self.refresh()
       },
     ])

@@ -17,6 +17,7 @@ extension RnoteWorkbench {
       "pathMode": c.pathMode, "pressure": c.pressureCurve, "stroke": colorJSON(c.inkColor),
       "fill": colorJSON(c.fillColor), "textSize": c.textSize, "font": c.textFamily,
       "selector": c.selectorMode, "aspectLocked": c.aspectLocked, "pencilOnly": c.pencilOnly,
+      "inputModeVersion": 1,
     ]
     UserDefaults.standard.set(value, forKey: "rnote.control-preferences")
   }
@@ -39,10 +40,14 @@ extension RnoteWorkbench {
     c.selectorMode = value["selector"] as? String ?? "rectangle"
     c.lasso = c.selectorMode == "polygon"
     c.aspectLocked = value["aspectLocked"] as? Bool ?? false
-    c.pencilOnly = value["pencilOnly"] as? Bool ?? false
+    // Migrate the old finger-drawing default once; retain later explicit choices.
+    c.pencilOnly =
+      value["inputModeVersion"] as? Int == 1
+      ? (value["pencilOnly"] as? Bool ?? true) : true
     c.tool = brush == "marker" ? .marker : .pen
     c.brushStyle = brush == "textured" ? "textured" : "smooth"
     c.inkWidth = widths[brush] ?? 2
+    rememberControlPreferences()
   }
   func showOverview() {
     editor.finishInlineText()

@@ -63,7 +63,12 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
   private var strokeSeed: UInt64 = 1
   private var lassoPoints: [CGPoint] = []
   var fillShape = false
-  var pencilOnly = false { didSet { updateGestures() } }
+  var pencilOnly = true {
+    didSet {
+      if oldValue != pencilOnly { cancelStroke() }
+      updateGestures()
+    }
+  }
   var zoom: CGFloat = 1
   var offset = CGPoint(x: 50, y: 40)
   var selected = Set<UUID>()
@@ -105,7 +110,9 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
   required init?(coder: NSCoder) { fatalError() }
   func updateGestures() {
     pan.minimumNumberOfTouches = (tool == .hand && toolsMode == "move") || pencilOnly ? 1 : 2
-    pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+    let fingers = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+    pan.allowedTouchTypes = fingers
+    pinch.allowedTouchTypes = fingers
   }
   func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
     onPencilShortcut?(.doubleTap)
@@ -260,9 +267,12 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
       c.strokePath()
     }
   }
+  func allowsDrawingInput(_ type: UITouch.TouchType) -> Bool {
+    type == .pencil || !pencilOnly
+  }
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
     guard activeTouch == nil, let t = touches.first, !(tool == .hand && toolsMode == "move"),
-      !pencilOnly || t.type == .pencil
+      allowsDrawingInput(t.type)
     else { return }
     if t.type != .pencil && (event?.allTouches?.filter { $0.phase != .ended }.count ?? 1) > 1 {
       cancelStroke()

@@ -6,7 +6,25 @@ final class EditorTests: XCTestCase {
     app.launchArguments = ["--uitesting"] + arguments
     app.launch()
     XCTAssertTrue(app.otherElements["canvas"].waitForExistence(timeout: 20))
+    // XCTest produces finger touches; opt into finger drawing for drawing tests.
+    if !arguments.contains("--pencil-navigation") { enableFingerDrawing(app) }
     return app
+  }
+  func enableFingerDrawing(_ app: XCUIApplication) {
+    app.buttons["Workspace"].tap()
+    app.segmentedControls.buttons["Settings"].tap()
+    let mode = app.buttons["Finger: Pan · Pencil: Draw"]
+    if !mode.isHittable { app.scrollViews.allElementsBoundByIndex.last?.swipeUp() }
+    if mode.exists { mode.tap() }
+    app.buttons["Close Sidebar"].tap()
+  }
+  func testFingerNavigationDoesNotDraw() {
+    let app = launch(["--pencil-navigation"])
+    drag(app, CGVector(dx: 0.25, dy: 0.35), CGVector(dx: 0.6, dy: 0.45))
+    XCTAssertEqual(count(app), 0)
+    enableFingerDrawing(app)
+    drag(app, CGVector(dx: 0.25, dy: 0.35), CGVector(dx: 0.6, dy: 0.45))
+    XCTAssertEqual(count(app), 1)
   }
   func count(_ app: XCUIApplication) -> Int {
     Int((app.otherElements["canvas"].value as? String ?? "").split(separator: " ").first ?? "-1")

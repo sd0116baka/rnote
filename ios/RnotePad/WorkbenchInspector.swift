@@ -435,10 +435,11 @@ extension RnoteWorkbench {
       }
       sidebarBody.addArrangedSubview(
         sidebarRow(
-          editor.canvas.pencilOnly ? "Pencil-only Drawing: On" : "Pencil-only Drawing: Off",
+          editor.canvas.pencilOnly ? "Finger: Pan · Pencil: Draw" : "Finger & Pencil: Draw",
           "pencil.tip"
         ) { [weak self] in
           self?.editor.canvas.pencilOnly.toggle()
+          self?.rememberControlPreferences()
           self?.rebuildSidebar()
         })
 

@@ -25,6 +25,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
   var tool: Tool = .pen {
     didSet {
       if oldValue != tool {
+        previousTool = oldValue
         penAudio.stop()
         cancelConstruction()
         selected.removeAll()
@@ -33,6 +34,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
       setNeedsDisplay()
     }
   }
+  var previousTool: Tool = .pen
   let penAudio = PenAudioPlayer()
   var inkColor = UIColor.black
   var inkWidth = 2.0
@@ -66,7 +68,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
   var offset = CGPoint(x: 50, y: 40)
   var selected = Set<UUID>()
   var onStatus: (() -> Void)?
-  var onPencilShortcut: (() -> Void)?
+  var onPencilShortcut: ((PencilGesture) -> Void)?
   var onText: ((CGPoint, Element?) -> Void)?
   private var points: [InkPoint] = []
   private var preview: Element?
@@ -106,8 +108,19 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
   }
   func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
-    if let onPencilShortcut { onPencilShortcut() }
-    else { tool = tool == .eraser ? .pen : .eraser; onStatus?() }
+    onPencilShortcut?(.doubleTap)
+  }
+  @available(iOS 17.5, *)
+  func pencilInteraction(
+    _ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap
+  ) {
+    onPencilShortcut?(.doubleTap)
+  }
+  @available(iOS 17.5, *)
+  func pencilInteraction(
+    _ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze
+  ) {
+    if squeeze.phase == .ended { onPencilShortcut?(.squeeze) }
   }
   func world(_ p: CGPoint) -> CGPoint {
     CGPoint(x: (p.x - offset.x) / zoom, y: (p.y - offset.y) / zoom)

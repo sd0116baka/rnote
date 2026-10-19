@@ -28,13 +28,17 @@ final class EditorTests: XCTestCase {
     a.lifetime = .keepAlways
     add(a)
   }
-  func testPenSoundSettingsPersist() {
+  func testPenSoundAndGestureSettingsPersist() {
     let app = launch()
     app.buttons["Workspace"].tap()
     app.segmentedControls.buttons["Settings"].tap()
     let sound = app.buttons["penSounds"]
     if sound.label.contains("Off") { sound.tap() }
     XCTAssertTrue(app.buttons["penSounds"].label.contains("On"))
+    app.buttons["pencil-doubleTap"].tap()
+    app.buttons["Pan Canvas"].tap()
+    app.buttons["pencil-squeeze"].tap()
+    app.buttons.matching(identifier: "Undo").allElementsBoundByIndex.last!.tap()
     capture(app, "Pen sounds and independent Pencil gesture mappings")
     app.buttons["Close Sidebar"].tap()
     drag(app, CGVector(dx: 0.2, dy: 0.3), CGVector(dx: 0.5, dy: 0.4))
@@ -44,8 +48,13 @@ final class EditorTests: XCTestCase {
     app.buttons["Workspace"].tap()
     app.segmentedControls.buttons["Settings"].tap()
     XCTAssertTrue(app.buttons["penSounds"].label.contains("On"))
+    XCTAssertTrue(app.buttons["pencil-doubleTap"].label.contains("Pan Canvas"))
+    XCTAssertTrue(app.buttons["pencil-squeeze"].label.contains("Undo"))
     app.buttons["penSounds"].tap()
-
+    app.buttons["pencil-doubleTap"].tap()
+    app.buttons["Toggle Eraser"].tap()
+    app.buttons["pencil-squeeze"].tap()
+    app.buttons["Selection"].tap()
   }
   func testOriginalLayoutAndAdvancedBuilders() {
     let app = launch()

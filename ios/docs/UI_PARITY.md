@@ -18,6 +18,7 @@
 | `appwindow.ui` / `AdwTabView` | 标签页、关闭、恢复、缩略图总览 | 两个文档独立内容与撤销记录 |
 | `sidebar.ui` | 工作区/设置切换；窄窗口覆盖、宽窗口并排 | 工作区开关/文档打开 |
 
+原版 `audioplayer.rs` 的 `brush.wav` 与 15 段 `marker_*.wav` 复用于 iPad 笔音效。Apple Pencil 双击/捏合通过 UIKit 转为可配置工具动作；Settings 中独立保存两个映射。
 
 ## 构造器复用
 

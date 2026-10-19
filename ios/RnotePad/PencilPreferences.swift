@@ -1,6 +1,35 @@
 import UIKit
 
+enum PencilGesture: String, CaseIterable {
+  case doubleTap, squeeze
+  var title: String { self == .doubleTap ? "Pencil Double Tap" : "Pencil Squeeze" }
+}
+enum PencilAction: String, CaseIterable {
+  case none, eraser, previous, selection, pan, undo, redo, colors
+  var title: String {
+    switch self {
+    case .none: return "No Action"
+    case .eraser: return "Toggle Eraser"
+    case .previous: return "Previous Tool"
+    case .selection: return "Selection"
+    case .pan: return "Pan Canvas"
+    case .undo: return "Undo"
+    case .redo: return "Redo"
+    case .colors: return "Color Palette"
+    }
+  }
+}
 enum PencilPreferences {
+  static func action(for gesture: PencilGesture, defaults: UserDefaults = .standard) -> PencilAction
+  {
+    PencilAction(rawValue: defaults.string(forKey: "pencil.\(gesture.rawValue)") ?? "")
+      ?? (gesture == .doubleTap ? .eraser : .selection)
+  }
+  static func set(
+    _ action: PencilAction, for gesture: PencilGesture, defaults: UserDefaults = .standard
+  ) {
+    defaults.set(action.rawValue, forKey: "pencil.\(gesture.rawValue)")
+  }
   static var soundEnabled: Bool {
     get { UserDefaults.standard.bool(forKey: "pencil.soundEnabled") }
     set { UserDefaults.standard.set(newValue, forKey: "pencil.soundEnabled") }
@@ -8,6 +37,37 @@ enum PencilPreferences {
   static var volume: Float {
     get { (UserDefaults.standard.object(forKey: "pencil.volume") as? NSNumber)?.floatValue ?? 0.5 }
     set { UserDefaults.standard.set(max(0, min(1, newValue)), forKey: "pencil.volume") }
+  }
+}
+extension EditorController {
+  func performPencilAction(_ action: PencilAction) {
+    switch action {
+    case .none: break
+    case .eraser:
+      workbench.selectTool(canvas.tool == .eraser ? canvas.previousTool : .eraser)
+    case .previous: workbench.selectTool(canvas.previousTool)
+    case .selection: workbench.selectTool(.select)
+    case .pan:
+      canvas.toolsMode = "move"
+      workbench.selectTool(.hand)
+    case .undo:
+      canvas.cancelStroke()
+      keyUndo()
+    case .redo:
+      canvas.cancelStroke()
+      keyRedo()
+    case .colors:
+      finishInlineText()
+      canvas.cancelStroke()
+      workbench.editingFill = false
+      workbench.focusMode = false
+      workbench.setNeedsLayout()
+      let picker = UIColorPickerViewController()
+      picker.selectedColor = canvas.inkColor
+      picker.supportsAlpha = true
+      picker.delegate = self
+      if presentedViewController == nil { present(picker, animated: true) }
+    }
   }
 }
 extension RnoteWorkbench {
@@ -35,6 +95,31 @@ extension RnoteWorkbench {
       })
     volume.showsMenuAsPrimaryAction = true
     sidebarBody.addArrangedSubview(volume)
+    for gesture in PencilGesture.allCases {
+      let row = sidebarRow(
+        "\(gesture.title): \(PencilPreferences.action(for: gesture).title)", "applepencil"
+      ) {}
+      row.accessibilityIdentifier = "pencil-\(gesture.rawValue)"
+      row.menu = UIMenu(
+        children: PencilAction.allCases.map { action in
+          UIAction(
+            title: action.title,
+            state: PencilPreferences.action(for: gesture) == action ? .on : .off
+          ) { [weak self] _ in
+            PencilPreferences.set(action, for: gesture)
+            self?.rebuildSidebar()
+          }
+        })
+      row.showsMenuAsPrimaryAction = true
+      sidebarBody.addArrangedSubview(row)
+    }
+    let detail = UILabel()
+    detail.text =
+      "Gestures require a compatible Apple Pencil. Squeeze requires Pencil Pro and iPadOS 17.5+. Other pen buttons depend on iPadOS event support."
+    detail.numberOfLines = 0
+    detail.font = .preferredFont(forTextStyle: .footnote)
+    detail.textColor = .secondaryLabel
+    sidebarBody.addArrangedSubview(detail)
     sidebarBody.addArrangedSubview(
       sidebarRow("Sound Credits", "info.circle") { [weak self] in
         let alert = UIAlertController(

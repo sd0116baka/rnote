@@ -1,4 +1,4 @@
-# Rnote for iPad — 0.2 交互对齐版
+# Rnote for iPad — 0.2.1 笔音效与手写笔手势版
 
 基于上游 Rnote **0.15.0**（`ec11d95605e06278aa87888eab56f0232c1a9be4`）。UIKit 按原项目的界面定义重建工具布局；笔迹、形状和高级构造器直接使用上游 Rust `rnote-compose`。PDF 导入使用上游同版 `hayro-svg`。
 
@@ -18,9 +18,14 @@
 
 详细对照见 [界面交互对齐表](docs/UI_PARITY.md)。
 
-## 笔音效
+## 笔音效与手写笔手势
 
-在 Workspace → Settings 中开关 Pen Sounds 并调整音量。复用上游铅笔及 15 段马克笔 WAV，遵循静音设置，与其他音频混音。移动时播放，停笔、抬笔、取消笔画或进入后台时停止。Sound Credits 显示署名和素材许可。
+在 **Workspace → Settings** 中配置：
+
+- **Pen Sounds**：默认关闭。开启后，Brush 的 Solid/Textured 使用上游铅笔素材，Marker 使用上游 15 段马克笔素材。笔尖移动时播放，停笔约 120 ms、抬笔、取消笔画、切换工具或进入后台时停止。遵循系统静音模式，与其他音频混音；音量可选 25/50/75/100%。
+- **Pencil Double Tap / Pencil Squeeze**：分别映射为无操作、切换橡皮、上一个工具、选择、平移画布、撤销、重做或调色板。默认双击切换橡皮，捏合进入选择；设置在重启后保留。橡皮切回进入橡皮前的工具。
+- 双击需要支持该手势的 Apple Pencil；捏合需要 Apple Pencil Pro 与 iPadOS 17.5 或更新版本。实体手势尚待真机测试。普通第三方笔侧键没有通用的 iPadOS 事件接口，不能承诺所有型号均可映射。
+- **Sound Credits** 提供素材署名：InspectorJ 的 “Pencil, Writing, Close, A”（CC BY 3.0），以及 CC0 马克笔样本。复用 Rnote 提供的 WAV，未修改素材文件；原始授权见 [上游声音许可](../crates/rnote-engine/data/sounds/LICENSES.md)。
 
 ## 高级形状与标签页
 
@@ -73,15 +78,15 @@ rustup target add aarch64-apple-ios-sim aarch64-apple-ios x86_64-apple-ios
 ./ios/scripts/test.sh [SIMULATOR_UDID]
 ```
 
-0.2.0 的模拟器/真机 Release 构建均已通过；新增自动化测试因模拟器启动及安装通信异常尚未执行完成。验证详情和此前界面截图见 [验证记录](docs/VALIDATION.md)。
+0.2.1 的模拟器/真机 Release 构建均已通过；新增自动化测试因模拟器启动及安装通信异常尚未执行完成。验证详情和此前界面截图见 [验证记录](docs/VALIDATION.md)。
 
 ## 本地构建与历史安装包
 
-- [0.2.0 模拟器 Release 包](Artifacts/RnotePad-0.2.0-Simulator.zip)
-- [0.2.0 iPadOS ARM64 未签名包](Artifacts/RnotePad-0.2.0-iPadOS-unsigned.zip)
-- [SHA-256 校验值](Artifacts/SHA256SUMS-0.2.0.txt)
+- [0.2.1 模拟器 Release 包](Artifacts/RnotePad-0.2.1-Simulator.zip)
+- [0.2.1 iPadOS ARM64 未签名包](Artifacts/RnotePad-0.2.1-iPadOS-unsigned.zip)
+- [SHA-256 校验值](Artifacts/SHA256SUMS-0.2.1.txt)
 
-安装包位于本地 `Artifacts/`。模拟器包解压后可用 `xcrun simctl install booted RnotePad.app` 安装；真机包需要签名。旧版产物保留用于对照；最新源码使用 0.2.0。
+安装包位于本地 `Artifacts/`。模拟器包解压后可用 `xcrun simctl install booted RnotePad.app` 安装；真机包需要签名。旧版产物保留用于对照；最新源码使用 0.2.1。
 
 ## 当前验证范围
 

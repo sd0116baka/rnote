@@ -32,9 +32,8 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
       workbench.trailingAnchor.constraint(equalTo: view.trailingAnchor),
     ])
     canvas.addInteraction(UIDropInteraction(delegate: self))
-    canvas.onPencilShortcut = { [weak self] in
-      guard let self else { return }
-      self.workbench.selectTool(self.canvas.tool == .eraser ? .pen : .eraser)
+    canvas.onPencilShortcut = { [weak self] gesture in
+      self?.performPencilAction(PencilPreferences.action(for: gesture))
     }
     canvas.onStatus = { [weak self] in self?.refresh() }
     canvas.onText = { [weak self] p, e in self?.editText(at: p, element: e) }

@@ -307,11 +307,12 @@ class NativeCoreTest {
             "<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#ff0000\"/>" +
             "<stop offset=\"1\" stop-color=\"#0000ff\"/></linearGradient></defs>" +
             "<rect width=\"10\" height=\"10\" fill=\"url(#g)\"/></svg>"
-        assertEquals(
-            "Gradients need the raster fallback",
-            true,
-            NativeCore.svgPaths(gradient)!!.optBoolean("fallback"),
-        )
+        val gradientPaths = NativeCore.svgPaths(gradient)!!
+        assertEquals("Gradients stay vector", false, gradientPaths.optBoolean("fallback", true))
+        val gradientFill = gradientPaths.getJSONArray("commands").getJSONObject(0)
+            .getJSONObject("fill")
+        assertEquals("linear", gradientFill.getString("type"))
+        assertEquals(2, gradientFill.getJSONArray("stops").length())
     }
 
     @Test

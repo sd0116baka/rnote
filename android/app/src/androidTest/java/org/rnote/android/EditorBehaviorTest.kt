@@ -946,6 +946,62 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun gradientSvgStaysVectorInPdf() {
+        launchEditor()
+        runCommand(
+            JSONObject().put("type", "setDocument").put("layout", "fixed_size")
+                .put("pageWidth", 200.0).put("pageHeight", 100.0)
+                .put("pattern", "none"),
+        )
+        val svgFile = File(instrumentation.targetContext.filesDir, "gradient.svg")
+        svgFile.writeText(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\">" +
+                "<defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\">" +
+                "<stop offset=\"0\" stop-color=\"#ff0000\"/>" +
+                "<stop offset=\"1\" stop-color=\"#0000ff\"/>" +
+                "</linearGradient></defs>" +
+                "<rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>",
+        )
+        runCommand(JSONObject().put("type", "importSvg").put("path", svgFile.absolutePath))
+
+        val pdf = File(instrumentation.targetContext.filesDir, "gradient.pdf")
+        pdf.delete()
+        runCommand(
+            JSONObject().put("type", "export").put("format", "pdf").put("path", pdf.absolutePath),
+        )
+        val raw = String(pdf.readBytes(), Charsets.ISO_8859_1)
+        assertFalse("A gradient must not force a raster image", raw.contains("/Subtype /Image"))
+
+        val descriptor = android.os.ParcelFileDescriptor.open(
+            pdf,
+            android.os.ParcelFileDescriptor.MODE_READ_ONLY,
+        )
+        val renderer = android.graphics.pdf.PdfRenderer(descriptor)
+        val page = renderer.openPage(0)
+        val bitmap = android.graphics.Bitmap.createBitmap(
+            page.width * 4,
+            page.height * 4,
+            android.graphics.Bitmap.Config.ARGB_8888,
+        )
+        bitmap.eraseColor(android.graphics.Color.WHITE)
+        page.render(bitmap, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        val left = bitmap.getPixel(bitmap.width / 5, bitmap.height / 2)
+        val right = bitmap.getPixel(bitmap.width * 4 / 5, bitmap.height / 2)
+        page.close()
+        renderer.close()
+        descriptor.close()
+        assertTrue(
+            "Left side must be red, got ${Integer.toHexString(left)}",
+            android.graphics.Color.red(left) > android.graphics.Color.blue(left) + 30,
+        )
+        assertTrue(
+            "Right side must be blue, got ${Integer.toHexString(right)}",
+            android.graphics.Color.blue(right) > android.graphics.Color.red(right) + 30,
+        )
+        bitmap.recycle()
+    }
+
+    @Test
     fun rangedTextAttributesAreApplied() {
         launchEditor()
         val style = JSONObject()

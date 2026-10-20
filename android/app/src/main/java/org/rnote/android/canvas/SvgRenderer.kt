@@ -4,9 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.util.LruCache
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,10 +25,48 @@ import kotlin.math.roundToInt
 object SvgRenderer {
     private const val MAX_DIMENSION = 1024
 
+    private sealed interface PaintSpec
+    private data class ColorSpec(val color: Int) : PaintSpec
+
+    private class GradientSpec(
+        val type: String,
+        val x1: Float,
+        val y1: Float,
+        val x2: Float,
+        val y2: Float,
+        val radius: Float,
+        val cx: Float,
+        val cy: Float,
+        val fx: Float,
+        val fy: Float,
+        val stops: List<Pair<Float, Int>>,
+        val spread: Shader.TileMode,
+        val transform: Matrix?,
+    ) : PaintSpec {
+        val shader: Shader? by lazy { buildShader() }
+
+        private fun buildShader(): Shader? {
+            if (stops.size < 2) return null
+            val colors = IntArray(stops.size) { stops[it].second }
+            val positions = FloatArray(stops.size) { stops[it].first }
+            val created = runCatching {
+                if (type == "linear") {
+                    LinearGradient(x1, y1, x2, y2, colors, positions, spread)
+                } else {
+                    // The focal point variant needs wide gamut colors; the
+                    // single centre shader covers the common gradient case.
+                    RadialGradient(cx, cy, radius.coerceAtLeast(0.01f), colors, positions, spread)
+                }
+            }.getOrNull() ?: return null
+            transform?.let { created.setLocalMatrix(it) }
+            return created
+        }
+    }
+
     private class VectorCommand(
         val path: Path,
-        val fill: Int?,
-        val stroke: Int?,
+        val fill: PaintSpec?,
+        val stroke: PaintSpec?,
         val width: Float,
         val cap: Paint.Cap,
         val join: Paint.Join,
@@ -73,8 +114,8 @@ object SvgRenderer {
             commands.add(
                 VectorCommand(
                     path = path,
-                    fill = color(item.optJSONArray("fill")),
-                    stroke = color(item.optJSONArray("stroke")),
+                    fill = parsePaint(item.opt("fill")),
+                    stroke = parsePaint(item.opt("stroke")),
                     width = item.optDouble("width", 1.0).toFloat(),
                     cap = when (item.optString("cap")) {
                         "round" -> Paint.Cap.ROUND
@@ -139,11 +180,10 @@ object SvgRenderer {
         canvas.scale((halfWidth * 2f) / width, (halfHeight * 2f) / height)
         canvas.translate(-width / 2f, -height / 2f)
         for (command in vector.commands) {
-            command.fill?.let { color ->
+            command.fill?.let { spec ->
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG)
                 paint.style = Paint.Style.FILL
-                paint.color = color
-                if (command.evenOdd) paint.setPathEffect(null)
+                if (!applyPaint(spec, paint)) return@let
                 val path = if (command.evenOdd) {
                     Path(command.path).also { it.fillType = Path.FillType.EVEN_ODD }
                 } else {
@@ -151,10 +191,10 @@ object SvgRenderer {
                 }
                 canvas.drawPath(path, paint)
             }
-            command.stroke?.let { color ->
+            command.stroke?.let { spec ->
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG)
                 paint.style = Paint.Style.STROKE
-                paint.color = color
+                if (!applyPaint(spec, paint)) return@let
                 paint.strokeWidth = command.width
                 paint.strokeCap = command.cap
                 paint.strokeJoin = command.join
@@ -206,10 +246,79 @@ object SvgRenderer {
         }
     }
 
+    private fun applyPaint(spec: PaintSpec, paint: Paint): Boolean = when (spec) {
+        is ColorSpec -> {
+            paint.color = spec.color
+            true
+        }
+        is GradientSpec -> {
+            val shader = spec.shader ?: return false
+            paint.shader = shader
+            true
+        }
+    }
+
+    private fun parsePaint(value: Any?): PaintSpec? = when (value) {
+        is JSONArray -> color(value)?.let(::ColorSpec)
+        is JSONObject -> gradient(value)
+        else -> null
+    }
+
     private fun color(values: JSONArray?): Int? {
         if (values == null || values.length() < 4) return null
         fun channel(index: Int): Int =
             (values.optDouble(index, 0.0).coerceIn(0.0, 1.0) * 255.0).roundToInt()
         return (channel(3) shl 24) or (channel(0) shl 16) or (channel(1) shl 8) or channel(2)
+    }
+
+    private fun gradient(value: JSONObject): GradientSpec? {
+        val type = value.optString("type")
+        if (type != "linear" && type != "radial") return null
+        val rawStops = value.optJSONArray("stops") ?: return null
+        val stops = ArrayList<Pair<Float, Int>>(rawStops.length())
+        for (index in 0 until rawStops.length()) {
+            val stop = rawStops.optJSONArray(index) ?: continue
+            if (stop.length() < 5) continue
+            fun channel(offset: Int): Int =
+                (stop.optDouble(offset, 0.0).coerceIn(0.0, 1.0) * 255.0).roundToInt()
+            val argb = (channel(4) shl 24) or (channel(1) shl 16) or (channel(2) shl 8) or channel(3)
+            stops.add(stop.optDouble(0, 0.0).toFloat() to argb)
+        }
+        if (stops.size < 2) return null
+        val spread = when (value.optString("spread")) {
+            "reflect" -> Shader.TileMode.MIRROR
+            "repeat" -> Shader.TileMode.REPEAT
+            else -> Shader.TileMode.CLAMP
+        }
+        val matrix = value.optJSONArray("transform")?.takeIf { it.length() >= 6 }?.let { values ->
+            Matrix().apply {
+                setValues(
+                    floatArrayOf(
+                        values.optDouble(0, 1.0).toFloat(),
+                        values.optDouble(2, 0.0).toFloat(),
+                        values.optDouble(4, 0.0).toFloat(),
+                        values.optDouble(1, 0.0).toFloat(),
+                        values.optDouble(3, 1.0).toFloat(),
+                        values.optDouble(5, 0.0).toFloat(),
+                        0f, 0f, 1f,
+                    ),
+                )
+            }
+        }
+        return GradientSpec(
+            type = type,
+            x1 = value.optDouble("x1", 0.0).toFloat(),
+            y1 = value.optDouble("y1", 0.0).toFloat(),
+            x2 = value.optDouble("x2", 1.0).toFloat(),
+            y2 = value.optDouble("y2", 0.0).toFloat(),
+            radius = value.optDouble("r", 1.0).toFloat(),
+            cx = value.optDouble("cx", 0.0).toFloat(),
+            cy = value.optDouble("cy", 0.0).toFloat(),
+            fx = value.optDouble("fx", value.optDouble("cx", 0.0)).toFloat(),
+            fy = value.optDouble("fy", value.optDouble("cy", 0.0)).toFloat(),
+            stops = stops,
+            spread = spread,
+            transform = matrix,
+        )
     }
 }

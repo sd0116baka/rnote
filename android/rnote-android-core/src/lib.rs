@@ -668,16 +668,82 @@ pub unsafe extern "C" fn rnote_svg_paths(
 ) -> *mut c_char {
     use resvg::usvg::tiny_skia_path::{PathSegment, Transform};
     use resvg::usvg::{Node, Paint};
-    fn color_of(paint: &Paint, opacity: f32) -> Option<Value> {
+    fn paint_json(paint: &Paint, opacity: f32) -> Option<Value> {
+        let opacity = opacity.clamp(0.0, 1.0);
         match paint {
             Paint::Color(color) => Some(json!([
                 color.red as f64 / 255.0,
                 color.green as f64 / 255.0,
                 color.blue as f64 / 255.0,
-                opacity.clamp(0.0, 1.0) as f64
+                opacity as f64
             ])),
-            _ => None,
+            Paint::LinearGradient(gradient) => {
+                let stops = gradient_stops(gradient.stops(), opacity);
+                let transform = gradient.transform();
+                Some(json!({
+                    "type": "linear",
+                    "x1": gradient.x1() as f64,
+                    "y1": gradient.y1() as f64,
+                    "x2": gradient.x2() as f64,
+                    "y2": gradient.y2() as f64,
+                    "spread": spread_name(gradient.spread_method()),
+                    "stops": stops,
+                    "transform": [
+                        transform.sx as f64,
+                        transform.ky as f64,
+                        transform.kx as f64,
+                        transform.sy as f64,
+                        transform.tx as f64,
+                        transform.ty as f64,
+                    ],
+                }))
+            }
+            Paint::RadialGradient(gradient) => {
+                let stops = gradient_stops(gradient.stops(), opacity);
+                let transform = gradient.transform();
+                Some(json!({
+                    "type": "radial",
+                    "cx": gradient.cx() as f64,
+                    "cy": gradient.cy() as f64,
+                    "r": gradient.r().get() as f64,
+                    "fx": gradient.fx() as f64,
+                    "fy": gradient.fy() as f64,
+                    "spread": spread_name(gradient.spread_method()),
+                    "stops": stops,
+                    "transform": [
+                        transform.sx as f64,
+                        transform.ky as f64,
+                        transform.kx as f64,
+                        transform.sy as f64,
+                        transform.tx as f64,
+                        transform.ty as f64,
+                    ],
+                }))
+            }
+            Paint::Pattern(_) => None,
         }
+    }
+    fn spread_name(spread: resvg::usvg::SpreadMethod) -> &'static str {
+        match spread {
+            resvg::usvg::SpreadMethod::Pad => "pad",
+            resvg::usvg::SpreadMethod::Reflect => "reflect",
+            resvg::usvg::SpreadMethod::Repeat => "repeat",
+        }
+    }
+    fn gradient_stops(stops: &[resvg::usvg::Stop], opacity: f32) -> Vec<Value> {
+        stops
+            .iter()
+            .map(|stop| {
+                let color = stop.color();
+                json!([
+                    stop.offset().get() as f64,
+                    color.red as f64 / 255.0,
+                    color.green as f64 / 255.0,
+                    color.blue as f64 / 255.0,
+                    (stop.opacity().get() * opacity) as f64
+                ])
+            })
+            .collect()
     }
     fn segments_of(path: &resvg::usvg::Path, transform: Transform) -> Option<Vec<Value>> {
         let transformed = path.data().clone().transform(transform)?;
@@ -720,8 +786,8 @@ pub unsafe extern "C" fn rnote_svg_paths(
         fallback: &mut bool,
     ) {
         let fill = match path.fill() {
-            Some(fill) => match color_of(fill.paint(), fill.opacity().get()) {
-                Some(color) => Some((color, fill.rule())),
+            Some(fill) => match paint_json(fill.paint(), fill.opacity().get()) {
+                Some(paint) => Some((paint, fill.rule())),
                 None => {
                     *fallback = true;
                     return;
@@ -730,8 +796,8 @@ pub unsafe extern "C" fn rnote_svg_paths(
             None => None,
         };
         let stroke = match path.stroke() {
-            Some(stroke) => match color_of(stroke.paint(), stroke.opacity().get()) {
-                Some(color) => Some((color, stroke)),
+            Some(stroke) => match paint_json(stroke.paint(), stroke.opacity().get()) {
+                Some(paint) => Some((paint, stroke)),
                 None => {
                     *fallback = true;
                     return;
@@ -1172,7 +1238,7 @@ mod tests {
     }
 
     #[test]
-    fn svg_paths_convert_solid_geometry_and_flag_gradients() {
+    fn svg_paths_convert_solid_geometry_and_gradients() {
         let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ff0000"/></svg>"##;
         let pointer = unsafe { rnote_svg_paths(svg.as_ptr(), svg.len()) };
         let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
@@ -1183,7 +1249,11 @@ mod tests {
         let gradient = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs><linearGradient id="g"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient></defs><rect width="10" height="10" fill="url(#g)"/></svg>"##;
         let pointer = unsafe { rnote_svg_paths(gradient.as_ptr(), gradient.len()) };
         let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
-        assert_eq!(value["fallback"], true);
+        assert_eq!(value["fallback"], false);
+        let fill = &value["commands"][0]["fill"];
+        assert_eq!(fill["type"], "linear");
+        assert_eq!(fill["stops"].as_array().unwrap().len(), 2);
+        assert_eq!(fill["stops"][0][1], 1.0);
     }
 
     #[test]

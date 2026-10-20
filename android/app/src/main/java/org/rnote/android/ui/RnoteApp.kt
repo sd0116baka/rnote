@@ -159,6 +159,7 @@ fun RnoteApp(
     var sidebarVisible by remember { mutableStateOf(false) }
     var sidebarPage by remember { mutableIntStateOf(0) }
     var showAppMenu by remember { mutableStateOf(false) }
+    var showTabOverview by remember { mutableStateOf(false) }
     var showCanvasMenu by remember { mutableStateOf(false) }
     var showShortcuts by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
@@ -258,6 +259,7 @@ fun RnoteApp(
                         onCanvasMenu = { showCanvasMenu = true },
                         onAppMenu = { showAppMenu = true },
                         onToggleFocus = { focusMode = !focusMode },
+                        onTabOverview = { showTabOverview = true },
                     )
                     if (!focusMode) {
                         TabBar(
@@ -348,6 +350,30 @@ fun RnoteApp(
         }
     }
 
+    if (showTabOverview) {
+        TabOverviewDialog(
+            tabs = tabs,
+            activeTab = activeTab,
+            dirtyTabs = dirtyTabs,
+            onSelect = { index ->
+                showTabOverview = false
+                onSelectTab(index)
+            },
+            onClose = { index ->
+                showTabOverview = false
+                if (dirtyTabs.getOrElse(index) { false }) {
+                    pendingCloseTab = index
+                } else {
+                    onCloseTab(index)
+                }
+            },
+            onNewTab = {
+                showTabOverview = false
+                onNewTab()
+            },
+            onDismiss = { showTabOverview = false },
+        )
+    }
     if (showAppMenu) {
         AppMenuDialog(
             onDismiss = { showAppMenu = false },
@@ -567,6 +593,7 @@ private fun EditorHeader(
     onCanvasMenu: () -> Unit,
     onAppMenu: () -> Unit,
     onToggleFocus: () -> Unit,
+    onTabOverview: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(
@@ -585,6 +612,7 @@ private fun EditorHeader(
                     contentDescription = if (focusMode) "Exit focus mode" else "Focus mode",
                 )
             }
+            TextButton(onClick = onTabOverview) { Text("Tabs") }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = if (snapshot.dirty) "${snapshot.name} •" else snapshot.name,
@@ -1215,6 +1243,62 @@ private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
         Spacer(modifier = Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+@Composable
+private fun TabOverviewDialog(
+    tabs: List<String>,
+    activeTab: Int,
+    dirtyTabs: List<Boolean>,
+    onSelect: (Int) -> Unit,
+    onClose: (Int) -> Unit,
+    onNewTab: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Open tabs") },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                for ((index, title) in tabs.withIndex()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp)
+                            .clickable { onSelect(index) },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (index == activeTab) {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (dirtyTabs.getOrElse(index) { false }) "$title •" else title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (tabs.size > 1) {
+                                Text(
+                                    "  ×",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.clickable { onClose(index) },
+                                )
+                            }
+                        }
+                    }
+                }
+                TextButton(onClick = onNewTab) { Text("+ New tab") }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
 
 @Composable

@@ -107,6 +107,7 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 设置页 | 切到 Settings | 显示 `Input`、`Eraser`（Trash/Split）、`Document`（Infinite/Fixed size）、`Background`、`Pattern` 等 |
 | 叠加层下绘制 | 关闭侧栏后手指画一笔 | 对象数 1；画布中部为空、笔迹像素存在 |
 | 专注模式 | 点顶栏星形按钮 | 仅剩标题与 `Save`；标签栏、取色条、笔面板、笔选择器隐藏；再次点击恢复 |
+| 标签总览 | 点顶栏 `Tabs`；再用 `+ New tab` 新建；点第一个条目 | 显示 `Open tabs`、标签条目与 `+ New tab`；新建后标签数 2；点条目切回标签 0 |
 | PDF 导入（界面） | App 菜单 → Import PDF → 选择 2 页测试 PDF | 对象数 2、可绘制 2、选中 2；截图红色内容像素 270,912 |
 | PDF 导入（设备测试） | `pdfImportAddsImagePagesAndExportsThem` | 2 页导入；SVG 含 2 个 `<image>` 与 PNG data URI；撤销后回到 0 |
 | 位图互操作 | 导入后保存，交给上游 `rnote-cli test` | 通过（14,363 字节，2 个位图页） |

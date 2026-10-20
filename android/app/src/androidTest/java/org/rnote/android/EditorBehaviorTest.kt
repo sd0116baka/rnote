@@ -351,6 +351,36 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun svgImportAddsVectorImageAndExportsIt() {
+        launchEditor()
+        val svgFile = File(instrumentation.targetContext.filesDir, "import-test.svg")
+        svgFile.writeText(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"60\">" +
+                "<rect width=\"120\" height=\"60\" fill=\"#ff0000\"/></svg>",
+        )
+        val result = runCommand(
+            JSONObject().put("type", "importSvg").put("path", svgFile.absolutePath),
+        )
+        assertTrue(result.optString("error", "no error"), result.getBoolean("ok"))
+        assertEquals(1, result.getInt("elementCount"))
+        assertEquals(1, result.getInt("supportedCount"))
+        assertEquals(0, result.getInt("unsupportedCount"))
+        assertEquals(1, result.getInt("selectionCount"))
+
+        val svg = File(instrumentation.targetContext.filesDir, "vector-export.svg")
+        svg.delete()
+        runCommand(
+            JSONObject().put("type", "export").put("format", "svg").put("path", svg.absolutePath),
+        )
+        val text = svg.readText()
+        assertTrue(text.contains("<image"))
+        assertTrue(text.contains("data:image/svg+xml;base64,"))
+
+        runCommand(JSONObject().put("type", "undo"))
+        assertEquals(0, elementCount())
+    }
+
+    @Test
     fun pdfImportAddsImagePagesAndExportsThem() {
         launchEditor()
         val pdfFile = File(instrumentation.targetContext.filesDir, "import-test.pdf")

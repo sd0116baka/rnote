@@ -59,6 +59,38 @@ class ImageTest {
     }
 
     @Test
+    fun parsesVectorImageFieldsAndBounds() {
+        val raw = JSONObject().put(
+            "vectorimage",
+            JSONObject()
+                .put("svg_data", "<svg width=\"100\" height=\"50\"/>")
+                .put("intrinsic_size", JSONArray().put(100).put(50))
+                .put(
+                    "rectangle",
+                    JSONObject()
+                        .put(
+                            "cuboid",
+                            JSONObject().put("half_extents", JSONArray().put(50).put(25)),
+                        )
+                        .put(
+                            "affine",
+                            JSONArray().put(1).put(0).put(0).put(1).put(200).put(100),
+                        ),
+                ),
+        )
+        val element = Element(raw)
+        assertEquals("vectorimage", element.kind)
+        assertTrue("Vector images are rendered now", element.supported)
+        assertEquals("<svg width=\"100\" height=\"50\"/>", element.svgData)
+        assertEquals(100f, element.svgIntrinsicSize[0], 0.001f)
+        assertEquals(50f, element.svgIntrinsicSize[1], 0.001f)
+        assertEquals(150f, element.bounds.minX, 0.001f)
+        assertEquals(75f, element.bounds.minY, 0.001f)
+        assertEquals(250f, element.bounds.maxX, 0.001f)
+        assertEquals(125f, element.bounds.maxY, 0.001f)
+    }
+
+    @Test
     fun layerOrderMatchesTheDesktopStore() {
         assertTrue(layerRank("document") < layerRank("image"))
         assertTrue(layerRank("image") < layerRank("highlighter"))

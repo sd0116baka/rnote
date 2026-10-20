@@ -320,6 +320,118 @@ pub unsafe extern "C" fn rnote_compose_json(input: *const c_char) -> *mut c_char
     CString::new(output.to_string()).unwrap().into_raw()
 }
 
+/// Rasterizes SVG data with resvg and returns a PNG. The caller releases the
+/// buffer with rnote_bytes_free.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rnote_svg_png(
+    input: *const u8,
+    len: usize,
+    max_dimension: u32,
+    out_len: *mut usize,
+) -> *mut u8 {
+    if input.is_null() || out_len.is_null() {
+        return std::ptr::null_mut();
+    }
+    unsafe {
+        *out_len = 0;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| -> Option<Vec<u8>> {
+        let data = unsafe { std::slice::from_raw_parts(input, len) };
+        let options = resvg::usvg::Options {
+            fontdb: svg_fonts(),
+            ..Default::default()
+        };
+        let tree = resvg::usvg::Tree::from_data(data, &options).ok()?;
+        let size = tree.size();
+        let scale = max_dimension.clamp(1, 4096) as f32 / size.width().max(size.height());
+        let width = (size.width() * scale).ceil() as u32;
+        let height = (size.height() * scale).ceil() as u32;
+        let mut pixmap = resvg::tiny_skia::Pixmap::new(width.max(1), height.max(1))?;
+        resvg::render(
+            &tree,
+            resvg::tiny_skia::Transform::from_scale(scale, scale),
+            &mut pixmap.as_mut(),
+        );
+        pixmap.encode_png().ok()
+    }));
+    if let Ok(Some(bytes)) = result {
+        let mut bytes = bytes.into_boxed_slice();
+        unsafe { *out_len = bytes.len() };
+        let ptr = bytes.as_mut_ptr();
+        std::mem::forget(bytes);
+        ptr
+    } else {
+        std::ptr::null_mut()
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rnote_bytes_free(data: *mut u8, len: usize) {
+    if !data.is_null() {
+        drop(unsafe { Vec::from_raw_parts(data, len, len) });
+    }
+}
+
+/// Returns the intrinsic size of SVG data.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rnote_svg_size(
+    input: *const u8,
+    len: usize,
+    out_width: *mut f64,
+    out_height: *mut f64,
+) -> bool {
+    if input.is_null() || out_width.is_null() || out_height.is_null() {
+        return false;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| -> Option<(f64, f64)> {
+        let data = unsafe { std::slice::from_raw_parts(input, len) };
+        let options = resvg::usvg::Options {
+            fontdb: svg_fonts(),
+            ..Default::default()
+        };
+        resvg::usvg::Tree::from_data(data, &options)
+            .ok()
+            .map(|tree| {
+                let size = tree.size();
+                (size.width() as f64, size.height() as f64)
+            })
+    }));
+    if let Ok(Some((width, height))) = result {
+        unsafe {
+            *out_width = width;
+            *out_height = height;
+        };
+        true
+    } else {
+        false
+    }
+}
+
+fn svg_fonts() -> std::sync::Arc<resvg::usvg::fontdb::Database> {
+    static FONTS: std::sync::OnceLock<std::sync::Arc<resvg::usvg::fontdb::Database>> =
+        std::sync::OnceLock::new();
+    FONTS
+        .get_or_init(|| {
+            let mut fonts = resvg::usvg::fontdb::Database::new();
+            // Android system fonts plus the fonts shipped with Rnote.
+            fonts.load_fonts_dir("/system/fonts");
+            for data in [
+                &include_bytes!("../../../crates/rnote-engine/data/fonts/TT2020Base-Regular.ttf")
+                    [..],
+                &include_bytes!("../../../crates/rnote-engine/data/fonts/GrapeNuts-Regular.ttf")
+                    [..],
+                &include_bytes!("../../../crates/rnote-engine/data/fonts/Virgil.ttf")[..],
+                &include_bytes!("../../../crates/rnote-engine/data/fonts/OpenDyslexic-Regular.ttf")
+                    [..],
+            ] {
+                fonts.load_font_data(data.to_vec());
+            }
+            fonts.set_sans_serif_family("Roboto");
+            std::sync::Arc::new(fonts)
+        })
+        .clone()
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rnote_string_free(value: *mut c_char) {
     if !value.is_null() {
@@ -499,6 +611,25 @@ mod tests {
         let affine = out["shapestroke"]["shape"]["rect"]["affine"].as_array().unwrap();
         assert_eq!(affine[0], json!(2.0));
         assert_eq!(affine[3], json!(2.0));
+    }
+
+    #[test]
+    fn svg_rasterizes_to_png_and_reports_size() {
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="5"><rect width="10" height="5" fill="#ff0000"/></svg>"##;
+        let mut width = 0f64;
+        let mut height = 0f64;
+        assert!(unsafe {
+            rnote_svg_size(svg.as_ptr(), svg.len(), &mut width, &mut height)
+        });
+        assert!((width - 10.0).abs() < 0.01);
+        assert!((height - 5.0).abs() < 0.01);
+
+        let mut length = 0usize;
+        let pointer = unsafe { rnote_svg_png(svg.as_ptr(), svg.len(), 64, &mut length) };
+        assert!(!pointer.is_null());
+        let bytes = unsafe { std::slice::from_raw_parts(pointer, length) };
+        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+        unsafe { rnote_bytes_free(pointer, length) };
     }
 
     #[test]

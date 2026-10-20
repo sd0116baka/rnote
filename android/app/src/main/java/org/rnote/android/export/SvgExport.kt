@@ -26,6 +26,7 @@ object SvgExport {
         patternSize: Float,
         compose: (String) -> JSONObject? = NativeCore::compose,
         imageEncoder: ((Element) -> String?)? = null,
+        vectorEncoder: ((Element) -> String?)? = null,
     ): String {
         val bounds = documentBounds
         val width = max(1f, bounds.width)
@@ -77,6 +78,10 @@ object SvgExport {
             }
             if (element.kind == "bitmapimage") {
                 appendImage(builder, element, imageEncoder)
+                continue
+            }
+            if (element.kind == "vectorimage") {
+                appendVectorImage(builder, element, vectorEncoder)
                 continue
             }
             val displayList = compose(element.payload()) ?: continue
@@ -199,6 +204,18 @@ object SvgExport {
         }
     }
 
+    private fun appendVectorImage(
+        builder: StringBuilder,
+        element: Element,
+        vectorEncoder: ((Element) -> String?)?,
+    ) {
+        val encoder = vectorEncoder ?: return
+        val svg = encoder(element) ?: return
+        if (svg.isEmpty()) return
+        val encoded = java.util.Base64.getEncoder().encodeToString(svg.toByteArray())
+        appendImageTag(builder, element, "data:image/svg+xml;base64,$encoded")
+    }
+
     private fun appendImage(
         builder: StringBuilder,
         element: Element,
@@ -207,6 +224,10 @@ object SvgExport {
         val encoder = imageEncoder ?: return
         val png = encoder(element) ?: return
         if (png.isEmpty()) return
+        appendImageTag(builder, element, "data:image/png;base64,$png")
+    }
+
+    private fun appendImageTag(builder: StringBuilder, element: Element, href: String) {
         val affine = element.imageAffine
         val halfWidth = element.imageHalfExtents[0]
         val halfHeight = element.imageHalfExtents[1]
@@ -224,14 +245,13 @@ object SvgExport {
             String.format(
                 Locale.US,
                 "<image x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\" " +
-                    "transform=\"%s\" preserveAspectRatio=\"none\" " +
-                    "href=\"data:image/png;base64,%s\"/>\n",
+                    "transform=\"%s\" preserveAspectRatio=\"none\" href=\"%s\"/>\n",
                 fmt(-halfWidth),
                 fmt(-halfHeight),
                 fmt(halfWidth * 2f),
                 fmt(halfHeight * 2f),
                 transform,
-                png,
+                href,
             ),
         )
     }

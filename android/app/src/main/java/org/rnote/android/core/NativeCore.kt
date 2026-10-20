@@ -18,6 +18,8 @@ object NativeCore {
     private external fun nativeBuildPath(input: String, mode: Int): String?
     private external fun nativeBuildShape(input: String): String?
     private external fun nativeTransform(input: String): String?
+    private external fun nativeSvgPng(input: ByteArray, maxDimension: Int): ByteArray?
+    private external fun nativeSvgSize(input: ByteArray): FloatArray?
     private external fun nativeCoreVersion(): String?
 
     fun isAvailable(): Boolean = loaded
@@ -48,6 +50,19 @@ object NativeCore {
         val result = runCatching { JSONObject(text) }.getOrNull() ?: return null
         if (result.has("error")) return null
         return text
+    }
+
+    /** Rasterizes SVG data to PNG bytes. Original vector data stays in the file. */
+    fun svgPng(svg: String, maxDimension: Int = 1024): ByteArray? {
+        if (!loaded) return null
+        return runCatching { nativeSvgPng(svg.toByteArray(Charsets.UTF_8), maxDimension) }
+            .getOrNull()
+    }
+
+    /** Intrinsic SVG size as `[width, height]`, or null when invalid. */
+    fun svgSize(svg: String): FloatArray? {
+        if (!loaded) return null
+        return runCatching { nativeSvgSize(svg.toByteArray(Charsets.UTF_8)) }.getOrNull()
     }
 
     /** Replays pointer events through the upstream shape state machines. */

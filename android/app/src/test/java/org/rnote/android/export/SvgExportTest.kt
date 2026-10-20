@@ -114,6 +114,45 @@ class SvgExportTest {
     }
 
     @Test
+    fun embedsOriginalVectorData() {
+        val vector = Element(
+            JSONObject().put(
+                "vectorimage",
+                JSONObject()
+                    .put("svg_data", "<svg width=\"10\" height=\"10\"/>")
+                    .put("intrinsic_size", JSONArray().put(10).put(10))
+                    .put(
+                        "rectangle",
+                        JSONObject()
+                            .put(
+                                "cuboid",
+                                JSONObject().put(
+                                    "half_extents",
+                                    JSONArray().put(5).put(5),
+                                ),
+                            )
+                            .put(
+                                "affine",
+                                JSONArray().put(1).put(0).put(0).put(1).put(50).put(50),
+                            ),
+                    ),
+            ),
+        )
+        val svg = SvgExport.render(
+            elements = listOf(vector),
+            documentBounds = Bounds(0f, 0f, 100f, 100f),
+            background = 0xFFFFFFFF.toInt(),
+            pattern = "none",
+            patternColor = 0xFFC9D8E8.toInt(),
+            patternSize = 32f,
+            compose = { null },
+            vectorEncoder = { it.svgData },
+        )
+        assertTrue(svg.contains("<image"))
+        assertTrue(svg.contains("data:image/svg+xml;base64,"))
+    }
+
+    @Test
     fun drawsIsometricPatterns() {
         for (pattern in listOf("isometric_grid", "isometric_dots")) {
             val svg = SvgExport.render(

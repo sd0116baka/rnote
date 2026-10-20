@@ -23,7 +23,8 @@ import org.rnote.android.editor.EditorSettings
 import org.rnote.android.editor.EditorState
 import org.rnote.android.editor.Tool
 import org.rnote.android.model.RnoteError
-import org.rnote.android.pdf.PdfImporter
+import org.rnote.android.importer.PdfImporter
+import org.rnote.android.importer.SvgImporter
 import org.rnote.android.ui.RnoteApp
 import org.rnote.android.ui.ShortcutAction
 import org.rnote.android.ui.Shortcuts
@@ -51,6 +52,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var exportSvgLauncher: ActivityResultLauncher<String>
     private lateinit var exportPdfLauncher: ActivityResultLauncher<String>
     private lateinit var importPdfLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var importSvgLauncher: ActivityResultLauncher<Array<String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,6 +105,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+        importSvgLauncher = registerForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri -> uri?.let { importSvg(it) } }
         importPdfLauncher = registerForActivityResult(
             ActivityResultContracts.OpenDocument(),
         ) { uri -> uri?.let { importPdf(it) } }
@@ -144,6 +149,7 @@ class MainActivity : ComponentActivity() {
                     onPersistInputMode = settings::saveInputMode,
                     onExportDocument = ::exportDocument,
                     onImportPdf = ::choosePdfToImport,
+                    onImportSvg = ::chooseSvgToImport,
                     onPersistEraserStyle = settings::saveEraserStyle,
                     onPersistEraserWidth = settings::saveEraserWidth,
                     onExit = {
@@ -160,6 +166,37 @@ class MainActivity : ComponentActivity() {
     val tabCount: Int get() = editorModel.tabCount
     fun tabTitles(): List<String> = editorModel.titles()
     val activeTab: Int get() = editorModel.activeIndex
+
+    /** Starts the system picker for an SVG import. */
+    fun chooseSvgToImport() {
+        importSvgLauncher.launch(arrayOf("image/svg+xml", "application/octet-stream"))
+    }
+
+    fun importSvg(uri: Uri) {
+        Thread {
+            try {
+                val element = SvgImporter.import(this, uri)
+                runOnUiThread {
+                    val added = state.addImages(listOf(element))
+                    canvasView?.invalidateDocument()
+                    canvasView?.fitContent()
+                    tabsVersion.intValue++
+                    Toast.makeText(this, "Imported $added image(s)", Toast.LENGTH_SHORT).show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread { showError(error) }
+            }
+        }.start()
+    }
+
+    /** Imports an SVG from an app-private file. Used by automation. */
+    fun importSvgFromFile(file: File): Int {
+        val added = state.addImages(listOf(SvgImporter.import(this, Uri.fromFile(file))))
+        tabsVersion.intValue++
+        canvasView?.invalidateDocument()
+        canvasView?.fitContent()
+        return added
+    }
 
     /** Starts the system picker for a PDF import. */
     fun choosePdfToImport() {

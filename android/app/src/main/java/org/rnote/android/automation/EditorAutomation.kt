@@ -186,6 +186,11 @@ object EditorAutomation {
                 state.saveTo(file)
                 state.setTitle(file.nameWithoutExtension)
             }
+            "importSvg" -> {
+                val file = allowedFile(activity, command.optString("path"))
+                if (!file.isFile) throw RnoteError("The SVG does not exist.")
+                activity.importSvgFromFile(file)
+            }
             "importPdf" -> {
                 val file = allowedFile(activity, command.optString("path"))
                 if (!file.isFile) throw RnoteError("The PDF does not exist.")

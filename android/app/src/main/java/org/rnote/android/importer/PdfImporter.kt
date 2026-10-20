@@ -1,4 +1,4 @@
-package org.rnote.android.pdf
+package org.rnote.android.importer
 
 import android.content.Context
 import android.graphics.Bitmap

@@ -248,6 +248,23 @@ class NativeCoreTest {
     }
 
     @Test
+    fun svgRasterizesAndReportsItsSize() {
+        val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\">" +
+            "<rect width=\"100\" height=\"50\" fill=\"#ff0000\"/></svg>"
+        val size = NativeCore.svgSize(svg)
+        assertNotNull("The SVG size failed", size)
+        assertEquals(100f, size!![0], 0.01f)
+        assertEquals(50f, size[1], 0.01f)
+
+        val png = NativeCore.svgPng(svg, 256)
+        assertNotNull("The SVG rasterization failed", png)
+        assertEquals(0x89.toByte(), png!![0])
+        assertEquals('P'.code.toByte(), png[1])
+        assertEquals('N'.code.toByte(), png[2])
+        assertEquals('G'.code.toByte(), png[3])
+    }
+
+    @Test
     fun sharedNativeObjectsAreFreedWithoutCrash() {
         repeat(200) {
             val element = NoteDocument.brush(samples, 0xFF000000.toInt(), 2f)

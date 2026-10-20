@@ -33,6 +33,7 @@ object ExportService {
             patternSize = background?.optJSONArray("pattern_size")?.optDouble(0, 32.0)
                 ?.toFloat() ?: 32f,
             imageEncoder = { element -> ImageRenderer.pngBase64(element) },
+            vectorEncoder = { element -> element.svgData },
         )
         return svg.toByteArray(Charsets.UTF_8)
     }

@@ -334,8 +334,8 @@ class EditorStateTest {
         val state = EditorState()
         val text = state.textStroke("preserved", 100f, 40f)
         state.document.add(Element(text))
-        val vector = JSONObject().put(
-            "vectorimage",
+        val unknown = JSONObject().put(
+            "futureobject",
             JSONObject().put(
                 "rectangle",
                 JSONObject()
@@ -343,7 +343,7 @@ class EditorStateTest {
                     .put("affine", JSONArray().put(1).put(0).put(0).put(1).put(300).put(200)),
             ),
         )
-        state.document.add(Element(vector))
+        state.document.add(Element(unknown))
         state.document.add(NoteDocument.brush(points(0f to 0f, 100f to 0f), 0xFF000000.toInt(), 4f))
         assertEquals(3, state.document.elements.size)
         assertTrue(state.document.elements[0].supported)

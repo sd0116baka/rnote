@@ -15,6 +15,7 @@
 - 橡皮有独立宽度，默认 12，范围 1–500，与桌面版 `EraserConfig` 一致。选中橡皮时在右侧面板调整。
 - Shaper：13 种构造器（直线、箭头、矩形、椭圆、双焦点椭圆、网格、2D/3D 坐标系、象限、二次/三次贝塞尔、折线、多边形），带实时预览。折线与多边形用工具栏的 `Finish shape` 结束。
 - Shaper 支持填充开关与填充色。
+- 硬件键盘快捷键，与桌面版一致：`Ctrl+Z` / `Ctrl+Shift+Z`、`Ctrl+S` / `Ctrl+O`、`Ctrl+T` / `Ctrl+W`、`Ctrl+C` / `Ctrl+X` / `Ctrl+V`、`Ctrl+B` / `Ctrl+I`、`Ctrl+1`–`Ctrl+6` 切换工具、`Ctrl+=` / `Ctrl+-` / `Ctrl+0` 缩放、`Delete` 删除选区、`Esc` 取消。
 - 多标签页：新建、切换、关闭标签。每个标签有独立文档、撤销历史与视图位置；关闭有改动的标签会先询问。
 - 文本工具：点击画布输入文本。支持字号、粗体、斜体、对齐；文本可被选择、移动、缩放、旋转、删除，并导出到 SVG 与 PDF。
 - 选择工具：矩形、套索、逐个、相交路径四种模式。拖动选区移动，拖动角点缩放，拖动顶部手柄旋转；可删除、复制、粘贴。
@@ -153,10 +154,10 @@ cargo build -p rnote-cli --release
 ## 测试
 
 ```sh
-./gradlew :app:testDebugUnitTest            # 69 项 JVM 单元测试
+./gradlew :app:testDebugUnitTest            # 73 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 33 项
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 34 项
 ```
 
 有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。

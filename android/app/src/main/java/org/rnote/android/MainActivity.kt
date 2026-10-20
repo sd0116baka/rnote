@@ -1,6 +1,7 @@
 package org.rnote.android
 
 import android.net.Uri
+import android.view.KeyEvent as KeyboardEvent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,8 +21,11 @@ import org.rnote.android.export.ExportService
 import org.rnote.android.canvas.CanvasView
 import org.rnote.android.editor.EditorSettings
 import org.rnote.android.editor.EditorState
+import org.rnote.android.editor.Tool
 import org.rnote.android.model.RnoteError
 import org.rnote.android.ui.RnoteApp
+import org.rnote.android.ui.ShortcutAction
+import org.rnote.android.ui.Shortcuts
 import java.io.File
 import java.io.FileOutputStream
 
@@ -162,6 +166,53 @@ class MainActivity : ComponentActivity() {
         canvasView = null
         tabsVersion.intValue++
         return true
+    }
+
+    /** Runs a keyboard shortcut action. Also used by tests. */
+    fun applyShortcut(action: ShortcutAction) {
+        when (action) {
+            ShortcutAction.UNDO -> state.undo()
+            ShortcutAction.REDO -> state.redo()
+            ShortcutAction.SAVE -> saveDocumentLauncher.launch(documentName())
+            ShortcutAction.OPEN -> openDocumentLauncher.launch(
+                arrayOf("application/x-rnote", "application/octet-stream"),
+            )
+            ShortcutAction.NEW_TAB -> openNewTab()
+            ShortcutAction.CLOSE_TAB -> closeTab(activeTab)
+            ShortcutAction.COPY -> state.copySelection()
+            ShortcutAction.CUT -> if (state.copySelection()) state.deleteSelection()
+            ShortcutAction.PASTE -> state.pasteClipboard()
+            ShortcutAction.BOLD -> state.setTextBold(!state.textBold)
+            ShortcutAction.ITALIC -> state.setTextItalic(!state.textItalic)
+            ShortcutAction.PEN -> state.setTool(Tool.PEN)
+            ShortcutAction.SHAPER -> state.setTool(Tool.SHAPER)
+            ShortcutAction.TEXT -> state.setTool(Tool.TEXT)
+            ShortcutAction.ERASER -> state.setTool(Tool.ERASER)
+            ShortcutAction.SELECT -> state.setTool(Tool.SELECT)
+            ShortcutAction.HAND -> state.setTool(Tool.HAND)
+            ShortcutAction.ZOOM_IN -> canvasView?.let { it.zoomBy(1.25f, it.width / 2f, it.height / 2f) }
+            ShortcutAction.ZOOM_OUT -> canvasView?.let { it.zoomBy(0.8f, it.width / 2f, it.height / 2f) }
+            ShortcutAction.ZOOM_RESET -> canvasView?.fitContent()
+            ShortcutAction.DELETE_SELECTION -> {
+                state.deleteSelection()
+                canvasView?.invalidate()
+            }
+            ShortcutAction.ESCAPE -> {
+                state.clearSelection()
+                canvasView?.cancelConstruction()
+            }
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyboardEvent): Boolean {
+        if (event.action == KeyboardEvent.ACTION_DOWN) {
+            val action = Shortcuts.action(event.keyCode, event.isCtrlPressed, event.isShiftPressed)
+            if (action != null) {
+                applyShortcut(action)
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     /** Exports through the system file picker, like Save. */

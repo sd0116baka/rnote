@@ -513,6 +513,22 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         feedShape(event.getX(index), event.getY(index), "down")
     }
 
+    /** Cancels an unfinished shaper construction or selection. */
+    fun cancelConstruction() {
+        if (gesture == Gesture.SHAPE) {
+            shapeEvents.clear()
+            shapePreview = null
+            state.setShapeInProgress(false)
+        }
+        if (gesture == Gesture.SELECT) {
+            if (selectionDrag != SelectionDrag.NONE) state.endSelectionTransform()
+            selectionDrag = SelectionDrag.NONE
+            selectionPath.clear()
+        }
+        resetGesture()
+        invalidate()
+    }
+
     /** Sends the Return key event that finishes polylines and polygons. */
     fun finishShape() {
         val last = shapeEvents.lastOrNull()?.optJSONArray("pos") ?: return

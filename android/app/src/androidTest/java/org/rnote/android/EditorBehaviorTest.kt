@@ -350,6 +350,33 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun keyboardShortcutsUndoRedoAndSwitchTabs() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 300f to 100f))
+        assertEquals(1, elementCount())
+
+        // The Activity maps hardware key events to these actions. The mapping
+        // itself is unit tested; this covers the actions.
+        fun press(action: org.rnote.android.ui.ShortcutAction) {
+            scenario.onActivity { it.applyShortcut(action) }
+            instrumentation.waitForIdleSync()
+        }
+
+        press(org.rnote.android.ui.ShortcutAction.UNDO)
+        assertEquals("Ctrl+Z must undo", 0, elementCount())
+        press(org.rnote.android.ui.ShortcutAction.REDO)
+        assertEquals("Ctrl+Shift+Z must redo", 1, elementCount())
+
+        press(org.rnote.android.ui.ShortcutAction.NEW_TAB)
+        var state = runCommand(JSONObject().put("type", "state"))
+        assertEquals("Ctrl+T must open a tab", 2, state.getInt("tabCount"))
+        assertEquals(1, state.getInt("activeTab"))
+
+        press(org.rnote.android.ui.ShortcutAction.ERASER)
+        assertEquals("ERASER", runCommand(JSONObject().put("type", "state")).getString("tool"))
+    }
+
+    @Test
     fun tabsKeepIndependentDocuments() {
         launchEditor()
         runCommand(strokeCommand(100f to 100f, 300f to 100f))

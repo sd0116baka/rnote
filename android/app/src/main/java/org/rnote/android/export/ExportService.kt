@@ -8,7 +8,7 @@ import java.io.OutputStream
 
 /** Export entry shared by the UI and the automation interface. */
 object ExportService {
-    val FORMATS = listOf("svg", "pdf")
+    val FORMATS = listOf("rnote", "svg", "pdf", "png")
 
     /** Measures text bounds on the export copy, never on the live document. */
     private fun applyTextBounds(document: NoteDocument) {
@@ -27,8 +27,10 @@ object ExportService {
         options: ExportOptions = ExportOptions(),
     ) {
         when (format.trim().lowercase()) {
+            "rnote" -> output.write(document.encode())
             "svg" -> output.write(svgBytes(document, options))
             "pdf" -> PdfExport.write(document, output, options)
+            "png" -> PngExport.write(document, output, options)
             else -> throw RnoteError("Unsupported export format: $format")
         }
     }

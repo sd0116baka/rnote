@@ -26,7 +26,7 @@
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
 - 大小：27,031,107 字节
-- SHA-256：`e5e6e382e3cba28e8042076fd1fe89045098971c92fbd3860d56f4d610420083`
+- SHA-256：`4fbb96b39b6d6a8bff2d8210a0fa4b9e8d82f26f158e7bef6ac680cea52f9797`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -49,7 +49,7 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 结果：47 项全部通过（`OK (47 tests)`）。
 
 - `NativeCoreTest`（10 项）：JNI 库加载、版本、三种建模模式、笔迹显示列表、颜色、200 次分配/释放无崩溃；13 种 Shaper 构造器的预览与结束条件；多边形等待 Return 事件；变换平移笔迹与缩放形状时保留 64 位整数；SVG 光栅化、尺寸读取、矢量路径转换（渐变回退）与文本布局。
-- `EditorBehaviorTest`（44 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复；分割橡皮切断笔迹并支持一次撤销；橡皮模式与宽度跨重建保留；Shaper 一次构造一次撤销；多边形需要 `finish` 才提交；文档设置写入状态与文件；SVG/PDF 导出文件有效；悬停显示工具光标；选区移动/缩放/旋转/复制/粘贴/删除；文本创建/编辑/导出与橡皮忽略文本；标签页文档互相独立；快捷键动作执行正确；PDF 导入生成位图对象并可导出；SVG 导入生成矢量图对象并可导出；笔音效开关与音量跨重建保留；工作区文件夹设置可保存；连续布局导出多页 PDF；阻止双指缩放与粘贴遵守页面边界；矢量图导出为无位图的矢量 PDF；多页 SVG 按页写文件；文本导出为带字符簇位置的 `<tspan>`；XOPP 导入生成新标签页；PDF 导出含背景图案；导出选项控制背景/图案/打印优化；文本命中/选择使用真实布局宽度；区段文本属性应用到导出；SVG 渐变在 PDF 中保持矢量；内嵌图片与区段字号可用。
+- `EditorBehaviorTest`（45 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复；分割橡皮切断笔迹并支持一次撤销；橡皮模式与宽度跨重建保留；Shaper 一次构造一次撤销；多边形需要 `finish` 才提交；文档设置写入状态与文件；SVG/PDF 导出文件有效；悬停显示工具光标；选区移动/缩放/旋转/复制/粘贴/删除；文本创建/编辑/导出与橡皮忽略文本；标签页文档互相独立；快捷键动作执行正确；PDF 导入生成位图对象并可导出；SVG 导入生成矢量图对象并可导出；笔音效开关与音量跨重建保留；工作区文件夹设置可保存；连续布局导出多页 PDF；阻止双指缩放与粘贴遵守页面边界；矢量图导出为无位图的矢量 PDF；多页 SVG 按页写文件；文本导出为带字符簇位置的 `<tspan>`；XOPP 导入生成新标签页；PDF 导出含背景图案；导出选项控制背景/图案/打印优化；文本命中/选择使用真实布局宽度；区段文本属性应用到导出；SVG 渐变在 PDF 中保持矢量；内嵌图片与区段字号可用；`.rnote` 与 PNG 导出有效。
 
 ## 端到端验证
 
@@ -116,6 +116,7 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 多页 SVG（设备测试） | `svgPagesExportWritesOneFilePerPage` | 连续布局写出 ≥2 个带裁剪的 SVG；无限布局写出 1 个 |
 | 矢量 PDF | 导入纯色 SVG 后导出 PDF | 设备测试 `vectorImagesExportAsVectorPdf`：PDF 不含 `/Subtype /Image`，含内容流 |
 | SVG 路径转换 | `rnote_svg_paths` Rust 测试与设备测试 | 纯色 SVG 生成 fill 命令；渐变 SVG 返回 `fallback=true` |
+| `.rnote`/PNG 导出（设备测试） | `rnoteAndPngExportsAreValid` | `.rnote` 为 gzip（1f 8b）且可解码；PNG 有签名、可解码且笔迹可见 |
 | SVG 径向渐变焦点（Rust） | `svg_radial_gradients_keep_their_focal_point` | 输出 radial 渐变且 fx/fy 与圆心不同 |
 | SVG 内嵌图片（Rust） | `svg_embedded_images_become_draw_commands` | 图片转为 image 命令，不再整体回退 |
 | SVG 内嵌图片（设备测试） | `embeddedSvgImagesAreDrawnInPdf` | `svgPaths` 不回退；导出 PDF 渲染后中心为红色 |

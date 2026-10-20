@@ -946,6 +946,45 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun rnoteAndPngExportsAreValid() {
+        launchEditor()
+        runCommand(strokeCommand(50f to 50f, 250f to 80f))
+
+        val rnote = File(instrumentation.targetContext.filesDir, "export-test.rnote")
+        rnote.delete()
+        runCommand(
+            JSONObject().put("type", "export").put("format", "rnote")
+                .put("path", rnote.absolutePath),
+        )
+        val rnoteBytes = rnote.readBytes()
+        assertTrue("The rnote export is empty", rnoteBytes.size > 100)
+        assertEquals("The rnote export is gzip compressed", 0x1f, rnoteBytes[0].toInt())
+        assertEquals(0x8b, rnoteBytes[1].toInt() and 0xFF)
+
+        val png = File(instrumentation.targetContext.filesDir, "export-test.png")
+        png.delete()
+        runCommand(
+            JSONObject().put("type", "export").put("format", "png").put("path", png.absolutePath),
+        )
+        val pngBytes = png.readBytes()
+        assertTrue("The PNG export is empty", pngBytes.size > 100)
+        assertEquals(0x89, pngBytes[0].toInt() and 0xFF)
+        assertEquals('P'.code, pngBytes[1].toInt())
+        assertEquals('N'.code, pngBytes[2].toInt())
+        assertEquals('G'.code, pngBytes[3].toInt())
+        val bitmap = android.graphics.BitmapFactory.decodeFile(png.absolutePath)
+        assertNotNull("The PNG must decode", bitmap)
+        var drawn = 0
+        for (x in 0 until bitmap!!.width step 3) {
+            for (y in 0 until bitmap.height step 3) {
+                if (android.graphics.Color.red(bitmap.getPixel(x, y)) < 120) drawn++
+            }
+        }
+        bitmap.recycle()
+        assertTrue("The stroke must be visible in the PNG", drawn > 0)
+    }
+
+    @Test
     fun rangedFontSizesAreApplied() {
         launchEditor()
         val style = JSONObject()

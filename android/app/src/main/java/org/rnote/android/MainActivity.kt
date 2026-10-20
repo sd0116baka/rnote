@@ -54,6 +54,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var saveDocumentLauncher: ActivityResultLauncher<String>
     private lateinit var exportSvgLauncher: ActivityResultLauncher<String>
     private lateinit var exportPdfLauncher: ActivityResultLauncher<String>
+    private lateinit var exportRnoteLauncher: ActivityResultLauncher<String>
+    private lateinit var exportPngLauncher: ActivityResultLauncher<String>
     private lateinit var importPdfLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var importSvgLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var workspaceFolderLauncher: ActivityResultLauncher<Uri?>
@@ -132,6 +134,12 @@ class MainActivity : ComponentActivity() {
         exportPdfLauncher = registerForActivityResult(
             ActivityResultContracts.CreateDocument("application/pdf"),
         ) { uri -> uri?.let { exportTo(it, "pdf") } }
+        exportRnoteLauncher = registerForActivityResult(
+            ActivityResultContracts.CreateDocument("application/octet-stream"),
+        ) { uri -> uri?.let { exportTo(it, "rnote") } }
+        exportPngLauncher = registerForActivityResult(
+            ActivityResultContracts.CreateDocument("image/png"),
+        ) { uri -> uri?.let { exportTo(it, "png") } }
 
         setContent {
             // Read the revision so tab changes recompose the shell.
@@ -504,7 +512,9 @@ class MainActivity : ComponentActivity() {
     fun exportDocument(format: String) {
         val name = (state.document.file?.name ?: documentName()).removeSuffix(".rnote")
         when (format) {
+            "rnote" -> exportRnoteLauncher.launch("$name.rnote")
             "svg" -> exportSvgLauncher.launch("$name.svg")
+            "png" -> exportPngLauncher.launch("$name.png")
             "pdf" -> exportPdfLauncher.launch("$name.pdf")
         }
     }

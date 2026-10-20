@@ -29,7 +29,7 @@
 - 位图对象（bitmapimage）显示、选择与导出；SVG 内嵌为 PNG，PDF 直接绘制。
 - 文本工具：点击画布输入文本。支持字号、粗体、斜体、对齐；文本可被选择、移动、缩放、旋转、删除，并导出到 SVG 与 PDF。
 - 选择工具：矩形、套索、逐个、相交路径四种模式。拖动选区移动，拖动角点缩放，拖动顶部手柄旋转；可删除、复制、粘贴。
-- 导出 SVG 与 PDF（矢量）。SVG 含背景颜色与图案，可用 `Export SVG pages` 按页写入文件夹；PDF 含背景颜色与图案，连续纵向布局按页高拆分为多页。导出对话框提供与桌面一致的 `Background`、`Pattern`、`Optimize for printing` 三个开关（默认均与桌面相同：背景与图案开、打印优化关）。
+- 导出 `.rnote`、SVG、PDF（矢量）与 PNG（位图）。SVG 含背景颜色与图案，可用 `Export SVG pages` 按页写入文件夹；PDF 含背景颜色与图案，连续纵向布局按页高拆分为多页；PNG 按页面范围以 2 倍像素渲染。导出对话框提供与桌面一致的 `Background`、`Pattern`、`Optimize for printing` 三个开关（默认均与桌面相同：背景与图案开、打印优化关）。
 - 文档设置：布局（无限 / 固定尺寸 / 连续纵向 / 半无限）、背景颜色、图案（无 / 横线 / 网格 / 点阵 / 等距网格 / 等距点阵）、页面边框与页面尺寸。改动随文件保存。
 - 形状笔迹在两种橡皮模式下都整笔删除；暂不支持的对象不会被误删。
 - 撤销、重做，最多 99 步；平移、缩放和切换工具不写入历史。
@@ -156,7 +156,7 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 
 `new` 与 `open` 和界面按钮一样，会清理绘制缓存并重新适配视图。
 
-结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`、`selectorMode`、`selectionCount`、`clipboardCount`、`textSize`、`penSounds`、`penSoundVolume`、`blockPinchZoom`、`respectBorders`、`snapPositions`、`exportWithBackground`、`exportWithPattern`、`exportOptimizePrinting`、`textBold`、`textItalic`、`textAlignment`、`tabCount`、`activeTab`、`tabTitles`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
+结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`（rnote/svg/pdf/png）、`selectorMode`、`selectionCount`、`clipboardCount`、`textSize`、`penSounds`、`penSoundVolume`、`blockPinchZoom`、`respectBorders`、`snapPositions`、`exportWithBackground`、`exportWithPattern`、`exportOptimizePrinting`、`textBold`、`textItalic`、`textAlignment`、`tabCount`、`activeTab`、`tabTitles`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
 
 限制：应用必须在前台。进程被杀后，先执行 `am start` 再发命令；系统会阻止后台启动界面。打开较大的文件需要等待解析完成，再读取状态文件。
 

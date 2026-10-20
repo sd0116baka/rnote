@@ -577,7 +577,7 @@ fun RnoteApp(
                         },
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    for (format in listOf("svg", "pdf")) {
+                    for (format in listOf("rnote", "svg", "png", "pdf")) {
                         TextButton(
                             onClick = {
                                 showExport = false

@@ -1,0 +1,232 @@
+package org.rnote.android.export
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.rnote.android.core.NativeCore
+import org.rnote.android.model.Bounds
+import org.rnote.android.model.Element
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * Writes the native display lists as an SVG document. Coordinates stay in
+ * document units, so the output is vector and matches the canvas geometry.
+ */
+object SvgExport {
+    private const val MARGIN = 50f
+
+    fun render(
+        elements: List<Element>,
+        documentBounds: Bounds,
+        background: Int,
+        pattern: String,
+        patternColor: Int,
+        patternSize: Float,
+        compose: (String) -> JSONObject? = NativeCore::compose,
+    ): String {
+        val bounds = documentBounds
+        val width = max(1f, bounds.width)
+        val height = max(1f, bounds.height)
+        val builder = StringBuilder()
+        builder.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+        builder.append(
+            String.format(
+                Locale.US,
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%.3f\" height=\"%.3f\" " +
+                    "viewBox=\"%.3f %.3f %.3f %.3f\">\n",
+                width,
+                height,
+                bounds.minX,
+                bounds.minY,
+                width,
+                height,
+            ),
+        )
+        appendPattern(builder, pattern, patternColor, patternSize, bounds)
+        builder.append(
+            String.format(
+                Locale.US,
+                "<rect x=\"%.3f\" y=\"%.3f\" width=\"%.3f\" height=\"%.3f\" fill=\"%s\"%s/>\n",
+                bounds.minX,
+                bounds.minY,
+                width,
+                height,
+                hexColor(background),
+                if (pattern != "none") " fill-opacity=\"1\"" else "",
+            ),
+        )
+        if (pattern != "none") {
+            builder.append(
+                String.format(
+                    Locale.US,
+                    "<rect x=\"%.3f\" y=\"%.3f\" width=\"%.3f\" height=\"%.3f\" fill=\"url(#rnote-pattern)\"/>\n",
+                    bounds.minX,
+                    bounds.minY,
+                    width,
+                    height,
+                ),
+            )
+        }
+        for (element in elements) {
+            val displayList = compose(element.payload()) ?: continue
+            appendCommands(builder, displayList)
+        }
+        builder.append("</svg>\n")
+        return builder.toString()
+    }
+
+    fun exportBounds(elements: List<Element>, paper: Bounds, bounded: Boolean): Bounds {
+        if (bounded) return paper
+        var union = paper
+        for (element in elements) union = union.union(element.bounds)
+        return union.expanded(MARGIN)
+    }
+
+    private fun appendPattern(
+        builder: StringBuilder,
+        pattern: String,
+        color: Int,
+        size: Float,
+        bounds: Bounds,
+    ) {
+        if (pattern == "none") return
+        val step = max(4f, size)
+        builder.append("<defs><pattern id=\"rnote-pattern\" x=\"0\" y=\"0\" " +
+            "width=\"${fmt(step)}\" height=\"${fmt(step)}\" patternUnits=\"userSpaceOnUse\">\n")
+        when (pattern) {
+            "dots" -> builder.append(
+                "<circle cx=\"${fmt(step / 2f)}\" cy=\"${fmt(step / 2f)}\" r=\"${fmt(0.8f)}\" " +
+                    "fill=\"${hexColor(color)}\" fill-opacity=\"${opacity(color)}\"/>\n",
+            )
+            "lines" -> builder.append(
+                "<path d=\"M 0 ${fmt(step)} H ${fmt(step)}\" stroke=\"${hexColor(color)}\" " +
+                    "stroke-opacity=\"${opacity(color)}\" stroke-width=\"0.5\"/>\n",
+            )
+            else -> builder.append(
+                "<path d=\"M 0 ${fmt(step)} H ${fmt(step)} M ${fmt(step)} 0 V ${fmt(step)}\" " +
+                    "stroke=\"${hexColor(color)}\" stroke-opacity=\"${opacity(color)}\" " +
+                    "stroke-width=\"0.5\"/>\n",
+            )
+        }
+        builder.append("</pattern></defs>\n")
+    }
+
+    private fun appendCommands(builder: StringBuilder, displayList: JSONObject) {
+        val commands = displayList.optJSONArray("commands") ?: return
+        for (index in 0 until commands.length()) {
+            val command = commands.optJSONObject(index) ?: continue
+            when (command.optString("op")) {
+                "stroke", "fill", "evenodd" -> appendPath(builder, command)
+                else -> Unit
+            }
+        }
+    }
+
+    private fun appendPath(builder: StringBuilder, command: JSONObject) {
+        val path = command.optJSONArray("path") ?: return
+        val d = pathData(path) ?: return
+        val color = command.optJSONArray("color")
+        val rgb = hexColor(color)
+        val alpha = opacity(color)
+        val transform = command.optJSONArray("transform")
+        val attributes = StringBuilder()
+        attributes.append("d=\"").append(d).append("\" ")
+        if (transform != null && transform.length() >= 6) {
+            attributes.append(
+                String.format(
+                    Locale.US,
+                    "transform=\"matrix(%s %s %s %s %s %s)\" ",
+                    fmt(transform.optDouble(0, 1.0).toFloat()),
+                    fmt(transform.optDouble(1, 0.0).toFloat()),
+                    fmt(transform.optDouble(2, 0.0).toFloat()),
+                    fmt(transform.optDouble(3, 1.0).toFloat()),
+                    fmt(transform.optDouble(4, 0.0).toFloat()),
+                    fmt(transform.optDouble(5, 0.0).toFloat()),
+                ),
+            )
+        }
+        if (command.optString("op") == "stroke") {
+            attributes.append("fill=\"none\" stroke=\"").append(rgb).append("\" ")
+            attributes.append("stroke-width=\"").append(fmt(command.optDouble("width", 2.0).toFloat()))
+                .append("\" ")
+            if (alpha < 1f) attributes.append("stroke-opacity=\"").append(fmt(alpha)).append("\" ")
+            val cap = command.optString("cap")
+            if (cap.isNotEmpty()) attributes.append("stroke-linecap=\"").append(cap).append("\" ")
+            val join = command.optString("join")
+            if (join.isNotEmpty()) attributes.append("stroke-linejoin=\"").append(join).append("\" ")
+            val dash = command.optJSONArray("dash")
+            if (dash != null && dash.length() > 0) {
+                val values = (0 until dash.length())
+                    .map { fmt(dash.optDouble(it, 0.0).toFloat()) }
+                    .joinToString(" ")
+                attributes.append("stroke-dasharray=\"").append(values).append("\" ")
+                attributes.append("stroke-dashoffset=\"")
+                    .append(fmt(command.optDouble("dashOffset", 0.0).toFloat())).append("\" ")
+            }
+        } else {
+            attributes.append("fill=\"").append(rgb).append("\" ")
+            if (alpha < 1f) attributes.append("fill-opacity=\"").append(fmt(alpha)).append("\" ")
+            if (command.optString("op") == "evenodd") {
+                attributes.append("fill-rule=\"evenodd\" ")
+            }
+        }
+        builder.append("<path ").append(attributes).append("/>\n")
+    }
+
+    private fun pathData(path: JSONArray): String? {
+        if (path.length() == 0) return null
+        val builder = StringBuilder()
+        for (index in 0 until path.length()) {
+            val element = path.optJSONArray(index) ?: continue
+            if (element.length() == 0) continue
+            when (element.optInt(0, -1)) {
+                0 -> builder.append("M ").append(coords(element, 1, 2))
+                1 -> builder.append("L ").append(coords(element, 1, 2))
+                2 -> builder.append("Q ").append(coords(element, 1, 4))
+                3 -> builder.append("C ").append(coords(element, 1, 6))
+                4 -> builder.append("Z ")
+                else -> Unit
+            }
+        }
+        return if (builder.isEmpty()) null else builder.toString().trim()
+    }
+
+    private fun coords(element: JSONArray, from: Int, count: Int): String {
+        val values = (from until from + count).map { index ->
+            fmt(element.optDouble(index, 0.0).toFloat())
+        }
+        return values.joinToString(" ") + " "
+    }
+
+    private fun hexColor(values: JSONArray?): String {
+        if (values == null || values.length() < 3) return "#000000"
+        fun channel(index: Int): Int =
+            (values.optDouble(index, 0.0).coerceIn(0.0, 1.0) * 255.0).roundToInt()
+        return String.format(
+            Locale.US,
+            "#%02x%02x%02x",
+            channel(0),
+            channel(1),
+            channel(2),
+        )
+    }
+
+    private fun hexColor(color: Int): String = String.format(
+        Locale.US,
+        "#%02x%02x%02x",
+        (color shr 16) and 0xFF,
+        (color shr 8) and 0xFF,
+        color and 0xFF,
+    )
+
+    private fun opacity(values: JSONArray?): Float {
+        if (values == null || values.length() < 4) return 1f
+        return values.optDouble(3, 1.0).coerceIn(0.0, 1.0).toFloat()
+    }
+
+    private fun opacity(color: Int): Float =
+        ((color ushr 24) and 0xFF).toFloat() / 255f
+
+    private fun fmt(value: Float): String = String.format(Locale.US, "%.4f", value)
+}

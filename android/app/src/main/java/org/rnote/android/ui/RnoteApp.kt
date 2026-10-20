@@ -92,6 +92,7 @@ fun RnoteApp(
     onOpenDocument: () -> Unit,
     onSaveDocument: () -> Unit,
     onPersistInputMode: (InputMode) -> Unit,
+    onExportDocument: (String) -> Unit,
     onPersistEraserStyle: (EraserStyle) -> Unit,
     onPersistEraserWidth: (Float) -> Unit,
     onExit: () -> Unit,
@@ -104,6 +105,7 @@ fun RnoteApp(
     }
 
     var showSettings by remember { mutableStateOf(false) }
+    var showExport by remember { mutableStateOf(false) }
     var showNewConfirm by remember { mutableStateOf(false) }
     var showExitConfirm by remember { mutableStateOf(false) }
     val canvas = remember { mutableStateOf<CanvasView?>(null) }
@@ -156,6 +158,7 @@ fun RnoteApp(
                 onOpen = onOpenDocument,
                 onSave = onSaveDocument,
                 onSettings = { showSettings = true },
+                onExport = { showExport = true },
             )
             Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 AndroidView(
@@ -192,6 +195,25 @@ fun RnoteApp(
         }
     }
 
+    if (showExport) {
+        AlertDialog(
+            onDismissRequest = { showExport = false },
+            title = { Text("Export") },
+            text = {
+                Column {
+                    for (format in listOf("svg", "pdf")) {
+                        TextButton(
+                            onClick = {
+                                showExport = false
+                                onExportDocument(format)
+                            },
+                        ) { Text(format.uppercase(java.util.Locale.US)) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showExport = false }) { Text("Cancel") } },
+        )
+    }
     if (showSettings) {
         SettingsDialog(
             snapshot = snapshot,
@@ -257,6 +279,7 @@ private fun EditorHeader(
     onOpen: () -> Unit,
     onSave: () -> Unit,
     onSettings: () -> Unit,
+    onExport: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(
@@ -273,6 +296,7 @@ private fun EditorHeader(
             TextButton(onClick = onNew) { Text("New") }
             TextButton(onClick = onOpen) { Text("Open") }
             TextButton(onClick = onSave) { Text("Save") }
+            TextButton(onClick = onExport) { Text("Export") }
             TextButton(onClick = onSettings) { Text("Settings") }
         }
     }

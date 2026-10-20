@@ -25,8 +25,8 @@
 验证 APK：
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
-- 大小：18,342,241 字节
-- SHA-256：`8e70b25dcb10ec1475c230c9c1da67fbfa4cd0046dd450bdf05c7ff676baee28`
+- 大小：18,342,300 字节
+- SHA-256：`37e96e522e32e44d4e5c1de724c3fc05a8e73ea0fd9c4c8e41d5f9b0a85f7fc2`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -37,7 +37,7 @@ cd android
 ```
 
 - `BUILD SUCCESSFUL`。
-- JVM 单元测试 46 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开、分割橡皮几何与状态、Shaper 状态与样式、文档设置与保存、64 位整数保存保真；Camera 与 InputPolicy。
+- JVM 单元测试 49 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开、分割橡皮几何与状态、Shaper 状态与样式、文档设置与保存、SVG 导出（路径、颜色、变换、背景图案）、64 位整数保存保真；Camera 与 InputPolicy。
 
 ## 设备测试
 
@@ -46,10 +46,10 @@ adb -s emulator-5556 install -r app/build/outputs/apk/androidTest/debug/app-debu
 adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-结果：26 项全部通过（`OK (26 tests)`）。
+结果：27 项全部通过（`OK (27 tests)`）。
 
 - `NativeCoreTest`（7 项）：JNI 库加载、版本、三种建模模式、笔迹显示列表、颜色、200 次分配/释放无崩溃；13 种 Shaper 构造器的预览与结束条件；多边形等待 Return 事件。
-- `EditorBehaviorTest`（19 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复；分割橡皮切断笔迹并支持一次撤销；橡皮模式与宽度跨重建保留；Shaper 一次构造一次撤销；多边形需要 `finish` 才提交；文档设置写入状态与文件。
+- `EditorBehaviorTest`（20 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复；分割橡皮切断笔迹并支持一次撤销；橡皮模式与宽度跨重建保留；Shaper 一次构造一次撤销；多边形需要 `finish` 才提交；文档设置写入状态与文件；SVG/PDF 导出文件有效。
 
 ## 端到端验证
 
@@ -85,6 +85,9 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 64 位整数保真 | 单元测试与 fixture 重存 | `seed 12126857806287394736` 原样保留，不再变成 `1.21e+19` |
 | 文档设置 | `setDocument` 改为固定尺寸、无图案、黑色背景、显示边框 | 状态为 `fixed_size` / `none` / `showBorders=true`；截图画布区域主色为纯黑 |
 | 文档设置保存 | 单元测试 `documentConfigChangesSurviveASave` | 布局、图案、边框与页面尺寸在保存后仍保留 |
+| 导出（自动化） | 矩形 + 笔迹后导出 SVG 与 PDF | SVG：2 个 path、viewBox `-50 -50 894 1223`；PDF：`%PDF-`、1 页、MediaBox 670×917 pt |
+| 导出（界面） | 顶部 `Export` → `SVG` / `PDF` → 系统选择器保存 | `Downloads/Untitled.svg`（1329 字节）与 `Downloads/Untitled.pdf`（`%PDF-1.4`，1056 字节） |
+| 导出设备测试 | `exportWritesSvgAndPdf` | 两种格式文件存在且结构有效 |
 | Shaper 设备测试 | `shaperCommitsOneConstructionAndUndoRemovesIt`、`polygonWaitsForFinishBeforeItIsCommitted` | 一次撤销删除整个构造；多边形先等待 `finish` |
 | 界面重建保留文档 | 设备测试 `ActivityScenario.recreate()` | 文档、对象数与修订号不变；`canUndo=true` |
 | 新建确认 | 画 1 笔后点击 `New` | 显示 `Discard changes?`；`Cancel` 保留 1 笔；`Discard` 清空 |

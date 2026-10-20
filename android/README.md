@@ -15,6 +15,7 @@
 - 橡皮有独立宽度，默认 12，与桌面版 `EraserConfig` 默认值一致。选中橡皮时在右侧面板调整。
 - Shaper：13 种构造器（直线、箭头、矩形、椭圆、双焦点椭圆、网格、2D/3D 坐标系、象限、二次/三次贝塞尔、折线、多边形），带实时预览。折线与多边形用工具栏的 `Finish shape` 结束。
 - Shaper 支持填充开关与填充色。
+- 导出 SVG 与 PDF（矢量）。SVG 含背景颜色与图案；PDF 为单页、含背景颜色。
 - 文档设置：布局（无限 / 固定尺寸 / 连续纵向 / 半无限）、背景颜色、图案（无 / 横线 / 网格 / 点阵）、页面边框与页面尺寸。改动随文件保存。
 - 形状笔迹在两种橡皮模式下都整笔删除；暂不支持的对象不会被误删。
 - 撤销、重做，最多 99 步；平移、缩放和切换工具不写入历史。
@@ -30,7 +31,7 @@
 - 保存时同时写入 `android_title` 与 `ipad_title`；iPad 版可读取同一标题。
 - 保存保留 64 位整数原值（例如笔刷 seed）。上游 `rnote-cli` 能直接打开 Android 保存的文件。
 
-暂不支持：文本输入、位图 / 矢量图编辑与显示（保留原始 JSON，显示橙色占位）、选择工具、PDF 导入导出、文档标签页、笔音效。等距（isometric）图案当前按网格绘制。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
+暂不支持：文本输入、位图 / 矢量图编辑与显示（保留原始 JSON，显示橙色占位）、选择工具、PDF 导入、文档标签页、笔音效。等距（isometric）图案当前按网格绘制。导出为单页，PDF 不含背景图案。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
 
 ## 输入模式
 
@@ -115,10 +116,11 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `setShapeFill` | `fill`: 布尔 | 开关填充 |
 | `setFillColor` | `color`: ARGB 整数 | 设置填充色 |
 | `setDocument` | `layout`, `pattern`, `background`, `patternColor`, `showBorders`, `pageWidth`, `pageHeight`, `dpi` | 修改文档设置 |
+| `export` | `format`: `svg` / `pdf`, `path` | 导出到应用目录内的文件 |
 
 `new` 与 `open` 和界面按钮一样，会清理绘制缓存并重新适配视图。
 
-结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
+结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
 
 限制：应用必须在前台。进程被杀后，先执行 `am start` 再发命令；系统会阻止后台启动界面。打开较大的文件需要等待解析完成，再读取状态文件。
 
@@ -138,10 +140,10 @@ cargo build -p rnote-cli --release
 ## 测试
 
 ```sh
-./gradlew :app:testDebugUnitTest            # 46 项 JVM 单元测试
+./gradlew :app:testDebugUnitTest            # 49 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 26 项
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 27 项
 ```
 
 有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。

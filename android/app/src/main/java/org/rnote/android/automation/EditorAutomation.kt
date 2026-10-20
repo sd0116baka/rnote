@@ -99,6 +99,14 @@ object EditorAutomation {
                 state.saveTo(file)
                 state.setTitle(file.nameWithoutExtension)
             }
+            "export" -> {
+                val file = allowedFile(activity, command.optString("path"))
+                val format = command.optString("format").ifBlank { "svg" }
+                if (format.lowercase() !in org.rnote.android.export.ExportService.FORMATS) {
+                    throw RnoteError("Unsupported export format: $format")
+                }
+                activity.exportToFile(file, format)
+            }
             "open" -> {
                 val file = allowedFile(activity, command.optString("path"))
                 if (!file.isFile) throw RnoteError("The document does not exist.")
@@ -279,6 +287,7 @@ object EditorAutomation {
             .put("showBorders", state.showBorders)
             .put("pageWidth", state.document.paperBounds().width.toDouble())
             .put("pageHeight", state.document.paperBounds().height.toDouble())
+            .put("exportFormats", JSONArray(org.rnote.android.export.ExportService.FORMATS))
             .put("nativeCoreAvailable", NativeCore.isAvailable())
             .put("nativeCoreVersion", NativeCore.version())
     }

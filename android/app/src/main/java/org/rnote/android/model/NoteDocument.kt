@@ -140,6 +140,12 @@ class NoteDocument {
         .sortedWith(compareBy({ layerRank(it.value.layer) }, { it.index }))
         .map { it.value }
 
+    /** True when the layout uses a fixed page instead of an endless canvas. */
+    fun isBounded(): Boolean {
+        val layout = config.optString("layout", "infinite")
+        return layout == "fixed_size" || layout == "continuous_vertical"
+    }
+
     /** Bounds used for the saved document rectangle, matching the iPad logic. */
     fun paperBounds(): Bounds {
         val layout = config.optString("layout", "infinite")

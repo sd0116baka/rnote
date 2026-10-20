@@ -14,12 +14,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import org.json.JSONObject
 import org.rnote.android.automation.EditorAutomation
+import org.rnote.android.export.ExportService
 import org.rnote.android.canvas.CanvasView
 import org.rnote.android.editor.EditorSettings
 import org.rnote.android.editor.EditorState
 import org.rnote.android.model.RnoteError
 import org.rnote.android.ui.RnoteApp
 import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : ComponentActivity() {
     private val editorModel: EditorViewModel by viewModels()
@@ -37,6 +39,8 @@ class MainActivity : ComponentActivity() {
     private var pendingFit = false
     private lateinit var openDocumentLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var saveDocumentLauncher: ActivityResultLauncher<String>
+    private lateinit var exportSvgLauncher: ActivityResultLauncher<String>
+    private lateinit var exportPdfLauncher: ActivityResultLauncher<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +85,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+        exportSvgLauncher = registerForActivityResult(
+            ActivityResultContracts.CreateDocument("image/svg+xml"),
+        ) { uri -> uri?.let { exportTo(it, "svg") } }
+        exportPdfLauncher = registerForActivityResult(
+            ActivityResultContracts.CreateDocument("application/pdf"),
+        ) { uri -> uri?.let { exportTo(it, "pdf") } }
+
         setContent {
             MaterialTheme {
                 RnoteApp(
@@ -100,6 +111,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onSaveDocument = { saveDocumentLauncher.launch(documentName()) },
                     onPersistInputMode = settings::saveInputMode,
+                    onExportDocument = ::exportDocument,
                     onPersistEraserStyle = settings::saveEraserStyle,
                     onPersistEraserWidth = settings::saveEraserWidth,
                     onExit = {
@@ -111,6 +123,43 @@ class MainActivity : ComponentActivity() {
         }
         current = this
         drainAutomation()
+    }
+
+    /** Exports through the system file picker, like Save. */
+    fun exportDocument(format: String) {
+        val name = (state.document.file?.name ?: documentName()).removeSuffix(".rnote")
+        when (format) {
+            "svg" -> exportSvgLauncher.launch("$name.svg")
+            "pdf" -> exportPdfLauncher.launch("$name.pdf")
+        }
+    }
+
+    /** Writes an export to a file the caller owns. Used by automation. */
+    fun exportToFile(file: File, format: String) {
+        val snapshot = state.document.encode()
+        val copy = org.rnote.android.model.NoteDocument()
+        copy.decode(snapshot)
+        FileOutputStream(file).use { output -> ExportService.write(copy, format, output) }
+    }
+
+    private fun exportTo(uri: Uri, format: String) {
+        // Snapshot on the main thread, then write off it.
+        val snapshot = state.document.encode()
+        val name = displayName(uri) ?: "export.$format"
+        Thread {
+            try {
+                val copy = org.rnote.android.model.NoteDocument()
+                copy.decode(snapshot)
+                contentResolver.openOutputStream(uri)?.use { output ->
+                    ExportService.write(copy, format, output)
+                } ?: throw RnoteError("Could not write the export.")
+                runOnUiThread {
+                    Toast.makeText(this, "Exported $name", Toast.LENGTH_SHORT).show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread { showError(error) }
+            }
+        }.start()
     }
 
     override fun onStop() {

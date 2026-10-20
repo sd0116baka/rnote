@@ -350,6 +350,40 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun exportWritesSvgAndPdf() {
+        launchEditor()
+        runCommand(shapeCommand("line", false, 100f to 100f, 300f to 220f))
+        runCommand(
+            JSONObject().put("type", "setDocument").put("layout", "fixed_size")
+                .put("pageWidth", 595.0).put("pageHeight", 842.0),
+        )
+
+        val svg = File(instrumentation.targetContext.filesDir, "export-test.svg")
+        svg.delete()
+        val svgResult = runCommand(
+            JSONObject().put("type", "export").put("format", "svg").put("path", svg.absolutePath),
+        )
+        assertTrue(svgResult.optString("error", "no error"), svgResult.getBoolean("ok"))
+        assertTrue("The SVG must exist", svg.isFile && svg.length() > 0)
+        val svgText = svg.readText()
+        assertTrue("Not an SVG document: ${svgText.take(80)}", svgText.startsWith("<?xml"))
+        assertTrue(svgText.contains("<svg"))
+        assertTrue("The SVG must contain the stroke", svgText.contains("<path"))
+
+        val pdf = File(instrumentation.targetContext.filesDir, "export-test.pdf")
+        pdf.delete()
+        val pdfResult = runCommand(
+            JSONObject().put("type", "export").put("format", "pdf").put("path", pdf.absolutePath),
+        )
+        assertTrue(pdfResult.optString("error", "no error"), pdfResult.getBoolean("ok"))
+        assertTrue("The PDF must exist", pdf.isFile && pdf.length() > 0)
+        val pdfBytes = pdf.readBytes()
+        assertEquals("%PDF", String(pdfBytes, 0, 4, Charsets.US_ASCII))
+        val pdfText = String(pdfBytes, Charsets.ISO_8859_1)
+        assertTrue("The PDF must have a page", pdfText.contains("/Type /Page"))
+    }
+
+    @Test
     fun documentSettingsAreAppliedToTheDocument() {
         launchEditor()
         val result = runCommand(

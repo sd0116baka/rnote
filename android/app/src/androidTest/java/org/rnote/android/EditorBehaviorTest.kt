@@ -537,9 +537,11 @@ class EditorBehaviorTest {
             return file.readText()
         }
 
+        fun svgText(svg: String): String = svg.replace(Regex("<[^>]+>"), "")
+
         var svg = exportSvg("text.svg")
         assertTrue("The SVG must contain text", svg.contains("<text"))
-        assertTrue(svg.contains("Hello Rnote"))
+        assertTrue(svgText(svg).contains("Hello Rnote"))
         assertTrue(
             "The text affine must be in the SVG: $svg",
             svg.contains("matrix(1.0000 0.0000 0.0000 1.0000 100.0000 100.0000)"),
@@ -566,8 +568,8 @@ class EditorBehaviorTest {
         )
         assertEquals(1, result.getInt("elementCount"))
         svg = exportSvg("text-edited.svg")
-        assertTrue(svg.contains("Edited"))
-        assertFalse(svg.contains(">Hello Rnote<"))
+        assertTrue(svgText(svg).contains("Edited"))
+        assertFalse(svgText(svg).contains("Hello Rnote"))
 
         // The desktop eraser ignores text strokes.
         result = runCommand(JSONObject().put("type", "erase").put("x", 300).put("y", 100))
@@ -575,7 +577,7 @@ class EditorBehaviorTest {
 
         runCommand(JSONObject().put("type", "undo"))
         svg = exportSvg("text-undo.svg")
-        assertTrue(svg.contains("Hello Rnote"))
+        assertTrue(svgText(svg).contains("Hello Rnote"))
     }
 
     @Test
@@ -816,6 +818,29 @@ class EditorBehaviorTest {
             text.contains("/Subtype /Image"),
         )
         assertTrue("The PDF must have a content stream", text.contains("/Contents"))
+    }
+
+    @Test
+    fun textExportUsesShapedClusterPositions() {
+        launchEditor()
+        runCommand(
+            JSONObject().put("type", "text").put("text", "Hello Rnote")
+                .put("x", 100.0).put("y", 200.0),
+        )
+        val svg = File(instrumentation.targetContext.filesDir, "shaped-text.svg")
+        svg.delete()
+        runCommand(
+            JSONObject().put("type", "export").put("format", "svg").put("path", svg.absolutePath),
+        )
+        val text = svg.readText()
+        assertTrue("Text must be exported as shaped spans", text.contains("<tspan"))
+        assertTrue(text.contains("xml:space=\"preserve\""))
+        val content = text.replace(Regex("<[^>]+>"), "")
+        assertTrue("Cluster text stays readable", content.contains("Hello Rnote"))
+        val positions = Regex("<tspan x=\"([0-9.-]+)\"").findAll(text)
+            .map { it.groupValues[1].toFloat() }.toList()
+        assertTrue("Several clusters must be exported", positions.size > 3)
+        assertEquals(positions.sorted(), positions)
     }
 
     @Test

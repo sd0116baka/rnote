@@ -17,6 +17,7 @@ piet = "0.8"
 kurbo = "0.11"
 parry2d-f64 = "0.26"
 resvg = "0.47"
+cosmic-text = "0.12"
 
 [profile.release]
 lto = true

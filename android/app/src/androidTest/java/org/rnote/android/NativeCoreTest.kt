@@ -265,6 +265,33 @@ class NativeCoreTest {
     }
 
     @Test
+    fun textLayoutShapesLinesAndClusters() {
+        val request = JSONObject()
+            .put("text", "Hello world")
+            .put("fontSize", 32.0)
+            .put("maxWidth", 400.0)
+        val layout = NativeCore.textLayout(request)
+        assertNotNull("Text layout failed", layout)
+        val lines = layout!!.getJSONArray("lines")
+        assertEquals(1, lines.length())
+        val clusters = lines.getJSONObject(0).getJSONArray("clusters")
+        assertTrue("No shaped clusters", clusters.length() > 0)
+        assertTrue(layout.getDouble("width") > 0.0)
+        assertTrue(
+            clusters.getJSONObject(clusters.length() - 1).getDouble("x")
+                > clusters.getJSONObject(0).getDouble("x"),
+        )
+
+        val narrow = JSONObject()
+            .put("text", "one two three four five six seven")
+            .put("fontSize", 32.0)
+            .put("maxWidth", 100.0)
+        val wrapped = NativeCore.textLayout(narrow)
+        assertNotNull(wrapped)
+        assertTrue(wrapped!!.getJSONArray("lines").length() > 1)
+    }
+
+    @Test
     fun svgPathsBecomeVectorCommands() {
         val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\">" +
             "<rect width=\"100\" height=\"50\" fill=\"#ff0000\"/></svg>"

@@ -98,6 +98,7 @@ object ExportService {
                 ?.toFloat() ?: 32f,
             imageEncoder = { element -> ImageRenderer.pngBase64(element) },
             vectorEncoder = { element -> element.svgData },
+            textShaper = { element -> org.rnote.android.canvas.TextShaper.shape(element) },
         )
         return svg.toByteArray(Charsets.UTF_8)
     }

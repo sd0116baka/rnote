@@ -12,14 +12,26 @@ object TextRenderer {
     fun draw(canvas: Canvas, element: Element) {
         if (element.text.isEmpty()) return
         val paint = paintFor(element)
+        val shaped = TextShaper.shape(element)
+        canvas.save()
+        canvas.concat(matrixOf(element))
+        if (shaped != null) {
+            // The shared Rust layout owns wrapping, alignment and positions.
+            paint.textAlign = Paint.Align.LEFT
+            for (line in shaped.lines) {
+                for (cluster in line.clusters) {
+                    if (cluster.text.isEmpty()) continue
+                    canvas.drawText(cluster.text, cluster.x, line.baseline, paint)
+                }
+            }
+            canvas.restore()
+            return
+        }
         val lines = TextLayout.wrap(element.text, element.textFontSize, element.textMaxWidth)
         val lineHeight = element.textFontSize * TextLayout.LINE_HEIGHT
         val width = TextLayout.localWidth(lines, element.textFontSize, element.textMaxWidth)
         val metrics = paint.fontMetrics
-        val firstBaseline = -metrics.ascent
-        canvas.save()
-        canvas.concat(matrixOf(element))
-        var baseline = firstBaseline
+        var baseline = -metrics.ascent
         for (line in lines) {
             val x = when (element.textAlignment) {
                 "center" -> width / 2f

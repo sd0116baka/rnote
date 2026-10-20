@@ -21,6 +21,7 @@ object NativeCore {
     private external fun nativeSvgPng(input: ByteArray, maxDimension: Int): ByteArray?
     private external fun nativeSvgSize(input: ByteArray): FloatArray?
     private external fun nativeSvgPaths(input: ByteArray): String?
+    private external fun nativeTextLayout(input: ByteArray): String?
     private external fun nativeCoreVersion(): String?
 
     fun isAvailable(): Boolean = loaded
@@ -75,6 +76,18 @@ object NativeCore {
         if (!loaded) return null
         val text = runCatching { nativeSvgPaths(svg.toByteArray(Charsets.UTF_8)) }.getOrNull()
             ?: return null
+        return runCatching { JSONObject(text) }.getOrNull()?.takeIf { !it.has("error") }
+    }
+
+    /**
+     * Shapes and lays out text with the shared Rust layout. Returns per-line
+     * baselines and per-cluster positions, or null when unavailable.
+     */
+    fun textLayout(request: JSONObject): JSONObject? {
+        if (!loaded) return null
+        val text = runCatching {
+            nativeTextLayout(request.toString().toByteArray(Charsets.UTF_8))
+        }.getOrNull() ?: return null
         return runCatching { JSONObject(text) }.getOrNull()?.takeIf { !it.has("error") }
     }
 

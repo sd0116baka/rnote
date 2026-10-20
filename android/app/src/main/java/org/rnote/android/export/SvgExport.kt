@@ -3,6 +3,7 @@ package org.rnote.android.export
 import org.json.JSONArray
 import org.json.JSONObject
 import org.rnote.android.core.NativeCore
+import org.rnote.android.canvas.TextShaper
 import org.rnote.android.model.Bounds
 import org.rnote.android.model.Element
 import org.rnote.android.model.TextLayout
@@ -27,6 +28,7 @@ object SvgExport {
         compose: (String) -> JSONObject? = NativeCore::compose,
         imageEncoder: ((Element) -> String?)? = null,
         vectorEncoder: ((Element) -> String?)? = null,
+        textShaper: ((Element) -> TextShaper.Shaped?)? = null,
         clipToBounds: Boolean = false,
     ): String {
         val bounds = documentBounds
@@ -88,7 +90,7 @@ object SvgExport {
         }
         for (element in elements) {
             if (element.kind == "textstroke") {
-                appendText(builder, element)
+                appendText(builder, element, textShaper)
                 continue
             }
             if (element.kind == "bitmapimage") {
@@ -171,8 +173,17 @@ object SvgExport {
         builder.append("</pattern></defs>\n")
     }
 
-    private fun appendText(builder: StringBuilder, element: Element) {
+    private fun appendText(
+        builder: StringBuilder,
+        element: Element,
+        textShaper: ((Element) -> TextShaper.Shaped?)?,
+    ) {
         if (element.text.isEmpty()) return
+        val shaped = textShaper?.invoke(element)
+        if (shaped != null) {
+            appendShapedText(builder, element, shaped)
+            return
+        }
         val lines = TextLayout.wrap(element.text, element.textFontSize, element.textMaxWidth)
         val width = TextLayout.localWidth(lines, element.textFontSize, element.textMaxWidth)
         val lineHeight = element.textFontSize * TextLayout.LINE_HEIGHT
@@ -270,6 +281,53 @@ object SvgExport {
                 href,
             ),
         )
+    }
+
+    private fun appendShapedText(
+        builder: StringBuilder,
+        element: Element,
+        shaped: TextShaper.Shaped,
+    ) {
+        val affine = element.textAffine
+        val transform = String.format(
+            Locale.US,
+            "matrix(%s %s %s %s %s %s)",
+            fmt(affine[0]),
+            fmt(affine[1]),
+            fmt(affine[2]),
+            fmt(affine[3]),
+            fmt(affine[4]),
+            fmt(affine[5]),
+        )
+        builder.append(
+            String.format(
+                Locale.US,
+                "<text transform=\"%s\" font-family=\"sans-serif\" font-size=\"%s\" " +
+                    "font-weight=\"%d\" font-style=\"%s\" fill=\"%s\" " +
+                    "fill-opacity=\"%s\" xml:space=\"preserve\">",
+                transform,
+                fmt(element.textFontSize),
+                if (element.textBold) 700 else 400,
+                if (element.textItalic) "italic" else "normal",
+                hexColor(element.textColor),
+                opacity(element.textColor),
+            ),
+        )
+        for (line in shaped.lines) {
+            for (cluster in line.clusters) {
+                if (cluster.text.isEmpty()) continue
+                builder.append(
+                    String.format(
+                        Locale.US,
+                        "<tspan x=\"%s\" y=\"%s\">%s</tspan>",
+                        fmt(cluster.x),
+                        fmt(line.baseline),
+                        escape(cluster.text),
+                    ),
+                )
+            }
+        }
+        builder.append("</text>\n")
     }
 
     private fun escape(value: String): String = buildString {

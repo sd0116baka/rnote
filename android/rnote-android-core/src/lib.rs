@@ -407,6 +407,135 @@ pub unsafe extern "C" fn rnote_svg_size(
     }
 }
 
+/// Shapes and lays out text with cosmic-text, returning per-line and per-cluster
+/// positions. Android draws the clusters at these positions with its own fonts,
+/// so wrapping, bidi and alignment follow the shared Rust layout.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rnote_text_layout(
+    input: *const u8,
+    len: usize,
+) -> *mut c_char {
+    use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Style, Weight};
+    let result = catch_unwind(AssertUnwindSafe(|| -> Value {
+        if input.is_null() {
+            return json!({"error":"Missing input"});
+        }
+        let data = unsafe { std::slice::from_raw_parts(input, len) };
+        let Ok(request) = serde_json::from_slice::<Value>(data) else {
+            return json!({"error":"Invalid text layout request"});
+        };
+        let text = request["text"].as_str().unwrap_or("");
+        let font_size = request["fontSize"].as_f64().unwrap_or(32.0) as f32;
+        let max_width = request["maxWidth"].as_f64().unwrap_or(0.0) as f32;
+        let weight = request["weight"].as_u64().unwrap_or(400) as u16;
+        let italic = request["italic"].as_bool().unwrap_or(false);
+        let alignment = request["alignment"].as_str().unwrap_or("start");
+        let family_name = request["family"].as_str().unwrap_or("sans-serif");
+        let family = match family_name {
+            "serif" => Family::Serif,
+            "monospace" => Family::Monospace,
+            other => Family::Name(other),
+        };
+        let font_size = font_size.clamp(1.0, 512.0);
+        let line_height = (font_size * 1.2).max(font_size);
+        let font_system = text_fonts().lock().map_err(|_| ()).ok();
+        let Some(font_system) = font_system else {
+            return json!({"error":"Font system unavailable"});
+        };
+        let mut font_system = font_system;
+        let attrs = Attrs::new()
+            .family(family)
+            .weight(Weight(weight))
+            .style(if italic { Style::Italic } else { Style::Normal });
+        let mut buffer = Buffer::new(&mut font_system, Metrics::new(font_size, line_height));
+        let width_opt = if max_width > 1.0 { Some(max_width) } else { None };
+        buffer.set_size(&mut font_system, width_opt, None);
+        buffer.set_text(&mut font_system, text, attrs, Shaping::Advanced);
+        buffer.shape_until_scroll(&mut font_system, false);
+
+        let mut lines: Vec<Value> = vec![];
+        let mut widest: f32 = 0.0;
+        for run in buffer.layout_runs() {
+            widest = widest.max(run.line_w);
+        }
+        let limit = width_opt.unwrap_or(widest.max(1.0));
+        for run in buffer.layout_runs() {
+            let offset = match alignment {
+                "center" => ((limit - run.line_w) / 2.0).max(0.0),
+                "end" => (limit - run.line_w).max(0.0),
+                _ => 0.0,
+            };
+            let mut clusters: Vec<Value> = vec![];
+            let mut last_start: Option<(usize, usize)> = None;
+            for glyph in run.glyphs {
+                let range = glyph.start.min(run.text.len())..glyph.end.min(run.text.len());
+                if range.is_empty() {
+                    continue;
+                }
+                let cluster_text = &run.text[range.clone()];
+                if last_start == Some((glyph.start, glyph.end)) {
+                    continue;
+                }
+                last_start = Some((glyph.start, glyph.end));
+                clusters.push(json!({
+                    "text": cluster_text,
+                    "x": (glyph.x + offset) as f64,
+                }));
+            }
+            lines.push(json!({
+                "baseline": run.line_y as f64,
+                "top": run.line_top as f64,
+                "width": run.line_w as f64,
+                "clusters": clusters,
+            }));
+        }
+        if lines.is_empty() {
+            lines.push(json!({"baseline": 0.0, "top": 0.0, "width": 0.0, "clusters": []}));
+        }
+        let height = (lines.len() as f32 * line_height).max(line_height);
+        json!({
+            "width": limit.max(1.0),
+            "height": height,
+            "lineHeight": line_height,
+            "widestLine": widest.max(0.0),
+            "lines": lines,
+        })
+    }));
+    let output = match result {
+        Ok(value) => value,
+        Err(_) => json!({"error":"Text layout failed"}),
+    };
+    CString::new(output.to_string()).unwrap().into_raw()
+}
+
+fn text_fonts() -> &'static std::sync::Mutex<cosmic_text::FontSystem> {
+    use std::sync::OnceLock;
+    static FONTS: OnceLock<std::sync::Mutex<cosmic_text::FontSystem>> = OnceLock::new();
+    FONTS.get_or_init(|| {
+        let mut font_system = cosmic_text::FontSystem::new_with_fonts(core::iter::empty());
+        {
+            let db = font_system.db_mut();
+            db.load_fonts_dir("/system/fonts");
+            db.load_fonts_dir("/System/Library/Fonts");
+            for data in [
+                &include_bytes!("../../../crates/rnote-engine/data/fonts/TT2020Base-Regular.ttf")
+                    [..],
+                &include_bytes!("../../../crates/rnote-engine/data/fonts/GrapeNuts-Regular.ttf")
+                    [..],
+                &include_bytes!("../../../crates/rnote-engine/data/fonts/Virgil.ttf")[..],
+                &include_bytes!("../../../crates/rnote-engine/data/fonts/OpenDyslexic-Regular.ttf")
+                    [..],
+            ] {
+                db.load_font_data(data.to_vec());
+            }
+            db.set_sans_serif_family("Roboto");
+            db.set_serif_family("Noto Serif");
+            db.set_monospace_family("Droid Sans Mono");
+        }
+        std::sync::Mutex::new(font_system)
+    })
+}
+
 /// Converts SVG data into flat path commands for the Android renderers.
 /// Unsupported features (gradients, images, filters) set "fallback": true so
 /// the caller can rasterize the SVG instead.
@@ -840,6 +969,54 @@ mod tests {
         let bytes = unsafe { std::slice::from_raw_parts(pointer, length) };
         assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
         unsafe { rnote_bytes_free(pointer, length) };
+    }
+
+    #[test]
+    fn text_layout_shapes_lines_and_clusters() {
+        let request = json!({
+            "text": "Hello world",
+            "fontSize": 32.0,
+            "maxWidth": 400.0
+        })
+        .to_string();
+        let pointer =
+            unsafe { rnote_text_layout(request.as_ptr(), request.len()) };
+        let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
+        assert!(value["error"].is_null(), "layout failed: {value}");
+        let lines = value["lines"].as_array().unwrap();
+        assert_eq!(lines.len(), 1);
+        let clusters = lines[0]["clusters"].as_array().unwrap();
+        assert!(!clusters.is_empty());
+        assert!(clusters[0]["x"].as_f64().unwrap() >= 0.0);
+        assert!(
+            clusters.last().unwrap()["x"].as_f64().unwrap()
+                > clusters[0]["x"].as_f64().unwrap()
+        );
+        assert!(value["width"].as_f64().unwrap() > 0.0);
+
+        let narrow = json!({
+            "text": "one two three four five six seven",
+            "fontSize": 32.0,
+            "maxWidth": 100.0
+        })
+        .to_string();
+        let pointer =
+            unsafe { rnote_text_layout(narrow.as_ptr(), narrow.len()) };
+        let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
+        assert!(value["lines"].as_array().unwrap().len() > 1);
+
+        let centered = json!({
+            "text": "Hi",
+            "fontSize": 32.0,
+            "maxWidth": 400.0,
+            "alignment": "center"
+        })
+        .to_string();
+        let pointer =
+            unsafe { rnote_text_layout(centered.as_ptr(), centered.len()) };
+        let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
+        let x = value["lines"][0]["clusters"][0]["x"].as_f64().unwrap();
+        assert!(x > 1.0, "center alignment must offset the line: {x}");
     }
 
     #[test]

@@ -126,6 +126,7 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 导出选项（设备测试） | `exportOptionsControlTheSvgBackgroundAndPattern` | 图案关时无 `url(#rnote-pattern)`；背景关时无 `<rect`；打印优化后背景为 `#ffffff` 且选项持久化 |
 | PDF 背景图案（设备测试） | `pdfExportIncludesTheBackgroundPattern` | 用 `PdfRenderer` 渲染导出页：有网格时非白像素 > 500，改为 `pattern=none` 后明显减少 |
 | PDF 背景图案（手动） | 导出固定 300×300、grid 图案后用 qlmanage 预览 | 预览中出现 #CCE5FF 网格线像素 |
+| XOPP 行为对齐（代码核对） | 阅读上游 `crates/rnote-engine/src/strokes/stroke.rs` 与 `engine/snapshot.rs` | fill 解析但不应用；仅 solid 背景处理；图层拍平；页高取平均。与 Android 导入一致 |
 | XOPP 导入（设备测试） | `xoppImportAddsStrokesTextAndImages` | 新标签页；2 笔迹 + 1 文本 + 1 图片；SVG 含 path/text/PNG；撤销清空 |
 | XOPP 导入（界面） | 自动化导入后保存，交给上游 `rnote-cli test` | 通过（连续纵向，800×2133.3 文档） |
 | Snap positions（单元） | `snapPositionsFollowsThePatternAndDocumentGrids` 等 | 点阵/线条/页面边距吸附正确；等距吸附点落回六边形晶格 |

@@ -100,6 +100,10 @@ class EditorState {
         private set
     var textAlignment: String = "start"
         private set
+    var penSoundsEnabled: Boolean = false
+        private set
+    var penSoundVolume: Float = 0.5f
+        private set
     private var selection: Set<Long> = emptySet()
     private var clipboard: List<Pair<String, Any>> = emptyList()
     private var gestureOriginals: LinkedHashMap<Long, Element>? = null
@@ -130,6 +134,16 @@ class EditorState {
 
     fun selectedElements(): List<Element> =
         document.elements.filter { it.id in selection }
+
+    fun setPenSoundsEnabled(enabled: Boolean) {
+        penSoundsEnabled = enabled
+        notifyChanged()
+    }
+
+    fun setPenSoundVolume(volume: Float) {
+        penSoundVolume = volume.coerceIn(0f, 1f)
+        notifyChanged()
+    }
 
     fun setTextSize(size: Float) {
         textSize = size.coerceIn(1f, 512f)

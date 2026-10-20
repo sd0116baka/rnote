@@ -152,6 +152,8 @@ class MainActivity : ComponentActivity() {
                     onImportSvg = ::chooseSvgToImport,
                     onPersistEraserStyle = settings::saveEraserStyle,
                     onPersistEraserWidth = settings::saveEraserWidth,
+                    onPersistPenSounds = settings::savePenSounds,
+                    onPersistPenSoundVolume = settings::savePenSoundVolume,
                     onExit = {
                         state.discardRecovery()
                         finish()

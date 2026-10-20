@@ -9,6 +9,7 @@ import android.view.MotionEvent
 import android.view.View
 import org.json.JSONArray
 import org.json.JSONObject
+import org.rnote.android.audio.PenAudioPlayer
 import org.rnote.android.editor.EditorState
 import org.rnote.android.editor.InkPointLike
 import org.rnote.android.editor.Selection
@@ -55,6 +56,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
 
     private var eraserTip: FloatArray? = null
     private var hoverPoint: FloatArray? = null
+    private var penAudio: PenAudioPlayer? = null
     private val shapeEvents = mutableListOf<JSONObject>()
     private var shapePreview: Composition? = null
     private var selectionDrag = SelectionDrag.NONE
@@ -112,6 +114,8 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
 
     override fun onDetachedFromWindow() {
         state.removeListener(onStateChanged)
+        penAudio?.release()
+        penAudio = null
         super.onDetachedFromWindow()
     }
 
@@ -500,6 +504,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         gesture = Gesture.DRAW
         points.clear()
         preview = null
+        if (activeTool == Tool.PEN || activeTool == Tool.MARKER) {
+            audio().update(state.penSoundsEnabled, state.penSoundVolume)
+            audio().moved(activeTool == Tool.MARKER)
+        }
         addSample(
             event.getX(index),
             event.getY(index),
@@ -821,6 +829,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
             Gesture.DRAW -> {
                 val index = event.findPointerIndex(activePointerId)
                 if (index < 0) return
+                if (activeTool == Tool.PEN || activeTool == Tool.MARKER) {
+                    audio().update(state.penSoundsEnabled, state.penSoundVolume)
+                    audio().moved(activeTool == Tool.MARKER)
+                }
                 for (history in 0 until event.historySize) {
                     addSample(
                         event.getHistoricalX(index, history),
@@ -955,12 +967,16 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     }
 
     private fun resetGesture() {
+        penAudio?.stop()
         gesture = Gesture.NONE
         activePointerId = -1
         points.clear()
         preview = null
         navPointers.clear()
     }
+
+    private fun audio(): PenAudioPlayer =
+        penAudio ?: PenAudioPlayer(context).also { penAudio = it }
 
     private fun finishStroke(event: MotionEvent?, index: Int) {
         if (event != null && index >= 0) {

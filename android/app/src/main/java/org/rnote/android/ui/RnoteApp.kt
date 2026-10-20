@@ -114,6 +114,8 @@ private data class EditorSnapshot(
     val backgroundPattern: String,
     val backgroundColor: Int,
     val showBorders: Boolean,
+    val penSounds: Boolean,
+    val penSoundVolume: Float,
     val canUndo: Boolean,
     val canRedo: Boolean,
 )
@@ -144,6 +146,8 @@ fun RnoteApp(
     onImportSvg: () -> Unit,
     onPersistEraserStyle: (EraserStyle) -> Unit,
     onPersistEraserWidth: (Float) -> Unit,
+    onPersistPenSounds: (Boolean) -> Unit,
+    onPersistPenSoundVolume: (Float) -> Unit,
     onExit: () -> Unit,
 ) {
     var revision by remember(state) { mutableLongStateOf(state.revision) }
@@ -197,6 +201,8 @@ fun RnoteApp(
         backgroundColor = state.document.config.optJSONObject("background")
             ?.optJSONObject("color")?.let { rgba(it, 0xFFFFFFFF.toInt()) } ?: 0xFFFFFFFF.toInt(),
         showBorders = state.showBorders,
+        penSounds = state.penSoundsEnabled,
+        penSoundVolume = state.penSoundVolume,
         canUndo = state.canUndo,
         canRedo = state.canRedo,
     )
@@ -246,6 +252,14 @@ fun RnoteApp(
                         onShowBorders = state::setShowBorders,
                         onPageFormat = state::setPageFormat,
                         onShortcuts = { showShortcuts = true },
+                        onPenSounds = { enabled ->
+                            state.setPenSoundsEnabled(enabled)
+                            onPersistPenSounds(enabled)
+                        },
+                        onPenSoundVolume = { volume ->
+                            state.setPenSoundVolume(volume)
+                            onPersistPenSoundVolume(volume)
+                        },
                         onToggle = { sidebarVisible = false },
                     )
                 }
@@ -439,6 +453,11 @@ fun RnoteApp(
             onClear = {
                 showCanvasMenu = false
                 pendingClear = true
+            },
+            onTogglePenSounds = {
+                val enabled = !state.penSoundsEnabled
+                state.setPenSoundsEnabled(enabled)
+                onPersistPenSounds(enabled)
             },
         )
     }
@@ -1036,6 +1055,8 @@ private fun Sidebar(
     onShowBorders: (Boolean) -> Unit,
     onPageFormat: (Float, Float) -> Unit,
     onShortcuts: () -> Unit,
+    onPenSounds: (Boolean) -> Unit,
+    onPenSoundVolume: (Float) -> Unit,
     onToggle: () -> Unit,
 ) {
     Surface(
@@ -1080,6 +1101,8 @@ private fun Sidebar(
                     onShowBorders = onShowBorders,
                     onPageFormat = onPageFormat,
                     onShortcuts = onShortcuts,
+                    onPenSounds = onPenSounds,
+                    onPenSoundVolume = onPenSoundVolume,
                 )
             }
         }
@@ -1135,6 +1158,8 @@ private fun SettingsPage(
     onShowBorders: (Boolean) -> Unit,
     onPageFormat: (Float, Float) -> Unit,
     onShortcuts: () -> Unit,
+    onPenSounds: (Boolean) -> Unit,
+    onPenSoundVolume: (Float) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -1205,6 +1230,20 @@ private fun SettingsPage(
                     Text(label)
                 }
             }
+        }
+        Text("Pen sounds", style = MaterialTheme.typography.labelLarge)
+        FilterChip(
+            selected = snapshot.penSounds,
+            onClick = { onPenSounds(!snapshot.penSounds) },
+            label = { Text(if (snapshot.penSounds) "On" else "Off") },
+        )
+        if (snapshot.penSounds) {
+            Slider(
+                value = snapshot.penSoundVolume.coerceIn(0f, 1f),
+                onValueChange = onPenSoundVolume,
+                valueRange = 0f..1f,
+            )
+            Text(String.format(Locale.US, "Volume %.0f%%", snapshot.penSoundVolume * 100f))
         }
         TextButton(onClick = onShortcuts) { Text("Keyboard shortcuts") }
     }
@@ -1347,6 +1386,7 @@ private fun CanvasMenuDialog(
     onZoomReset: () -> Unit,
     onToggleTouchDrawing: () -> Unit,
     onClear: () -> Unit,
+    onTogglePenSounds: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1362,6 +1402,11 @@ private fun CanvasMenuDialog(
                     selected = snapshot.inputMode == InputMode.FINGER_AND_PENCIL_DRAW,
                     onClick = onToggleTouchDrawing,
                     label = { Text("Draw with touch") },
+                )
+                FilterChip(
+                    selected = snapshot.penSounds,
+                    onClick = onTogglePenSounds,
+                    label = { Text("Pen sounds") },
                 )
                 TextButton(onClick = onClear) { Text("Clear document") }
             }

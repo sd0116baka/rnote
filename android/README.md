@@ -20,6 +20,7 @@
 - 左侧可折叠侧栏：Workspace（最近文档，Android 用 SAF 持久授权代替桌面文件夹浏览）与 Settings（输入模式、橡皮、文档设置、快捷键）。
 - 硬件键盘快捷键，与桌面版一致：`Ctrl+Z` / `Ctrl+Shift+Z`、`Ctrl+S` / `Ctrl+O`、`Ctrl+T` / `Ctrl+W`、`Ctrl+C` / `Ctrl+X` / `Ctrl+V`、`Ctrl+B` / `Ctrl+I`、`Ctrl+1`–`Ctrl+6` 切换工具、`Ctrl+=` / `Ctrl+-` / `Ctrl+0` 缩放、`Delete` 删除选区、`Esc` 取消。
 - 多标签页：新建、切换、关闭标签；顶栏 `Tabs` 打开标签总览，可切换、关闭或新建。每个标签有独立文档、撤销历史与视图位置；关闭有改动的标签会先询问。
+- 笔音效：复用上游 Rnote 音频素材（brush 循环与 15 个 marker 样本），默认关闭；可在 Settings 或 Canvas 菜单开启并调音量；静音模式下不播放。素材许可见 [docs/SOUND_LICENSES.md](docs/SOUND_LICENSES.md)。
 - SVG 导入：作为矢量图对象插入，保留原始 SVG 数据；屏幕用上游同款 resvg 光栅化，SVG 导出时内嵌原始矢量。
 - PDF 导入：每一页渲染为位图对象，按桌面导入方式纵向排列。
 - 位图对象（bitmapimage）显示、选择与导出；SVG 内嵌为 PNG，PDF 直接绘制。
@@ -42,7 +43,7 @@
 - 上游 `rnote-compose` 与 `resvg` 在 Android 侧以 Rust 静态库构建；SVG 光栅化不经过 Java 解析器。
 - 保存保留 64 位整数原值（例如笔刷 seed），包括 0.5–0.14 旧文件升级后的值。上游 `rnote-cli` 能直接打开 Android 保存的文件。
 
-暂不支持：文字与矢量图的原生编辑（文本可编辑，矢量图仅显示/变换/删除）、笔音效。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。桌面版的标签总览、专注模式、笔音效与工作区文件夹浏览未实现；Workspace 改为最近打开的文档。导出为单页，PDF 不含背景图案。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
+暂不支持：文字与矢量图的原生编辑（文本可编辑，矢量图仅显示/变换/删除）。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。桌面版的标签总览、专注模式、笔音效与工作区文件夹浏览未实现；Workspace 改为最近打开的文档。导出为单页，PDF 不含背景图案。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
 
 ## 输入模式
 
@@ -131,6 +132,7 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `export` | `format`: `svg` / `pdf`, `path` | 导出到应用目录内的文件 |
 | `importPdf` | `path` | 导入 PDF，逐页生成位图对象 |
 | `importSvg` | `path` | 导入 SVG，生成矢量图对象 |
+| `setPenSounds` | `enabled`, 可选 `volume`: 0–1 | 开关笔音效并保存 |
 | `text` | `text`, `x`, `y`, 可选 `size` | 创建文本对象 |
 | `editText` | `text`, `x`, `y` | 修改位置处的文本 |
 | `setTextStyle` | `size`, `bold`, `italic`, `alignment` | 设置文本样式 |
@@ -143,7 +145,7 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 
 `new` 与 `open` 和界面按钮一样，会清理绘制缓存并重新适配视图。
 
-结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`、`selectorMode`、`selectionCount`、`clipboardCount`、`textSize`、`textBold`、`textItalic`、`textAlignment`、`tabCount`、`activeTab`、`tabTitles`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
+结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`、`selectorMode`、`selectionCount`、`clipboardCount`、`textSize`、`penSounds`、`penSoundVolume`、`textBold`、`textItalic`、`textAlignment`、`tabCount`、`activeTab`、`tabTitles`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
 
 限制：应用必须在前台。进程被杀后，先执行 `am start` 再发命令；系统会阻止后台启动界面。打开较大的文件需要等待解析完成，再读取状态文件。
 
@@ -166,7 +168,7 @@ cargo build -p rnote-cli --release
 ./gradlew :app:testDebugUnitTest            # 80 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 37 项
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 38 项
 ```
 
 有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。

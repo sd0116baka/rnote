@@ -92,6 +92,18 @@ object EditorAutomation {
                 } ?: throw RnoteError("No text at that position.")
                 state.updateText(element, value)
             }
+            "setPenSounds" -> {
+                if (command.has("enabled")) {
+                    val enabled = command.optBoolean("enabled")
+                    state.setPenSoundsEnabled(enabled)
+                    EditorSettings(activity).savePenSounds(enabled)
+                }
+                if (command.has("volume")) {
+                    val volume = command.optDouble("volume").toFloat()
+                    state.setPenSoundVolume(volume)
+                    EditorSettings(activity).savePenSoundVolume(volume)
+                }
+            }
             "setTextStyle" -> {
                 if (command.has("size")) state.setTextSize(command.optDouble("size").toFloat())
                 if (command.has("bold")) state.setTextBold(command.optBoolean("bold"))
@@ -448,6 +460,8 @@ object EditorAutomation {
             .put("pageWidth", state.document.paperBounds().width.toDouble())
             .put("pageHeight", state.document.paperBounds().height.toDouble())
             .put("exportFormats", JSONArray(org.rnote.android.export.ExportService.FORMATS))
+            .put("penSounds", state.penSoundsEnabled)
+            .put("penSoundVolume", state.penSoundVolume.toDouble())
             .put("textSize", state.textSize.toDouble())
             .put("textBold", state.textBold)
             .put("textItalic", state.textItalic)

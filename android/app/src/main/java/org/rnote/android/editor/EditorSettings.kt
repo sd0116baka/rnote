@@ -17,10 +17,24 @@ class EditorSettings(context: Context) {
         if (preferences.contains(KEY_ERASER_WIDTH)) {
             state.setEraserWidth(preferences.getFloat(KEY_ERASER_WIDTH, EditorState.ERASER_WIDTH_DEFAULT))
         }
+        if (preferences.contains(KEY_PEN_SOUNDS)) {
+            state.setPenSoundsEnabled(preferences.getBoolean(KEY_PEN_SOUNDS, false))
+        }
+        if (preferences.contains(KEY_PEN_SOUND_VOLUME)) {
+            state.setPenSoundVolume(preferences.getFloat(KEY_PEN_SOUND_VOLUME, 0.5f))
+        }
     }
 
     fun saveInputMode(mode: InputMode) {
         preferences.edit().putString(KEY_INPUT_MODE, mode.name).apply()
+    }
+
+    fun savePenSounds(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_PEN_SOUNDS, enabled).apply()
+    }
+
+    fun savePenSoundVolume(volume: Float) {
+        preferences.edit().putFloat(KEY_PEN_SOUND_VOLUME, volume).apply()
     }
 
     fun saveEraserStyle(style: EraserStyle) {
@@ -65,6 +79,8 @@ class EditorSettings(context: Context) {
         const val KEY_ERASER_STYLE = "eraser_style"
         const val KEY_ERASER_WIDTH = "eraser_width"
         const val KEY_RECENT = "recent_documents"
+        const val KEY_PEN_SOUNDS = "pen_sounds"
+        const val KEY_PEN_SOUND_VOLUME = "pen_sound_volume"
         const val MAX_RECENT = 8
     }
 }

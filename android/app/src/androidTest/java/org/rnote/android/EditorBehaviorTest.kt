@@ -351,6 +351,29 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun penSoundSettingsPersistAndStrokesPlayWithoutCrash() {
+        launchEditor()
+        assertEquals(false, runCommand(JSONObject().put("type", "state")).getBoolean("penSounds"))
+
+        runCommand(
+            JSONObject().put("type", "setPenSounds").put("enabled", true).put("volume", 0.7),
+        )
+        stylusStroke(listOf(600f to 400f, 700f to 420f, 800f to 400f))
+        assertEquals(1, elementCount())
+
+        scenario.recreate()
+        refreshEditor()
+        val state = runCommand(JSONObject().put("type", "state"))
+        assertTrue("Pen sounds must stay enabled", state.getBoolean("penSounds"))
+        assertEquals(0.7, state.getDouble("penSoundVolume"), 0.001)
+
+        runCommand(JSONObject().put("type", "setPenSounds").put("enabled", false))
+        assertFalse(
+            runCommand(JSONObject().put("type", "state")).getBoolean("penSounds"),
+        )
+    }
+
+    @Test
     fun svgImportAddsVectorImageAndExportsIt() {
         launchEditor()
         val svgFile = File(instrumentation.targetContext.filesDir, "import-test.svg")

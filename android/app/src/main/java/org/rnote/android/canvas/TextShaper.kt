@@ -16,6 +16,7 @@ object TextShaper {
         val italic: Boolean? = null,
         val weight: Int? = null,
         val color: Int? = null,
+        val fontSize: Float? = null,
         val underline: Boolean = false,
         val strikethrough: Boolean = false,
     )
@@ -97,6 +98,9 @@ object TextShaper {
             if (attribute.has("font_weight")) {
                 entry.put("weight", attribute.optInt("font_weight", 400))
             }
+            if (attribute.has("font_size")) {
+                entry.put("fontSize", attribute.optDouble("font_size", 0.0))
+            }
             if (attribute.has("font_family")) {
                 entry.put("family", attribute.optString("font_family"))
             }
@@ -143,6 +147,11 @@ object TextShaper {
                                 },
                                 weight = if (cluster.has("weight")) {
                                     cluster.optInt("weight")
+                                } else {
+                                    null
+                                },
+                                fontSize = if (cluster.has("fontSize")) {
+                                    cluster.optDouble("fontSize", 0.0).toFloat()
                                 } else {
                                     null
                                 },

@@ -330,6 +330,9 @@ object SvgExport {
                 cluster.weight?.let {
                     attributes.append(" font-weight=\"").append(it).append("\"")
                 }
+                cluster.fontSize?.let {
+                    attributes.append(" font-size=\"").append(fmt(it)).append("\"")
+                }
                 cluster.color?.let {
                     attributes.append(" fill=\"").append(hexColor(it))
                         .append("\" fill-opacity=\"").append(opacity(it)).append("\"")

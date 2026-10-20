@@ -946,6 +946,114 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun rangedFontSizesAreApplied() {
+        launchEditor()
+        val style = JSONObject()
+            .put("font_family", "sans-serif")
+            .put("font_size", 48.0)
+            .put("font_weight", 400)
+            .put("font_style", "regular")
+            .put(
+                "color",
+                JSONObject().put("r", 0.0).put("g", 0.0).put("b", 0.0).put("a", 1.0),
+            )
+            .put("max_width", 900.0)
+            .put("alignment", "start")
+            .put(
+                "ranged_text_attributes",
+                JSONArray().put(
+                    JSONObject()
+                        .put("range", JSONObject().put("start", 0).put("end", 5))
+                        .put("attribute", JSONObject().put("font_size", 96.0)),
+                ),
+            )
+        val raw = JSONObject().put(
+            "textstroke",
+            JSONObject()
+                .put("text", "Hello world")
+                .put("affine", JSONArray().put(1).put(0).put(0).put(1).put(100).put(200))
+                .put("text_style", style),
+        )
+        scenario.onActivity { activity ->
+            activity.state.document.add(org.rnote.android.model.Element(raw))
+            activity.state.notifyChanged()
+        }
+        var bounds: org.rnote.android.model.Bounds? = null
+        scenario.onActivity { bounds = it.state.document.elements.last().bounds }
+        assertTrue("The large range must raise the bounds", bounds!!.height > 80f)
+
+        val svg = File(instrumentation.targetContext.filesDir, "ranged-size.svg")
+        svg.delete()
+        runCommand(
+            JSONObject().put("type", "export").put("format", "svg").put("path", svg.absolutePath),
+        )
+        val text = svg.readText()
+        assertTrue("The ranged size must reach the tspans", text.contains("font-size=\"96.0000\""))
+        assertTrue("The base size stays on the text element", text.contains("font-size=\"48.0000\""))
+    }
+
+    @Test
+    fun embeddedSvgImagesAreDrawnInPdf() {
+        launchEditor()
+        val source = android.graphics.Bitmap.createBitmap(
+            8,
+            8,
+            android.graphics.Bitmap.Config.ARGB_8888,
+        )
+        source.eraseColor(android.graphics.Color.RED)
+        val png = java.io.ByteArrayOutputStream().also {
+            source.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        source.recycle()
+        val base64 = java.util.Base64.getEncoder().encodeToString(png)
+        val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\">" +
+            "<image x=\"0\" y=\"0\" width=\"100\" height=\"100\" " +
+            "href=\"data:image/png;base64,$base64\"/></svg>"
+        assertFalse(
+            "Embedded images must not force the raster fallback",
+            org.rnote.android.core.NativeCore.svgPaths(svg)!!.optBoolean("fallback", true),
+        )
+
+        runCommand(
+            JSONObject().put("type", "setDocument").put("layout", "fixed_size")
+                .put("pageWidth", 100.0).put("pageHeight", 100.0)
+                .put("pattern", "none"),
+        )
+        val svgFile = File(instrumentation.targetContext.filesDir, "image-gradient.svg")
+        svgFile.writeText(svg)
+        runCommand(JSONObject().put("type", "importSvg").put("path", svgFile.absolutePath))
+
+        val pdf = File(instrumentation.targetContext.filesDir, "embedded-image.pdf")
+        pdf.delete()
+        runCommand(
+            JSONObject().put("type", "export").put("format", "pdf").put("path", pdf.absolutePath),
+        )
+        val descriptor = android.os.ParcelFileDescriptor.open(
+            pdf,
+            android.os.ParcelFileDescriptor.MODE_READ_ONLY,
+        )
+        val renderer = android.graphics.pdf.PdfRenderer(descriptor)
+        val page = renderer.openPage(0)
+        val bitmap = android.graphics.Bitmap.createBitmap(
+            page.width * 4,
+            page.height * 4,
+            android.graphics.Bitmap.Config.ARGB_8888,
+        )
+        bitmap.eraseColor(android.graphics.Color.WHITE)
+        page.render(bitmap, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        val center = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
+        page.close()
+        renderer.close()
+        descriptor.close()
+        bitmap.recycle()
+        assertTrue(
+            "The embedded image must be drawn, got ${Integer.toHexString(center)}",
+            android.graphics.Color.red(center) > 200 &&
+                android.graphics.Color.green(center) < 80,
+        )
+    }
+
+    @Test
     fun gradientSvgStaysVectorInPdf() {
         launchEditor()
         runCommand(

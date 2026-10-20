@@ -407,6 +407,358 @@ pub unsafe extern "C" fn rnote_svg_size(
     }
 }
 
+#[derive(Clone, Default)]
+struct SvgTextRangeStyle {
+    start: usize,
+    end: usize,
+    size: Option<f32>,
+    italic: Option<bool>,
+    weight: Option<u16>,
+    color: Option<[f64; 4]>,
+    family: Option<String>,
+    underline: bool,
+    strikethrough: bool,
+}
+
+fn is_cjk_character(character: char) -> bool {
+    matches!(character as u32,
+        0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF)
+}
+
+/// Splits a styled text piece into chunks that can wrap between lines.
+fn split_text_chunks(piece: &str) -> Vec<&str> {
+    let mut chunks = vec![];
+    let mut start = 0usize;
+    for (index, character) in piece.char_indices() {
+        if character == ' ' {
+            let end = index + character.len_utf8();
+            if start < end {
+                chunks.push(&piece[start..end]);
+            }
+            start = end;
+        } else if is_cjk_character(character) {
+            if start < index {
+                chunks.push(&piece[start..index]);
+            }
+            let end = index + character.len_utf8();
+            chunks.push(&piece[index..end]);
+            start = end;
+        }
+    }
+    if start < piece.len() {
+        chunks.push(&piece[start..]);
+    }
+    chunks
+}
+
+struct ShapedChunk<'a> {
+    text: &'a str,
+    size: f32,
+    italic: Option<bool>,
+    weight: Option<u16>,
+    color: Option<[f64; 4]>,
+    underline: bool,
+    strikethrough: bool,
+    clusters: Vec<(String, f32, f32)>,
+    ascent: f32,
+    descent: f32,
+}
+
+/// Lays out text with per-range font sizes by shaping each styled chunk with its
+/// own metrics and combining them into lines. LTR only; returns None when the
+/// text needs bidi handling.
+fn mixed_font_layout(
+    font_system: &mut cosmic_text::FontSystem,
+    text: &str,
+    base_size: f32,
+    base_italic: bool,
+    base_weight: u16,
+    base_family: &str,
+    max_width: Option<f32>,
+    alignment: &str,
+    ranges: &[SvgTextRangeStyle],
+) -> Option<Value> {
+    use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Style, Weight};
+    fn family_of(name: &str) -> Family<'_> {
+        match name {
+            "serif" => Family::Serif,
+            "monospace" => Family::Monospace,
+            other => Family::Name(other),
+        }
+    }
+    // Style segments split at range boundaries and newlines.
+    let mut boundaries = std::collections::BTreeSet::new();
+    boundaries.insert(0usize);
+    boundaries.insert(text.len());
+    for range in ranges {
+        boundaries.insert(range.start.min(text.len()));
+        boundaries.insert(range.end.min(text.len()));
+    }
+    for (index, _) in text.match_indices('\n') {
+        boundaries.insert(index);
+        boundaries.insert(index + 1);
+    }
+    let boundary_list: Vec<usize> = boundaries.into_iter().collect();
+
+    let mut shaped_chunks: Vec<ShapedChunk> = vec![];
+    let mut pending_break = false;
+    for pair in boundary_list.windows(2) {
+        let (start, end) = (pair[0], pair[1]);
+        if start >= end {
+            continue;
+        }
+        let piece = &text[start..end];
+        if piece == "\n" {
+            pending_break = true;
+            continue;
+        }
+        let mut italic_opt = if base_italic { Some(true) } else { None };
+        let mut weight_opt = if base_weight != 400 { Some(base_weight) } else { None };
+        let mut color_opt = None;
+        let mut family = base_family.to_string();
+        let mut size = base_size;
+        let mut underline = false;
+        let mut strikethrough = false;
+        for range in ranges {
+            if range.start <= start && start < range.end {
+                if let Some(value) = range.italic {
+                    italic_opt = Some(value);
+                }
+                if let Some(value) = range.weight {
+                    weight_opt = Some(value);
+                }
+                if let Some(value) = range.color {
+                    color_opt = Some(value);
+                }
+                if let Some(ref value) = range.family {
+                    family = value.clone();
+                }
+                if let Some(value) = range.size {
+                    size = value;
+                }
+                underline |= range.underline;
+                strikethrough |= range.strikethrough;
+            }
+        }
+        let size = size.clamp(1.0, 512.0);
+        let italic = italic_opt.unwrap_or(false);
+        let weight = weight_opt.unwrap_or(400);
+        for chunk_text in split_text_chunks(piece) {
+            if pending_break {
+                shaped_chunks.push(ShapedChunk {
+                    text: "\n",
+                    size: base_size,
+                    italic: None,
+                    weight: None,
+                    color: None,
+                    underline: false,
+                    strikethrough: false,
+                    clusters: vec![],
+                    ascent: base_size * 0.8,
+                    descent: base_size * 0.4,
+                });
+                pending_break = false;
+            }
+            let mut buffer = Buffer::new(font_system, Metrics::new(size, size * 1.2));
+            buffer.set_size(font_system, None, None);
+            let attrs = Attrs::new()
+                .family(family_of(&family))
+                .weight(Weight(weight))
+                .style(if italic { Style::Italic } else { Style::Normal });
+            buffer.set_text(font_system, chunk_text, attrs, Shaping::Advanced);
+            buffer.shape_until_scroll(font_system, false);
+            let mut clusters = vec![];
+            let mut ascent = size * 0.8;
+            let mut descent = size * 0.4;
+            let mut rtl = false;
+            for run in buffer.layout_runs() {
+                rtl |= run.rtl;
+                ascent = ascent.max(run.line_y);
+                descent = descent.max((run.line_height - run.line_y).max(size * 0.2));
+                let mut last: Option<(usize, usize)> = None;
+                for glyph in run.glyphs {
+                    if last == Some((glyph.start, glyph.end)) {
+                        continue;
+                    }
+                    last = Some((glyph.start, glyph.end));
+                    if glyph.start >= glyph.end || glyph.end > run.text.len() {
+                        continue;
+                    }
+                    clusters.push((run.text[glyph.start..glyph.end].to_string(), glyph.x, glyph.w));
+                }
+            }
+            if rtl {
+                return None;
+            }
+            let width: f32 = clusters.iter().map(|(_, x, w)| x + w).fold(0.0, f32::max);
+            shaped_chunks.push(ShapedChunk {
+                text: chunk_text,
+                size,
+                italic: italic_opt,
+                weight: weight_opt,
+                color: color_opt,
+                underline,
+                strikethrough,
+                clusters,
+                ascent,
+                descent: descent.max(width * 0.0),
+            });
+        }
+    }
+    if pending_break {
+        shaped_chunks.push(ShapedChunk {
+            text: "\n",
+            size: base_size,
+            italic: None,
+            weight: None,
+            color: None,
+            underline: false,
+            strikethrough: false,
+            clusters: vec![],
+            ascent: base_size * 0.8,
+            descent: base_size * 0.4,
+        });
+    }
+
+    let limit = max_width.unwrap_or(0.0);
+    let wrapping = limit > 1.0;
+    let mut lines: Vec<Value> = vec![];
+    let mut line_clusters: Vec<Value> = vec![];
+    let mut line_width = 0.0f32;
+    let mut line_ascent = base_size * 0.8;
+    let mut line_descent = base_size * 0.4;
+    let mut line_top = 0.0f32;
+    let mut widest = 0.0f32;
+
+    fn flush_line(
+        lines: &mut Vec<Value>,
+        line_clusters: &mut Vec<Value>,
+        line_width: f32,
+        line_ascent: f32,
+        line_descent: f32,
+        line_top: &mut f32,
+        limit: f32,
+        alignment: &str,
+    ) {
+        let width = line_width.max(0.0);
+        let offset = if limit <= 1.0 {
+            0.0
+        } else {
+            match alignment {
+                "center" => ((limit - width) / 2.0).max(0.0),
+                "end" => (limit - width).max(0.0),
+                _ => 0.0,
+            }
+        };
+        for cluster in line_clusters.iter_mut() {
+            if let Some(x) = cluster.get_mut("x") {
+                let value = x.as_f64().unwrap_or(0.0) + offset as f64;
+                *x = json!(value);
+            }
+        }
+        lines.push(json!({
+            "baseline": (*line_top + line_ascent) as f64,
+            "top": *line_top as f64,
+            "width": width as f64,
+            "clusters": std::mem::take(line_clusters),
+        }));
+        *line_top += line_ascent + line_descent;
+    }
+
+    for chunk in shaped_chunks {
+        if chunk.text == "\n" {
+            flush_line(
+                &mut lines,
+                &mut line_clusters,
+                line_width,
+                line_ascent,
+                line_descent,
+                &mut line_top,
+                limit,
+                alignment,
+            );
+            line_width = 0.0;
+            line_ascent = base_size * 0.8;
+            line_descent = base_size * 0.4;
+            continue;
+        }
+        let chunk_advance = chunk
+            .clusters
+            .iter()
+            .map(|(_, x, w)| x + w)
+            .fold(0.0f32, f32::max);
+        if wrapping && !line_clusters.is_empty() && line_width + chunk_advance > limit {
+            widest = widest.max(line_width);
+            flush_line(
+                &mut lines,
+                &mut line_clusters,
+                line_width,
+                line_ascent,
+                line_descent,
+                &mut line_top,
+                limit,
+                alignment,
+            );
+            line_width = 0.0;
+            line_ascent = base_size * 0.8;
+            line_descent = base_size * 0.4;
+        }
+        for (cluster_text, x, width) in &chunk.clusters {
+            let mut cluster = json!({
+                "text": cluster_text,
+                "x": (line_width + x) as f64,
+                "fontSize": chunk.size as f64,
+            });
+            if let Some(value) = chunk.italic {
+                cluster["italic"] = json!(value);
+            }
+            if let Some(value) = chunk.weight {
+                cluster["weight"] = json!(value);
+            }
+            if let Some(value) = chunk.color {
+                cluster["color"] = json!(value);
+            }
+            if chunk.underline {
+                cluster["underline"] = json!(true);
+            }
+            if chunk.strikethrough {
+                cluster["strikethrough"] = json!(true);
+            }
+            line_clusters.push(cluster);
+            line_width += x + width;
+        }
+        line_ascent = line_ascent.max(chunk.ascent);
+        line_descent = line_descent.max(chunk.descent);
+    }
+    widest = widest.max(line_width);
+    flush_line(
+        &mut lines,
+        &mut line_clusters,
+        line_width,
+        line_ascent,
+        line_descent,
+        &mut line_top,
+        limit,
+        alignment,
+    );
+    if lines.is_empty() {
+        lines.push(json!({
+            "baseline": (base_size * 0.8) as f64,
+            "top": 0.0,
+            "width": 0.0,
+            "clusters": [],
+        }));
+    }
+    let height = line_top.max(base_size * 1.2);
+    Some(json!({
+        "width": if limit > 1.0 { limit } else { widest.max(1.0) } as f64,
+        "height": height as f64,
+        "lineHeight": (base_size * 1.2) as f64,
+        "widestLine": widest as f64,
+        "lines": lines,
+    }))
+}
+
 /// Shapes and lays out text with cosmic-text, returning per-line and per-cluster
 /// positions. Android draws the clusters at these positions with its own fonts,
 /// so wrapping, bidi and alignment follow the shared Rust layout.
@@ -439,24 +791,14 @@ pub unsafe extern "C" fn rnote_text_layout(
         let font_size = font_size.clamp(1.0, 512.0);
         let line_height = (font_size * 1.2).max(font_size);
 
-        #[derive(Clone, Default)]
-        struct RangeStyle {
-            start: usize,
-            end: usize,
-            italic: Option<bool>,
-            weight: Option<u16>,
-            color: Option<[f64; 4]>,
-            family: Option<String>,
-            underline: bool,
-            strikethrough: bool,
-        }
         fn char_to_byte(text: &str, char_index: usize) -> usize {
             text.char_indices()
                 .nth(char_index)
                 .map(|(byte, _)| byte)
                 .unwrap_or(text.len())
         }
-        let mut ranges: Vec<RangeStyle> = vec![];
+        let mut ranges: Vec<SvgTextRangeStyle> = vec![];
+        let width_opt = if max_width > 1.0 { Some(max_width) } else { None };
         if let Some(items) = request["ranges"].as_array() {
             for item in items {
                 let start = item["start"].as_u64().unwrap_or(0) as usize;
@@ -475,9 +817,10 @@ pub unsafe extern "C" fn rnote_text_layout(
                         values[3].as_f64().unwrap_or(1.0),
                     ])
                 });
-                ranges.push(RangeStyle {
+                ranges.push(SvgTextRangeStyle {
                     start: char_to_byte(text, start),
                     end: char_to_byte(text, end),
+                    size: item["fontSize"].as_f64().map(|value| value as f32),
                     italic: item["italic"].as_bool(),
                     weight: item["weight"].as_u64().map(|value| value as u16),
                     color,
@@ -485,6 +828,23 @@ pub unsafe extern "C" fn rnote_text_layout(
                     underline: item["underline"].as_bool().unwrap_or(false),
                     strikethrough: item["strikethrough"].as_bool().unwrap_or(false),
                 });
+            }
+        }
+        if ranges.iter().any(|range| range.size.is_some()) {
+            if let Ok(mut font_system) = text_fonts().lock() {
+                if let Some(value) = mixed_font_layout(
+                    &mut font_system,
+                    text,
+                    font_size,
+                    italic,
+                    weight,
+                    family_name,
+                    width_opt,
+                    alignment,
+                    &ranges,
+                ) {
+                    return value;
+                }
             }
         }
         let mut boundaries = std::collections::BTreeSet::new();
@@ -505,7 +865,6 @@ pub unsafe extern "C" fn rnote_text_layout(
             .weight(Weight(weight))
             .style(if italic { Style::Italic } else { Style::Normal });
         let mut buffer = Buffer::new(&mut font_system, Metrics::new(font_size, line_height));
-        let width_opt = if max_width > 1.0 { Some(max_width) } else { None };
         buffer.set_size(&mut font_system, width_opt, None);
         let mut spans: Vec<(&str, Attrs)> = Vec::new();
         for pair in boundary_list.windows(2) {
@@ -708,6 +1067,7 @@ pub unsafe extern "C" fn rnote_svg_paths(
                     "r": gradient.r().get() as f64,
                     "fx": gradient.fx() as f64,
                     "fy": gradient.fy() as f64,
+                    "fr": gradient.fr().get() as f64,
                     "spread": spread_name(gradient.spread_method()),
                     "stops": stops,
                     "transform": [
@@ -850,6 +1210,48 @@ pub unsafe extern "C" fn rnote_svg_paths(
             *fallback = true;
         }
     }
+    fn emit_image(
+        image: &resvg::usvg::Image,
+        transform: Transform,
+        commands: &mut Vec<Value>,
+        fallback: &mut bool,
+    ) {
+        use base64::Engine;
+        let encoded = match image.kind() {
+            resvg::usvg::ImageKind::PNG(data) => {
+                ("png", base64::engine::general_purpose::STANDARD.encode(data.as_slice()))
+            }
+            resvg::usvg::ImageKind::JPEG(data) => {
+                ("jpeg", base64::engine::general_purpose::STANDARD.encode(data.as_slice()))
+            }
+            resvg::usvg::ImageKind::GIF(data) => {
+                ("gif", base64::engine::general_purpose::STANDARD.encode(data.as_slice()))
+            }
+            resvg::usvg::ImageKind::WEBP(data) => {
+                ("webp", base64::engine::general_purpose::STANDARD.encode(data.as_slice()))
+            }
+            resvg::usvg::ImageKind::SVG(_) => {
+                // Nested SVG images keep the raster fallback.
+                *fallback = true;
+                return;
+            }
+        };
+        let size = image.size();
+        commands.push(json!({
+            "image": encoded.1,
+            "mime": encoded.0,
+            "width": size.width() as f64,
+            "height": size.height() as f64,
+            "transform": [
+                transform.sx as f64,
+                transform.ky as f64,
+                transform.kx as f64,
+                transform.sy as f64,
+                transform.tx as f64,
+                transform.ty as f64,
+            ],
+        }));
+    }
     fn walk_node(
         node: &Node,
         commands: &mut Vec<Value>,
@@ -865,7 +1267,7 @@ pub unsafe extern "C" fn rnote_svg_paths(
             Node::Path(path) => {
                 emit_path(path, path.abs_transform(), commands, fallback)
             }
-            Node::Image(_) => *fallback = true,
+            Node::Image(image) => emit_image(image, image.abs_transform(), commands, fallback),
             Node::Text(text) => {
                 walk_flattened_group(
                     text.flattened(),
@@ -890,7 +1292,7 @@ pub unsafe extern "C" fn rnote_svg_paths(
                     walk_flattened_group(child_group, transform, commands, fallback)
                 }
                 Node::Path(path) => emit_path(path, transform, commands, fallback),
-                Node::Image(_) => *fallback = true,
+                Node::Image(image) => emit_image(image, transform, commands, fallback),
                 Node::Text(text) => walk_flattened_group(
                     text.flattened(),
                     transform.pre_concat(text.abs_transform()),
@@ -1205,6 +1607,53 @@ mod tests {
         let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
         let x = value["lines"][0]["clusters"][0]["x"].as_f64().unwrap();
         assert!(x > 1.0, "center alignment must offset the line: {x}");
+    }
+
+    #[test]
+    fn svg_radial_gradients_keep_their_focal_point() {
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs><radialGradient id="g" cx="0.5" cy="0.5" r="0.5" fx="0.2" fy="0.3"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#000000"/></radialGradient></defs><rect width="10" height="10" fill="url(#g)"/></svg>"##;
+        let pointer = unsafe { rnote_svg_paths(svg.as_ptr(), svg.len()) };
+        let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
+        assert_eq!(value["fallback"], false);
+        let fill = &value["commands"][0]["fill"];
+        assert_eq!(fill["type"], "radial");
+        assert!((fill["fx"].as_f64().unwrap() - fill["cx"].as_f64().unwrap()).abs() > 0.05
+            || (fill["fy"].as_f64().unwrap() - fill["cy"].as_f64().unwrap()).abs() > 0.05);
+    }
+
+    #[test]
+    fn svg_embedded_images_become_draw_commands() {
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image x="0" y="0" width="10" height="10" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="/></svg>"##;
+        let pointer = unsafe { rnote_svg_paths(svg.as_ptr(), svg.len()) };
+        let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
+        assert_eq!(value["fallback"], false);
+        let commands = value["commands"].as_array().unwrap();
+        assert!(!commands.is_empty());
+        assert!(commands[0]["image"].as_str().is_some());
+        assert_eq!(commands[0]["mime"], "png");
+    }
+
+    #[test]
+    fn text_layout_applies_ranged_font_sizes() {
+        let request = json!({
+            "text": "Hello world",
+            "fontSize": 32.0,
+            "maxWidth": 900.0,
+            "ranges": [{ "start": 0, "end": 5, "fontSize": 64.0 }]
+        })
+        .to_string();
+        let pointer = unsafe { rnote_text_layout(request.as_ptr(), request.len()) };
+        let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
+        assert!(value["error"].is_null(), "layout failed: {value}");
+        let clusters = value["lines"][0]["clusters"].as_array().unwrap();
+        let big = clusters.iter().find(|c| c["text"] == "H").unwrap();
+        assert_eq!(big["fontSize"], 64.0);
+        let small = clusters.iter().find(|c| c["text"] == "w").unwrap();
+        assert_eq!(small["fontSize"], 32.0);
+        assert!(
+            value["lines"][0]["baseline"].as_f64().unwrap() > 40.0,
+            "the larger run must raise the baseline: {value}"
+        );
     }
 
     #[test]

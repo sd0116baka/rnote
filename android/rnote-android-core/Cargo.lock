@@ -994,6 +994,7 @@ dependencies = [
 name = "rnote-android-core"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "cosmic-text",
  "kurbo 0.11.3",
  "parry2d-f64",

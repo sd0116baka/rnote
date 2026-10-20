@@ -39,6 +39,7 @@ object SvgRenderer {
         val cy: Float,
         val fx: Float,
         val fy: Float,
+        val focalRadius: Float,
         val stops: List<Pair<Float, Int>>,
         val spread: Shader.TileMode,
         val transform: Matrix?,
@@ -53,9 +54,21 @@ object SvgRenderer {
                 if (type == "linear") {
                     LinearGradient(x1, y1, x2, y2, colors, positions, spread)
                 } else {
-                    // The focal point variant needs wide gamut colors; the
-                    // single centre shader covers the common gradient case.
-                    RadialGradient(cx, cy, radius.coerceAtLeast(0.01f), colors, positions, spread)
+                    // Two centre shader so the SVG focal point (fx, fy) works.
+                    val longColors = LongArray(colors.size) { index ->
+                        android.graphics.Color.pack(colors[index])
+                    }
+                    RadialGradient(
+                        cx,
+                        cy,
+                        radius.coerceAtLeast(0.01f),
+                        fx,
+                        fy,
+                        focalRadius,
+                        longColors,
+                        positions,
+                        spread,
+                    )
                 }
             }.getOrNull() ?: return null
             transform?.let { created.setLocalMatrix(it) }
@@ -63,8 +76,16 @@ object SvgRenderer {
         }
     }
 
+    private class VectorImage(
+        val bitmap: Bitmap,
+        val width: Float,
+        val height: Float,
+        val transform: Matrix?,
+    )
+
     private class VectorCommand(
         val path: Path,
+        val image: VectorImage?,
         val fill: PaintSpec?,
         val stroke: PaintSpec?,
         val width: Float,
@@ -110,10 +131,13 @@ object SvgRenderer {
         val commands = ArrayList<VectorCommand>(items.length())
         for (index in 0 until items.length()) {
             val item = items.optJSONObject(index) ?: continue
-            val path = parsePath(item.optJSONArray("path") ?: continue) ?: continue
+            val image = parseImage(item)
+            val path = parsePath(item.optJSONArray("path") ?: org.json.JSONArray()) ?: Path()
+            if (image == null && item.optJSONArray("path") == null) continue
             commands.add(
                 VectorCommand(
                     path = path,
+                    image = image,
                     fill = parsePaint(item.opt("fill")),
                     stroke = parsePaint(item.opt("stroke")),
                     width = item.optDouble("width", 1.0).toFloat(),
@@ -180,6 +204,20 @@ object SvgRenderer {
         canvas.scale((halfWidth * 2f) / width, (halfHeight * 2f) / height)
         canvas.translate(-width / 2f, -height / 2f)
         for (command in vector.commands) {
+            val image = command.image
+            if (image != null) {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                canvas.save()
+                image.transform?.let(canvas::concat)
+                canvas.drawBitmap(
+                    image.bitmap,
+                    null,
+                    android.graphics.RectF(0f, 0f, image.width, image.height),
+                    paint,
+                )
+                canvas.restore()
+                continue
+            }
             command.fill?.let { spec ->
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG)
                 paint.style = Paint.Style.FILL
@@ -258,6 +296,34 @@ object SvgRenderer {
         }
     }
 
+    private fun parseImage(item: JSONObject): VectorImage? {
+        val encoded = item.optString("image").takeIf { it.isNotEmpty() } ?: return null
+        val bytes = runCatching { java.util.Base64.getDecoder().decode(encoded) }.getOrNull()
+            ?: return null
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        val matrix = item.optJSONArray("transform")?.takeIf { it.length() >= 6 }?.let { values ->
+            Matrix().apply {
+                setValues(
+                    floatArrayOf(
+                        values.optDouble(0, 1.0).toFloat(),
+                        values.optDouble(2, 0.0).toFloat(),
+                        values.optDouble(4, 0.0).toFloat(),
+                        values.optDouble(1, 0.0).toFloat(),
+                        values.optDouble(3, 1.0).toFloat(),
+                        values.optDouble(5, 0.0).toFloat(),
+                        0f, 0f, 1f,
+                    ),
+                )
+            }
+        }
+        return VectorImage(
+            bitmap = bitmap,
+            width = item.optDouble("width", bitmap.width.toDouble()).toFloat(),
+            height = item.optDouble("height", bitmap.height.toDouble()).toFloat(),
+            transform = matrix,
+        )
+    }
+
     private fun parsePaint(value: Any?): PaintSpec? = when (value) {
         is JSONArray -> color(value)?.let(::ColorSpec)
         is JSONObject -> gradient(value)
@@ -316,6 +382,7 @@ object SvgRenderer {
             cy = value.optDouble("cy", 0.0).toFloat(),
             fx = value.optDouble("fx", value.optDouble("cx", 0.0)).toFloat(),
             fy = value.optDouble("fy", value.optDouble("cy", 0.0)).toFloat(),
+            focalRadius = value.optDouble("fr", 0.0).toFloat(),
             stops = stops,
             spread = spread,
             transform = matrix,

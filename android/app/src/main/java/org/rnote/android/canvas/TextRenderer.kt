@@ -52,7 +52,7 @@ object TextRenderer {
         cluster: TextShaper.Cluster,
     ): Paint {
         if (cluster.italic == null && cluster.weight == null && cluster.color == null &&
-            !cluster.underline && !cluster.strikethrough
+            cluster.fontSize == null && !cluster.underline && !cluster.strikethrough
         ) {
             return base
         }
@@ -66,6 +66,7 @@ object TextRenderer {
             else -> Typeface.NORMAL
         }
         paint.typeface = Typeface.create("sans-serif", style)
+        paint.textSize = cluster.fontSize ?: element.textFontSize
         paint.color = cluster.color ?: element.textColor
         paint.isUnderlineText = cluster.underline
         paint.isStrikeThruText = cluster.strikethrough

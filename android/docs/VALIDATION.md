@@ -26,7 +26,7 @@
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
 - 大小：27,031,107 字节
-- SHA-256：`b54618ef1bef559b6e6df60d4cb2a3122efba0ff45ad1c21f76a1d6bccb18a7e`
+- SHA-256：`9967bc9a6604fcb0666950caa4a59f81f34cc30027c5cfbe9010e41fb9acb40d`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -46,10 +46,10 @@ adb -s emulator-5556 install -r app/build/outputs/apk/androidTest/debug/app-debu
 adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-结果：39 项全部通过（`OK (39 tests)`）。
+结果：40 项全部通过（`OK (40 tests)`）。
 
 - `NativeCoreTest`（10 项）：JNI 库加载、版本、三种建模模式、笔迹显示列表、颜色、200 次分配/释放无崩溃；13 种 Shaper 构造器的预览与结束条件；多边形等待 Return 事件；变换平移笔迹与缩放形状时保留 64 位整数；SVG 光栅化与尺寸读取。
-- `EditorBehaviorTest`（29 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复；分割橡皮切断笔迹并支持一次撤销；橡皮模式与宽度跨重建保留；Shaper 一次构造一次撤销；多边形需要 `finish` 才提交；文档设置写入状态与文件；SVG/PDF 导出文件有效；悬停显示工具光标；选区移动/缩放/旋转/复制/粘贴/删除；文本创建/编辑/导出与橡皮忽略文本；标签页文档互相独立；快捷键动作执行正确；PDF 导入生成位图对象并可导出；SVG 导入生成矢量图对象并可导出；笔音效开关与音量跨重建保留；工作区文件夹设置可保存。
+- `EditorBehaviorTest`（30 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复；分割橡皮切断笔迹并支持一次撤销；橡皮模式与宽度跨重建保留；Shaper 一次构造一次撤销；多边形需要 `finish` 才提交；文档设置写入状态与文件；SVG/PDF 导出文件有效；悬停显示工具光标；选区移动/缩放/旋转/复制/粘贴/删除；文本创建/编辑/导出与橡皮忽略文本；标签页文档互相独立；快捷键动作执行正确；PDF 导入生成位图对象并可导出；SVG 导入生成矢量图对象并可导出；笔音效开关与音量跨重建保留；工作区文件夹设置可保存；连续布局导出多页 PDF。
 
 ## 端到端验证
 
@@ -109,6 +109,7 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 专注模式 | 点顶栏星形按钮 | 仅剩标题与 `Save`；标签栏、取色条、笔面板、笔选择器隐藏；再次点击恢复 |
 | 笔音效（界面） | Settings 打开 Pen sounds 后画一笔 | 状态 `penSounds=true`；logcat 出现 MediaPlayer 与 AudioFlinger 混音记录 |
 | 笔音效（设备测试） | `penSoundSettingsPersistAndStrokesPlayWithoutCrash` | 默认关闭；开启 0.7 后重建仍保留；绘制不崩溃 |
+| 多页 PDF | 连续纵向、页高 400，在 y=900 画一笔后导出 PDF | 设备测试 `continuousLayoutExportsMultiplePdfPages`：页数 ≥ 2 |
 | 工作区文件夹 | 侧栏 → Choose folder → 选 `Documents/rnote-workspace` → 允许 | 显示 `Folder: rnote-workspace` 与两个 `.rnote` 文件；打开后 414 个对象 |
 | 标签总览 | 点顶栏 `Tabs`；再用 `+ New tab` 新建；点第一个条目 | 显示 `Open tabs`、标签条目与 `+ New tab`；新建后标签数 2；点条目切回标签 0 |
 | PDF 导入（界面） | App 菜单 → Import PDF → 选择 2 页测试 PDF | 对象数 2、可绘制 2、选中 2；截图红色内容像素 270,912 |

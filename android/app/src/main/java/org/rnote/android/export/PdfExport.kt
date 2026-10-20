@@ -6,52 +6,74 @@ import org.rnote.android.canvas.Composition
 import org.rnote.android.canvas.ImageRenderer
 import org.rnote.android.canvas.SvgRenderer
 import org.rnote.android.canvas.TextRenderer
+import org.rnote.android.model.Element
 import org.rnote.android.model.NoteDocument
 import org.rnote.android.model.rgba
 import java.io.OutputStream
+import kotlin.math.ceil
 import kotlin.math.max
 
 /**
- * Writes one vector PDF page with the platform PDF canvas. Document units are
- * 96 dpi pixels, PDF uses 72 dpi points.
+ * Writes a vector PDF. Continuous vertical documents are split at the page
+ * height like the desktop doc-pages export; other layouts produce one page.
  */
 object PdfExport {
     private const val POINTS_PER_UNIT = 72f / 96f
+    private const val MIN_PAGE_UNITS = 32f
 
     fun write(document: NoteDocument, output: OutputStream) {
         val elements = document.orderedElements()
-        val bounds = SvgExport.exportBounds(elements, document.paperBounds(), document.isBounded())
-        val widthPt = max(1, (bounds.width * POINTS_PER_UNIT).toInt())
-        val heightPt = max(1, (bounds.height * POINTS_PER_UNIT).toInt())
+        val layout = document.config.optString("layout", "infinite")
+        val paper = document.paperBounds()
+        val pageHeight = max(
+            MIN_PAGE_UNITS,
+            document.config.optJSONObject("format")?.optDouble("height", 1123.0)?.toFloat()
+                ?: 1123f,
+        )
+        val pages = if (layout == "continuous_vertical") {
+            max(1, ceil(paper.height / pageHeight).toInt())
+        } else {
+            1
+        }
+        val bounds = if (layout == "continuous_vertical") {
+            paper
+        } else {
+            SvgExport.exportBounds(elements, paper, document.isBounded())
+        }
+        val background = document.config.optJSONObject("background")
+        val color = rgba(background?.optJSONObject("color"), 0xFFFFFFFF.toInt())
+            ?: 0xFFFFFFFF.toInt()
 
         val pdf = PdfDocument()
         try {
-            val pageInfo = PdfDocument.PageInfo.Builder(widthPt, heightPt, 1).create()
-            val page = pdf.startPage(pageInfo)
-            val canvas: Canvas = page.canvas
-            val background = document.config.optJSONObject("background")
-            val color = rgba(background?.optJSONObject("color"), 0xFFFFFFFF.toInt())
-                ?: 0xFFFFFFFF.toInt()
-            canvas.drawColor(color)
-            canvas.save()
-            canvas.scale(POINTS_PER_UNIT, POINTS_PER_UNIT)
-            canvas.translate(-bounds.minX, -bounds.minY)
-            for (element in elements) {
-                if (element.kind == "textstroke") {
-                    TextRenderer.draw(canvas, element)
-                } else if (element.kind == "bitmapimage") {
-                    ImageRenderer.draw(canvas, element)
-                } else if (element.kind == "vectorimage") {
-                    SvgRenderer.draw(canvas, element)
-                } else {
-                    Composition.compose(element)?.draw(canvas)
-                }
+            for (index in 0 until pages) {
+                val originY = bounds.minY + index * pageHeight
+                val heightUnits = if (pages == 1) bounds.height else pageHeight
+                val widthPt = max(1, (bounds.width * POINTS_PER_UNIT).toInt())
+                val heightPt = max(1, (heightUnits * POINTS_PER_UNIT).toInt())
+                val pageInfo = PdfDocument.PageInfo.Builder(widthPt, heightPt, index + 1).create()
+                val page = pdf.startPage(pageInfo)
+                val canvas: Canvas = page.canvas
+                canvas.drawColor(color)
+                canvas.save()
+                canvas.scale(POINTS_PER_UNIT, POINTS_PER_UNIT)
+                canvas.translate(-bounds.minX, -originY)
+                for (element in elements) drawElement(canvas, element)
+                canvas.restore()
+                pdf.finishPage(page)
             }
-            canvas.restore()
-            pdf.finishPage(page)
             pdf.writeTo(output)
         } finally {
             pdf.close()
+        }
+    }
+
+    private fun drawElement(canvas: Canvas, element: Element) {
+        when (element.kind) {
+            "textstroke" -> TextRenderer.draw(canvas, element)
+            "bitmapimage" -> ImageRenderer.draw(canvas, element)
+            "vectorimage" -> SvgRenderer.draw(canvas, element)
+            else -> Composition.compose(element)?.draw(canvas)
         }
     }
 }

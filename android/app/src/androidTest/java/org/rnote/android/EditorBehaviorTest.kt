@@ -708,6 +708,26 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun continuousLayoutExportsMultiplePdfPages() {
+        launchEditor()
+        runCommand(
+            JSONObject().put("type", "setDocument").put("layout", "continuous_vertical")
+                .put("pageWidth", 595.0).put("pageHeight", 400.0),
+        )
+        // Draw below the first page so the document needs at least two pages.
+        runCommand(strokeCommand(100f to 900f, 300f to 950f))
+        val pdf = File(instrumentation.targetContext.filesDir, "multi-page.pdf")
+        pdf.delete()
+        val result = runCommand(
+            JSONObject().put("type", "export").put("format", "pdf").put("path", pdf.absolutePath),
+        )
+        assertTrue(result.optString("error", "no error"), result.getBoolean("ok"))
+        val text = String(pdf.readBytes(), Charsets.ISO_8859_1)
+        val pages = Regex("/Type /Page[^s]").findAll(text).count()
+        assertTrue("Expected at least two PDF pages, found $pages", pages >= 2)
+    }
+
+    @Test
     fun documentSettingsAreAppliedToTheDocument() {
         launchEditor()
         val result = runCommand(

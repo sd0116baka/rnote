@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.pdf.PdfDocument
 import org.rnote.android.canvas.Composition
 import org.rnote.android.canvas.ImageRenderer
+import org.rnote.android.canvas.PatternRenderer
 import org.rnote.android.canvas.SvgRenderer
 import org.rnote.android.canvas.TextRenderer
 import org.rnote.android.model.Element
@@ -43,6 +44,13 @@ object PdfExport {
         val background = document.config.optJSONObject("background")
         val color = rgba(background?.optJSONObject("color"), 0xFFFFFFFF.toInt())
             ?: 0xFFFFFFFF.toInt()
+        val pattern = background?.optString("pattern", "dots") ?: "dots"
+        val patternColor = rgba(
+            background?.optJSONObject("pattern_color"),
+            0xFFC9D8E8.toInt(),
+        ) ?: 0xFFC9D8E8.toInt()
+        val patternSize = background?.optJSONArray("pattern_size")
+            ?.optDouble(0, 32.0)?.toFloat() ?: 32f
 
         val pdf = PdfDocument()
         try {
@@ -58,6 +66,20 @@ object PdfExport {
                 canvas.save()
                 canvas.scale(POINTS_PER_UNIT, POINTS_PER_UNIT)
                 canvas.translate(-bounds.minX, -originY)
+                // Like the desktop default prefs, the PDF keeps the pattern.
+                PatternRenderer.draw(
+                    canvas = canvas,
+                    pattern = pattern,
+                    color = patternColor,
+                    spacing = max(4f, patternSize),
+                    area = org.rnote.android.model.Bounds(
+                        bounds.minX,
+                        originY,
+                        bounds.maxX,
+                        originY + heightUnits,
+                    ),
+                    lineWidth = 0.5f,
+                )
                 for (element in elements) drawElement(canvas, element)
                 canvas.restore()
                 pdf.finishPage(page)

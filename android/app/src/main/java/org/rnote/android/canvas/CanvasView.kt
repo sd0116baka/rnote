@@ -46,8 +46,6 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     private var documentRef: NoteDocument? = null
 
     private val pagePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val patternPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val patternPath = Path()
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val placeholderFillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val placeholderStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -85,7 +83,6 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         camera.offsetY = state.viewOffsetY
         camera.zoom = state.viewZoom
         pagePaint.style = Paint.Style.FILL
-        patternPaint.style = Paint.Style.FILL
         borderPaint.style = Paint.Style.STROKE
         borderPaint.color = 0xFFAEB6C0.toInt()
         placeholderFillPaint.color = 0x1FFFA500
@@ -209,67 +206,6 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         drawEraserCursor(canvas)
     }
 
-    /** Desktop-style eraser tip outline at the pointer. */
-    /** Three line families 60 degrees apart, like the desktop isometric grid. */
-    private fun drawIsometricGrid(canvas: Canvas, area: Bounds, spacing: Float) {
-        val s = max(4f, spacing)
-        val width = s * SQRT_THREE
-        val halfWidth = width / 2f
-        patternPaint.style = Paint.Style.STROKE
-        patternPaint.strokeWidth = max(0.25f, 0.5f / max(camera.zoom, 0.01f))
-        patternPath.reset()
-        var x = floor(area.minX / halfWidth) * halfWidth
-        while (x <= area.maxX) {
-            patternPath.moveTo(x, area.minY)
-            patternPath.lineTo(x, area.maxY)
-            x += halfWidth
-        }
-        val diagonal = 1f / SQRT_THREE
-        var c = floor((area.minY - area.maxX * diagonal) / s) * s
-        while (c <= area.maxY - area.minX * diagonal) {
-            patternPath.moveTo(area.minX, area.minX * diagonal + c)
-            patternPath.lineTo(area.maxX, area.maxX * diagonal + c)
-            c += s
-        }
-        c = floor((area.minY + area.maxX * diagonal - s) / s) * s + s
-        while (c <= area.maxY + area.minX * diagonal) {
-            patternPath.moveTo(area.minX, -area.minX * diagonal + c)
-            patternPath.lineTo(area.maxX, -area.maxX * diagonal + c)
-            c += s
-        }
-        canvas.drawPath(patternPath, patternPaint)
-    }
-
-    /** Hexagon dots on a triangular lattice, like the desktop isometric dots. */
-    private fun drawIsometricDots(canvas: Canvas, area: Bounds, spacing: Float) {
-        val s = max(4f, spacing)
-        val width = s * SQRT_THREE
-        val radius = 1f
-        patternPaint.style = Paint.Style.FILL
-        var row = floor(area.minY / s) * s
-        var rowIndex = 0
-        while (row <= area.maxY) {
-            var x = floor(area.minX / (width / 2f)) * (width / 2f)
-            var column = 0
-            while (x <= area.maxX) {
-                val dotX = if ((rowIndex + column) % 2 == 0) x else x + width / 2f
-                patternPath.reset()
-                for (index in 0 until 6) {
-                    val angle = Math.toRadians(60.0 * index)
-                    val px = dotX + (radius * Math.cos(angle)).toFloat() * 0.866f
-                    val py = row + (radius * Math.sin(angle)).toFloat()
-                    if (index == 0) patternPath.moveTo(px, py) else patternPath.lineTo(px, py)
-                }
-                patternPath.close()
-                canvas.drawPath(patternPath, patternPaint)
-                column++
-                x += width / 2f
-            }
-            rowIndex++
-            row += s
-        }
-    }
-
     /** Tool cursor for the stylus tip or hover, like the desktop pen cursor. */
     private fun drawEraserCursor(canvas: Canvas) {
         val tip = eraserTip ?: hoverPoint ?: return
@@ -326,44 +262,15 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 min(visible.maxY, paper.maxY),
             )
         }
-        if (area.width <= 0f || area.height <= 0f) return
-        patternPaint.color = rgba(background.optJSONObject("pattern_color"), 0xFFC9D8E8.toInt())
-            ?: 0xFFC9D8E8.toInt()
-        if (pattern == "dots") {
-            patternPaint.style = Paint.Style.FILL
-            var x = floor(area.minX / step) * step
-            while (x <= area.maxX) {
-                var y = floor(area.minY / step) * step
-                while (y <= area.maxY) {
-                    canvas.drawCircle(x, y, DOT_RADIUS, patternPaint)
-                    y += step
-                }
-                x += step
-            }
-        } else if (pattern == "isometric_grid") {
-            drawIsometricGrid(canvas, area, step)
-        } else if (pattern == "isometric_dots") {
-            drawIsometricDots(canvas, area, step)
-        } else {
-            patternPaint.style = Paint.Style.STROKE
-            patternPaint.strokeWidth = max(0.25f, 0.5f / max(camera.zoom, 0.01f))
-            patternPath.reset()
-            var y = floor(area.minY / step) * step
-            while (y <= area.maxY) {
-                patternPath.moveTo(area.minX, y)
-                patternPath.lineTo(area.maxX, y)
-                y += step
-            }
-            if (pattern != "lines") {
-                var x = floor(area.minX / step) * step
-                while (x <= area.maxX) {
-                    patternPath.moveTo(x, area.minY)
-                    patternPath.lineTo(x, area.maxY)
-                    x += step
-                }
-            }
-            canvas.drawPath(patternPath, patternPaint)
-        }
+        PatternRenderer.draw(
+            canvas = canvas,
+            pattern = pattern,
+            color = rgba(background.optJSONObject("pattern_color"), 0xFFC9D8E8.toInt())
+                ?: 0xFFC9D8E8.toInt(),
+            spacing = step,
+            area = area,
+            lineWidth = max(0.25f, 0.5f / max(camera.zoom, 0.01f)),
+        )
     }
 
     private fun drawElements(canvas: Canvas, document: NoteDocument, visible: Bounds) {
@@ -1091,8 +998,6 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         private const val FIT_MARGIN_DP = 50f
         private const val MIN_SAMPLE_DISTANCE = 0.15f
         private const val FINGER_PRESSURE = 0.5f
-        private const val DOT_RADIUS = 0.8f
-        private const val SQRT_THREE = 1.7320508f
         private const val HANDLE_RADIUS_PX = 9f
         private const val HANDLE_TOUCH_PX = 26f
         private const val ROTATE_HANDLE_OFFSET_PX = 36f

@@ -946,6 +946,65 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun pdfExportIncludesTheBackgroundPattern() {
+        launchEditor()
+        runCommand(
+            JSONObject().put("type", "setDocument").put("layout", "fixed_size")
+                .put("pageWidth", 300.0).put("pageHeight", 300.0)
+                .put("pattern", "grid").put("patternSize", 30.0),
+        )
+
+        fun darkPixels(path: String): Int {
+            val file = File(instrumentation.targetContext.filesDir, path)
+            file.delete()
+            runCommand(
+                JSONObject().put("type", "export").put("format", "pdf")
+                    .put("path", file.absolutePath),
+            )
+            val descriptor = android.os.ParcelFileDescriptor.open(
+                file,
+                android.os.ParcelFileDescriptor.MODE_READ_ONLY,
+            )
+            val renderer = android.graphics.pdf.PdfRenderer(descriptor)
+            val page = renderer.openPage(0)
+            val bitmap = android.graphics.Bitmap.createBitmap(
+                page.width * 2,
+                page.height * 2,
+                android.graphics.Bitmap.Config.ARGB_8888,
+            )
+            bitmap.eraseColor(android.graphics.Color.WHITE)
+            page.render(bitmap, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            page.close()
+            renderer.close()
+            descriptor.close()
+            var count = 0
+            for (x in 0 until bitmap.width) {
+                for (y in 0 until bitmap.height) {
+                    val color = bitmap.getPixel(x, y)
+                    // The default pattern is light blue; count anything not white.
+                    if (android.graphics.Color.red(color) < 250) {
+                        count++
+                    }
+                }
+            }
+            bitmap.recycle()
+            return count
+        }
+
+        val withPattern = darkPixels("pattern.pdf")
+        assertTrue("The PDF must contain the grid pattern ($withPattern pixels)", withPattern > 500)
+
+        runCommand(
+            JSONObject().put("type", "setDocument").put("pattern", "none"),
+        )
+        val withoutPattern = darkPixels("no-pattern.pdf")
+        assertTrue(
+            "Removing the pattern must reduce the drawn pixels ($withPattern vs $withoutPattern)",
+            withPattern > withoutPattern + 200,
+        )
+    }
+
+    @Test
     fun continuousLayoutExportsMultiplePdfPages() {
         launchEditor()
         runCommand(

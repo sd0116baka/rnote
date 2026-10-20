@@ -322,12 +322,33 @@ object SvgExport {
         for (line in shaped.lines) {
             for (cluster in line.clusters) {
                 if (cluster.text.isEmpty()) continue
+                val attributes = StringBuilder()
+                cluster.italic?.let {
+                    attributes.append(" font-style=\"").append(if (it) "italic" else "normal")
+                        .append("\"")
+                }
+                cluster.weight?.let {
+                    attributes.append(" font-weight=\"").append(it).append("\"")
+                }
+                cluster.color?.let {
+                    attributes.append(" fill=\"").append(hexColor(it))
+                        .append("\" fill-opacity=\"").append(opacity(it)).append("\"")
+                }
+                val decorations = buildList {
+                    if (cluster.underline) add("underline")
+                    if (cluster.strikethrough) add("line-through")
+                }
+                if (decorations.isNotEmpty()) {
+                    attributes.append(" text-decoration=\"").append(decorations.joinToString(" "))
+                        .append("\"")
+                }
                 builder.append(
                     String.format(
                         Locale.US,
-                        "<tspan x=\"%s\" y=\"%s\">%s</tspan>",
+                        "<tspan x=\"%s\" y=\"%s\"%s>%s</tspan>",
                         fmt(cluster.x),
                         fmt(line.baseline),
+                        attributes,
                         escape(cluster.text),
                     ),
                 )

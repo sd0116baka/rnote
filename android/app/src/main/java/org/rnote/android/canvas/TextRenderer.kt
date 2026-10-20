@@ -16,12 +16,14 @@ object TextRenderer {
         canvas.save()
         canvas.concat(matrixOf(element))
         if (shaped != null) {
-            // The shared Rust layout owns wrapping, alignment and positions.
+            // The shared Rust layout owns wrapping, alignment and positions;
+            // ranged attributes change the paint per cluster.
             paint.textAlign = Paint.Align.LEFT
             for (line in shaped.lines) {
                 for (cluster in line.clusters) {
                     if (cluster.text.isEmpty()) continue
-                    canvas.drawText(cluster.text, cluster.x, line.baseline, paint)
+                    val effective = paintForCluster(element, paint, cluster)
+                    canvas.drawText(cluster.text, cluster.x, line.baseline, effective)
                 }
             }
             canvas.restore()
@@ -42,6 +44,32 @@ object TextRenderer {
             baseline += lineHeight
         }
         canvas.restore()
+    }
+
+    private fun paintForCluster(
+        element: Element,
+        base: Paint,
+        cluster: TextShaper.Cluster,
+    ): Paint {
+        if (cluster.italic == null && cluster.weight == null && cluster.color == null &&
+            !cluster.underline && !cluster.strikethrough
+        ) {
+            return base
+        }
+        val paint = Paint(base)
+        val bold = element.textBold || (cluster.weight ?: 0) >= 600
+        val italic = element.textItalic || cluster.italic == true
+        val style = when {
+            bold && italic -> Typeface.BOLD_ITALIC
+            bold -> Typeface.BOLD
+            italic -> Typeface.ITALIC
+            else -> Typeface.NORMAL
+        }
+        paint.typeface = Typeface.create("sans-serif", style)
+        paint.color = cluster.color ?: element.textColor
+        paint.isUnderlineText = cluster.underline
+        paint.isStrikeThruText = cluster.strikethrough
+        return paint
     }
 
     private fun paintFor(element: Element): Paint {

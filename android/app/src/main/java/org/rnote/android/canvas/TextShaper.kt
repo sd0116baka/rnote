@@ -10,7 +10,15 @@ import org.rnote.android.model.Element
  * and the SVG export all draw at the same coordinates.
  */
 object TextShaper {
-    data class Cluster(val text: String, val x: Float)
+    data class Cluster(
+        val text: String,
+        val x: Float,
+        val italic: Boolean? = null,
+        val weight: Int? = null,
+        val color: Int? = null,
+        val underline: Boolean = false,
+        val strikethrough: Boolean = false,
+    )
     data class Line(val baseline: Float, val top: Float, val width: Float, val clusters: List<Cluster>)
     data class Shaped(
         val width: Float,
@@ -33,6 +41,7 @@ object TextShaper {
             .put("italic", element.textItalic)
             .put("alignment", element.textAlignment)
             .put("family", "sans-serif")
+        rangedAttributes(element)?.let { request.put("ranges", it) }
         val result = NativeCore.textLayout(request)
         val shaped = result?.let { parse(it) }
         cache[element.id] = shaped
@@ -66,6 +75,52 @@ object TextShaper {
             affine[1] * x + affine[3] * y + affine[5],
         )
 
+    /** Ranged attributes from the text style, in character offsets. */
+    private fun rangedAttributes(element: Element): org.json.JSONArray? {
+        val textStyle = element.raw.optJSONObject("textstroke")
+            ?.optJSONObject("text_style") ?: return null
+        val items = textStyle.optJSONArray("ranged_text_attributes") ?: return null
+        if (items.length() == 0) return null
+        val ranges = org.json.JSONArray()
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: continue
+            val range = item.optJSONObject("range") ?: continue
+            val attribute = item.optJSONObject("attribute") ?: continue
+            val start = range.optInt("start", 0)
+            val end = range.optInt("end", 0)
+            if (end <= start) continue
+            val entry = JSONObject().put("start", start).put("end", end)
+            when (attribute.optString("font_style")) {
+                "italic", "oblique" -> entry.put("italic", true)
+                "regular" -> entry.put("italic", false)
+            }
+            if (attribute.has("font_weight")) {
+                entry.put("weight", attribute.optInt("font_weight", 400))
+            }
+            if (attribute.has("font_family")) {
+                entry.put("family", attribute.optString("font_family"))
+            }
+            attribute.optJSONObject("text_color")?.let { color ->
+                entry.put(
+                    "color",
+                    org.json.JSONArray()
+                        .put(color.optDouble("r", 0.0))
+                        .put(color.optDouble("g", 0.0))
+                        .put(color.optDouble("b", 0.0))
+                        .put(color.optDouble("a", 1.0)),
+                )
+            }
+            if (attribute.has("underline")) {
+                entry.put("underline", attribute.optBoolean("underline"))
+            }
+            if (attribute.has("strikethrough")) {
+                entry.put("strikethrough", attribute.optBoolean("strikethrough"))
+            }
+            ranges.put(entry)
+        }
+        return ranges.takeIf { it.length() > 0 }
+    }
+
     private fun parse(result: JSONObject): Shaped {
         val lines = mutableListOf<Line>()
         val items = result.optJSONArray("lines")
@@ -81,6 +136,25 @@ object TextShaper {
                             Cluster(
                                 text = cluster.optString("text"),
                                 x = cluster.optDouble("x", 0.0).toFloat(),
+                                italic = if (cluster.has("italic")) {
+                                    cluster.optBoolean("italic")
+                                } else {
+                                    null
+                                },
+                                weight = if (cluster.has("weight")) {
+                                    cluster.optInt("weight")
+                                } else {
+                                    null
+                                },
+                                color = cluster.optJSONArray("color")?.let { values ->
+                                    fun channel(index: Int): Int =
+                                        (values.optDouble(index, 0.0).coerceIn(0.0, 1.0) * 255.0)
+                                            .toInt()
+                                    (channel(3) shl 24) or (channel(0) shl 16) or
+                                        (channel(1) shl 8) or channel(2)
+                                },
+                                underline = cluster.optBoolean("underline", false),
+                                strikethrough = cluster.optBoolean("strikethrough", false),
                             ),
                         )
                     }

@@ -946,6 +946,69 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun rangedTextAttributesAreApplied() {
+        launchEditor()
+        val style = JSONObject()
+            .put("font_family", "sans-serif")
+            .put("font_size", 48.0)
+            .put("font_weight", 400)
+            .put("font_style", "regular")
+            .put(
+                "color",
+                JSONObject().put("r", 0.0).put("g", 0.0).put("b", 0.0).put("a", 1.0),
+            )
+            .put("max_width", 600.0)
+            .put("alignment", "start")
+            .put(
+                "ranged_text_attributes",
+                JSONArray()
+                    .put(
+                        JSONObject()
+                            .put("range", JSONObject().put("start", 0).put("end", 5))
+                            .put("attribute", JSONObject().put("font_style", "italic")),
+                    )
+                    .put(
+                        JSONObject()
+                            .put("range", JSONObject().put("start", 6).put("end", 11))
+                            .put(
+                                "attribute",
+                                JSONObject()
+                                    .put("font_weight", 700)
+                                    .put(
+                                        "text_color",
+                                        JSONObject().put("r", 1.0).put("g", 0.0)
+                                            .put("b", 0.0).put("a", 1.0),
+                                    ),
+                            ),
+                    ),
+            )
+        val raw = JSONObject().put(
+            "textstroke",
+            JSONObject()
+                .put("text", "Hello world")
+                .put(
+                    "affine",
+                    JSONArray().put(1).put(0).put(0).put(1).put(100).put(200),
+                )
+                .put("text_style", style),
+        )
+        scenario.onActivity { activity ->
+            activity.state.document.add(org.rnote.android.model.Element(raw))
+            activity.state.notifyChanged()
+        }
+
+        val svg = File(instrumentation.targetContext.filesDir, "ranged-text.svg")
+        svg.delete()
+        runCommand(
+            JSONObject().put("type", "export").put("format", "svg").put("path", svg.absolutePath),
+        )
+        val text = svg.readText()
+        assertTrue("Ranged italic must reach the SVG: ${text.takeLast(1200)}", text.contains("font-style=\"italic\""))
+        assertTrue("Ranged weight must reach the SVG", text.contains("font-weight=\"700\""))
+        assertTrue("Ranged color must reach the SVG", text.contains("fill=\"#ff0000\""))
+    }
+
+    @Test
     fun textBoundsUseTheShapedLayout() {
         launchEditor()
         runCommand(

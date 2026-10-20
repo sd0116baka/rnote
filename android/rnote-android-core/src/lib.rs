@@ -438,6 +438,63 @@ pub unsafe extern "C" fn rnote_text_layout(
         };
         let font_size = font_size.clamp(1.0, 512.0);
         let line_height = (font_size * 1.2).max(font_size);
+
+        #[derive(Clone, Default)]
+        struct RangeStyle {
+            start: usize,
+            end: usize,
+            italic: Option<bool>,
+            weight: Option<u16>,
+            color: Option<[f64; 4]>,
+            family: Option<String>,
+            underline: bool,
+            strikethrough: bool,
+        }
+        fn char_to_byte(text: &str, char_index: usize) -> usize {
+            text.char_indices()
+                .nth(char_index)
+                .map(|(byte, _)| byte)
+                .unwrap_or(text.len())
+        }
+        let mut ranges: Vec<RangeStyle> = vec![];
+        if let Some(items) = request["ranges"].as_array() {
+            for item in items {
+                let start = item["start"].as_u64().unwrap_or(0) as usize;
+                let end = item["end"].as_u64().unwrap_or(0) as usize;
+                if end <= start {
+                    continue;
+                }
+                let color = item["color"].as_array().and_then(|values| {
+                    if values.len() < 4 {
+                        return None;
+                    }
+                    Some([
+                        values[0].as_f64().unwrap_or(0.0),
+                        values[1].as_f64().unwrap_or(0.0),
+                        values[2].as_f64().unwrap_or(0.0),
+                        values[3].as_f64().unwrap_or(1.0),
+                    ])
+                });
+                ranges.push(RangeStyle {
+                    start: char_to_byte(text, start),
+                    end: char_to_byte(text, end),
+                    italic: item["italic"].as_bool(),
+                    weight: item["weight"].as_u64().map(|value| value as u16),
+                    color,
+                    family: item["family"].as_str().map(|value| value.to_string()),
+                    underline: item["underline"].as_bool().unwrap_or(false),
+                    strikethrough: item["strikethrough"].as_bool().unwrap_or(false),
+                });
+            }
+        }
+        let mut boundaries = std::collections::BTreeSet::new();
+        boundaries.insert(0usize);
+        boundaries.insert(text.len());
+        for range in &ranges {
+            boundaries.insert(range.start.min(text.len()));
+            boundaries.insert(range.end.min(text.len()));
+        }
+        let boundary_list: Vec<usize> = boundaries.into_iter().collect();
         let font_system = text_fonts().lock().map_err(|_| ()).ok();
         let Some(font_system) = font_system else {
             return json!({"error":"Font system unavailable"});
@@ -450,7 +507,36 @@ pub unsafe extern "C" fn rnote_text_layout(
         let mut buffer = Buffer::new(&mut font_system, Metrics::new(font_size, line_height));
         let width_opt = if max_width > 1.0 { Some(max_width) } else { None };
         buffer.set_size(&mut font_system, width_opt, None);
-        buffer.set_text(&mut font_system, text, attrs, Shaping::Advanced);
+        let mut spans: Vec<(&str, Attrs)> = Vec::new();
+        for pair in boundary_list.windows(2) {
+            let (start, end) = (pair[0], pair[1]);
+            if start >= end {
+                continue;
+            }
+            let mut segment_attrs = attrs;
+            for range in &ranges {
+                if range.start <= start && start < range.end {
+                    if let Some(range_italic) = range.italic {
+                        segment_attrs = segment_attrs.style(if range_italic {
+                            Style::Italic
+                        } else {
+                            Style::Normal
+                        });
+                    }
+                    if let Some(range_weight) = range.weight {
+                        segment_attrs = segment_attrs.weight(Weight(range_weight));
+                    }
+                    if let Some(ref range_family) = range.family {
+                        segment_attrs = segment_attrs.family(Family::Name(range_family));
+                    }
+                }
+            }
+            spans.push((&text[start..end], segment_attrs));
+        }
+        if spans.is_empty() {
+            spans.push((text, attrs));
+        }
+        buffer.set_rich_text(&mut font_system, spans, attrs, Shaping::Advanced);
         buffer.shape_until_scroll(&mut font_system, false);
 
         let mut lines: Vec<Value> = vec![];
@@ -477,10 +563,46 @@ pub unsafe extern "C" fn rnote_text_layout(
                     continue;
                 }
                 last_start = Some((glyph.start, glyph.end));
-                clusters.push(json!({
+                let mut cluster = json!({
                     "text": cluster_text,
                     "x": (glyph.x + offset) as f64,
-                }));
+                });
+                let mut italic_opt: Option<bool> = None;
+                let mut weight_opt: Option<u16> = None;
+                let mut color_opt: Option<[f64; 4]> = None;
+                let mut underline = false;
+                let mut strikethrough = false;
+                for range_style in &ranges {
+                    if range_style.start <= glyph.start && glyph.start < range_style.end {
+                        if let Some(value) = range_style.italic {
+                            italic_opt = Some(value);
+                        }
+                        if let Some(value) = range_style.weight {
+                            weight_opt = Some(value);
+                        }
+                        if let Some(value) = range_style.color {
+                            color_opt = Some(value);
+                        }
+                        underline |= range_style.underline;
+                        strikethrough |= range_style.strikethrough;
+                    }
+                }
+                if let Some(value) = italic_opt {
+                    cluster["italic"] = json!(value);
+                }
+                if let Some(value) = weight_opt {
+                    cluster["weight"] = json!(value);
+                }
+                if let Some(value) = color_opt {
+                    cluster["color"] = json!(value);
+                }
+                if underline {
+                    cluster["underline"] = json!(true);
+                }
+                if strikethrough {
+                    cluster["strikethrough"] = json!(true);
+                }
+                clusters.push(cluster);
             }
             lines.push(json!({
                 "baseline": run.line_y as f64,
@@ -1017,6 +1139,36 @@ mod tests {
         let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
         let x = value["lines"][0]["clusters"][0]["x"].as_f64().unwrap();
         assert!(x > 1.0, "center alignment must offset the line: {x}");
+    }
+
+    #[test]
+    fn text_layout_applies_ranged_attributes() {
+        let request = json!({
+            "text": "Hello world",
+            "fontSize": 32.0,
+            "maxWidth": 600.0,
+            "ranges": [{
+                "start": 0,
+                "end": 5,
+                "italic": true,
+                "weight": 700,
+                "color": [1.0, 0.0, 0.0, 1.0],
+                "underline": true
+            }]
+        })
+        .to_string();
+        let pointer = unsafe { rnote_text_layout(request.as_ptr(), request.len()) };
+        let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
+        assert!(value["error"].is_null(), "layout failed: {value}");
+        let clusters = value["lines"][0]["clusters"].as_array().unwrap();
+        let italic_cluster = clusters.iter().find(|c| c["text"] == "H").unwrap();
+        assert_eq!(italic_cluster["italic"], true);
+        assert_eq!(italic_cluster["weight"], 700);
+        assert_eq!(italic_cluster["underline"], true);
+        assert_eq!(italic_cluster["color"][0], 1.0);
+        let plain_cluster = clusters.iter().find(|c| c["text"] == "w").unwrap();
+        assert!(plain_cluster.get("italic").is_none());
+        assert!(plain_cluster.get("weight").is_none());
     }
 
     #[test]

@@ -118,6 +118,17 @@ class EditorBehaviorTest {
         return JSONObject().put("type", "stroke").put("points", array)
     }
 
+    private fun shapeCommand(
+        kind: String,
+        finish: Boolean,
+        vararg points: Pair<Float, Float>,
+    ): JSONObject {
+        val array = JSONArray()
+        for ((x, y) in points) array.put(JSONArray().put(x.toDouble()).put(y.toDouble()))
+        return JSONObject().put("type", "shape").put("kind", kind).put("points", array)
+            .put("finish", finish)
+    }
+
     private fun pointer(
         toolType: Int,
         x: Float,
@@ -336,6 +347,37 @@ class EditorBehaviorTest {
 
         assertTrue(runCommand(JSONObject().put("type", "undo")).getBoolean("ok"))
         assertEquals(1, elementCount())
+    }
+
+    @Test
+    fun shaperCommitsOneConstructionAndUndoRemovesIt() {
+        launchEditor()
+        val line = runCommand(shapeCommand("line", false, 100f to 100f, 300f to 220f))
+        assertTrue(line.optString("error", "no error"), line.getBoolean("ok"))
+        assertEquals("line", line.getString("shapeKind"))
+        assertEquals(1, elementCount())
+        assertFalse(line.getBoolean("shapeInProgress"))
+
+        runCommand(JSONObject().put("type", "undo"))
+        assertEquals("One undo removes the whole shape", 0, elementCount())
+    }
+
+    @Test
+    fun polygonWaitsForFinishBeforeItIsCommitted() {
+        launchEditor()
+        val open = runCommand(
+            shapeCommand("polygon", false, 100f to 100f, 300f to 100f, 300f to 300f),
+        )
+        assertTrue(open.getBoolean("ok"))
+        assertEquals("An unfinished polygon is not committed", 0, elementCount())
+        assertTrue("The construction stays in progress", open.getBoolean("shapeInProgress"))
+
+        val closed = runCommand(
+            shapeCommand("polygon", true, 100f to 100f, 300f to 100f, 300f to 300f),
+        )
+        assertTrue(closed.getBoolean("ok"))
+        assertEquals(1, elementCount())
+        assertFalse(closed.getBoolean("shapeInProgress"))
     }
 
     @Test

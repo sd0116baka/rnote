@@ -54,6 +54,10 @@ object EditorAutomation {
             }
             "stroke" -> stroke(state, command)
             "erase" -> erase(state, command)
+            "shape" -> shape(activity, state, command)
+            "setShapeKind" -> state.setShapeKind(command.optString("kind"))
+            "setShapeFill" -> state.setShapeFill(command.optBoolean("fill", true))
+            "setFillColor" -> state.setFillColor(command.optLong("color", 0x551E88E5).toInt())
             "undo" -> state.undo()
             "redo" -> state.redo()
             "pan" -> {
@@ -136,6 +140,49 @@ object EditorAutomation {
         return null
     }
 
+    /**
+     * Replays a shaper gesture through the same builders as the canvas. The
+     * caller can add `finish` for polylines and polygons.
+     */
+    private fun shape(activity: MainActivity, state: EditorState, command: JSONObject) {
+        command.optString("kind").takeIf { it.isNotBlank() }?.let(state::setShapeKind)
+        val values = command.optJSONArray("points") ?: throw RnoteError("A shape needs points.")
+        if (values.length() < 2) throw RnoteError("A shape needs at least two points.")
+        val events = mutableListOf<JSONObject>()
+        for (index in 0 until values.length()) {
+            val point = readPoint(values.opt(index), index) ?: continue
+            val phase = if (index == 0) "down" else "down"
+            events.add(event(phase, point))
+        }
+        if (events.isEmpty()) throw RnoteError("A shape needs valid points.")
+        events.add(event("up", readPoint(values.opt(values.length() - 1), values.length() - 1)!!))
+        if (command.optBoolean("finish", false)) {
+            events.add(event("finish", readPoint(values.opt(values.length() - 1), values.length() - 1)!!))
+        }
+        val zoom = activity.canvasView?.zoom() ?: 1f
+        val result = state.buildShape(events, zoom) ?: throw RnoteError("The shaper is unavailable.")
+        if (result.has("error")) throw RnoteError(result.optString("error"))
+        val finished = result.optBoolean("finished", false)
+        if (finished) {
+            val strokes = result.optJSONArray("strokes")
+            val list = mutableListOf<JSONObject>()
+            if (strokes != null) {
+                for (index in 0 until strokes.length()) {
+                    strokes.optJSONObject(index)?.let(list::add)
+                }
+            }
+            state.addShapeStrokes(list)
+            state.setShapeInProgress(false)
+        } else {
+            state.setShapeInProgress(true)
+        }
+    }
+
+    private fun event(phase: String, point: InkPoint): JSONObject = JSONObject()
+        .put("phase", phase)
+        .put("pos", JSONArray().put(point.x.toDouble()).put(point.y.toDouble()))
+        .put("pressure", 1.0)
+
     private fun erase(state: EditorState, command: JSONObject) {
         val x = command.optDouble("x", Double.NaN).toFloat()
         val y = command.optDouble("y", Double.NaN).toFloat()
@@ -170,6 +217,7 @@ object EditorAutomation {
     private fun tool(name: String): Tool = when (name.trim().uppercase()) {
         "PEN", "BRUSH" -> Tool.PEN
         "MARKER", "HIGHLIGHTER" -> Tool.MARKER
+        "SHAPER", "SHAPE" -> Tool.SHAPER
         "ERASER" -> Tool.ERASER
         "HAND" -> Tool.HAND
         else -> throw RnoteError("Unknown tool: $name")
@@ -203,6 +251,10 @@ object EditorAutomation {
             .put("dirty", state.document.dirty)
             .put("eraserStyle", state.eraserStyle.key)
             .put("eraserWidth", state.eraserWidth.toDouble())
+            .put("shapeKind", state.shapeKind)
+            .put("shapeFill", state.shapeFill)
+            .put("fillColor", state.fillColor)
+            .put("shapeInProgress", state.shapeInProgress)
             .put("nativeCoreAvailable", NativeCore.isAvailable())
             .put("nativeCoreVersion", NativeCore.version())
     }

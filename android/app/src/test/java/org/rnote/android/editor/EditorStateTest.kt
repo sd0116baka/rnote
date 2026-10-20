@@ -104,6 +104,61 @@ class EditorStateTest {
         assertEquals(1f, state.viewZoom, 0.001f)
     }
 
+    private fun rectShape(): JSONObject = JSONObject().put(
+        "shapestroke",
+        JSONObject()
+            .put(
+                "shape",
+                JSONObject().put(
+                    "rect",
+                    JSONObject()
+                        .put("cuboid", JSONObject().put("half_extents", JSONArray().put(50).put(30)))
+                        .put("affine", JSONArray().put(1).put(0).put(0).put(1).put(100).put(100)),
+                ),
+            )
+            .put("style", JSONObject().put("smooth", JSONObject().put("stroke_width", 3))),
+    )
+
+    @Test
+    fun shapeStrokesCommitAsOneUndoStep() {
+        val state = EditorState()
+        state.setShapeKind("rect")
+        assertEquals(2, state.addShapeStrokes(listOf(rectShape(), rectShape())))
+        assertEquals(2, state.document.elements.size)
+        assertTrue(state.document.elements.all { it.supported })
+
+        assertTrue(state.undo())
+        assertEquals("One undo removes the whole construction", 0, state.document.elements.size)
+    }
+
+    @Test
+    fun shapeStyleCarriesWidthColourAndFill() {
+        val state = EditorState()
+        state.setInkWidth(8f)
+        state.setInkColor(0xFF204080.toInt())
+
+        val plain = state.shapeStyleJson().getJSONObject("smooth")
+        assertEquals(8.0, plain.getDouble("stroke_width"), 0.001)
+        assertEquals(0x20 / 255.0, plain.getJSONObject("stroke_color").getDouble("r"), 0.01)
+        assertTrue("Fill stays empty until it is enabled", plain.isNull("fill_color"))
+        assertEquals("const", plain.getString("pressure_curve"))
+
+        state.setShapeFill(true)
+        state.setFillColor(0x55123456)
+        val filled = state.shapeStyleJson().getJSONObject("smooth")
+            .getJSONObject("fill_color")
+        assertEquals(0x12 / 255.0, filled.getDouble("r"), 0.01)
+        assertEquals(0x55 / 255.0, filled.getDouble("a"), 0.01)
+    }
+
+    @Test
+    fun unknownShapeKindIsRejected() {
+        val state = EditorState()
+        org.junit.Assert.assertThrows(org.rnote.android.model.RnoteError::class.java) {
+            state.setShapeKind("blob")
+        }
+    }
+
     @Test
     fun splitEraserKeepsTheRemainingPartsAndUsesOneCheckpoint() {
         val state = EditorState()

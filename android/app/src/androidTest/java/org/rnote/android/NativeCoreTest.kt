@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -88,6 +89,126 @@ class NativeCoreTest {
         val json = JSONObject().put("stroke_color", org.rnote.android.model.colorJson(color))
         assertEquals(0xAA / 255.0, json.getJSONObject("stroke_color").getDouble("r"), 0.01)
     }
+
+    @Test
+    fun shaperBuildersProducePreviewAndStrokes() {
+        val style = JSONObject().put(
+            "smooth",
+            JSONObject()
+                .put("stroke_width", 2.0)
+                .put("stroke_color", org.rnote.android.model.colorJson(0xFF1B1B1F.toInt()))
+                .put("fill_color", JSONObject.NULL)
+                .put("pressure_curve", "const")
+                .put("line_style", "solid")
+                .put("line_cap", "straight"),
+        )
+        fun run(kind: String, events: List<JSONObject>): JSONObject {
+            val array = JSONArray()
+            events.forEach(array::put)
+            val result = NativeCore.buildShape(
+                JSONObject().put("kind", kind).put("style", style).put("zoom", 1.0)
+                    .put("constraints", JSONObject()).put("events", array),
+            )
+            assertNotNull("$kind returned no result", result)
+            assertEquals("$kind failed: $result", null, result!!.opt("error"))
+            return result
+        }
+        fun drag(events: MutableList<JSONObject>, x: Float, y: Float) {
+            events.add(event(x, y, "down"))
+            events.add(event(x, y, "up"))
+        }
+        fun drags(count: Int, vararg points: Pair<Float, Float>): MutableList<JSONObject> {
+            val events = mutableListOf(event(100f, 100f, "down"))
+            repeat(count) { index ->
+                val (x, y) = points[index]
+                drag(events, x, y)
+            }
+            return events
+        }
+
+        // Every kind previews after the first press.
+        for (kind in listOf(
+            "line", "arrow", "rect", "ellipse", "foci_ellipse", "grid", "coords_2d",
+            "coords_3d", "quadrant", "quadbez", "cubbez", "polyline", "polygon",
+        )) {
+            val preview = run(kind, listOf(event(100f, 100f, "down")))
+            assertFalse("$kind must not be finished after one press", preview.optBoolean("finished"))
+            assertTrue("$kind preview has no commands", preview.getJSONArray("commands").length() > 0)
+        }
+
+        // One drag finishes these; some emit more than one stroke.
+        for ((kind, strokes) in listOf(
+            "line" to 1, "arrow" to 1, "rect" to 1, "ellipse" to 1,
+            "coords_2d" to 4, "quadrant" to 2, "coords_3d" to 6,
+        )) {
+            val result = run(kind, drags(1, 220f to 180f))
+            assertTrue("$kind must finish on up", result.optBoolean("finished"))
+            assertEquals("$kind stroke count", strokes, result.getJSONArray("strokes").length())
+        }
+
+        // Two drags.
+        for (kind in listOf("quadbez", "grid")) {
+            val result = run(kind, drags(2, 180f to 120f, 240f to 200f))
+            assertTrue("$kind must finish after two drags", result.optBoolean("finished"))
+            assertTrue("$kind produced no stroke", result.getJSONArray("strokes").length() > 0)
+        }
+
+        // Three drags.
+        for (kind in listOf("cubbez", "foci_ellipse")) {
+            val result = run(kind, drags(3, 160f to 90f, 220f to 210f, 280f to 120f))
+            assertTrue("$kind must finish after three drags", result.optBoolean("finished"))
+            assertTrue("$kind produced no stroke", result.getJSONArray("strokes").length() > 0)
+        }
+
+        // Polylines and polygons need the Return key event.
+        for (kind in listOf("polyline", "polygon")) {
+            val events = drags(2, 220f to 100f, 220f to 240f)
+            assertFalse(
+                "$kind must wait for the finish event",
+                run(kind, events).optBoolean("finished"),
+            )
+            events.add(event(220f, 240f, "finish"))
+            val closed = run(kind, events)
+            assertTrue("$kind must finish on Return", closed.optBoolean("finished"))
+            assertEquals("$kind stroke count", 1, closed.getJSONArray("strokes").length())
+        }
+    }
+
+    @Test
+    fun polygonWaitsForTheFinishEvent() {
+        val style = JSONObject().put(
+            "smooth",
+            JSONObject().put("stroke_width", 2.0)
+                .put("stroke_color", org.rnote.android.model.colorJson(0xFF1B1B1F.toInt()))
+                .put("fill_color", JSONObject.NULL)
+                .put("pressure_curve", "const")
+                .put("line_style", "solid")
+                .put("line_cap", "straight"),
+        )
+        val events = JSONArray()
+            .put(event(0f, 0f, "down"))
+            .put(event(100f, 0f, "down"))
+            .put(event(100f, 100f, "down"))
+            .put(event(100f, 100f, "up"))
+        val open = NativeCore.buildShape(
+            JSONObject().put("kind", "polygon").put("style", style).put("zoom", 1.0)
+                .put("constraints", JSONObject()).put("events", events),
+        )!!
+        assertEquals("A polygon needs the Return key event", false, open.optBoolean("finished"))
+
+        events.put(event(100f, 100f, "finish"))
+        val closed = NativeCore.buildShape(
+            JSONObject().put("kind", "polygon").put("style", style).put("zoom", 1.0)
+                .put("constraints", JSONObject()).put("events", events),
+        )!!
+        assertEquals(true, closed.optBoolean("finished"))
+        assertTrue(closed.getJSONArray("strokes").length() > 0)
+    }
+
+    private fun event(x: Float, y: Float, phase: String): JSONObject = JSONObject()
+        .put("phase", phase)
+        .put("pos", JSONArray().put(x.toDouble()).put(y.toDouble()))
+        .put("pressure", 1.0)
 
     @Test
     fun sharedNativeObjectsAreFreedWithoutCrash() {

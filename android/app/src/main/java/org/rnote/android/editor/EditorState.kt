@@ -8,6 +8,8 @@ import org.rnote.android.model.InkPoint
 import org.rnote.android.model.Bounds
 import org.rnote.android.model.NoteDocument
 import org.rnote.android.model.RnoteFile
+import org.rnote.android.model.RnoteError
+import org.rnote.android.model.colorJson
 import org.rnote.android.model.StrokeSplit
 import java.io.File
 import java.io.InputStream
@@ -26,6 +28,23 @@ class EditorState {
 
         /** Upstream `EraserConfig::WIDTH_DEFAULT`. */
         const val ERASER_WIDTH_DEFAULT = 12f
+
+        /** Upstream shaper builders, in the desktop page order. */
+        val SHAPE_KINDS = listOf(
+            "line",
+            "arrow",
+            "rect",
+            "ellipse",
+            "foci_ellipse",
+            "grid",
+            "coords_2d",
+            "coords_3d",
+            "quadrant",
+            "quadbez",
+            "cubbez",
+            "polyline",
+            "polygon",
+        )
     }
 
     var document: NoteDocument = NoteDocument()
@@ -53,6 +72,16 @@ class EditorState {
     var inputMode: InputMode = InputMode.FINGER_PAN_PENCIL_DRAW
         private set
     var eraserStyle: EraserStyle = EraserStyle.TRASH_COLLIDING_STROKES
+        private set
+    var shapeKind: String = SHAPE_KINDS.first()
+        private set
+    var shapeFill: Boolean = false
+        private set
+    var fillColor: Int = 0x551E88E5.toInt()
+        private set
+
+    /** True while a shape construction waits for its final event. */
+    var shapeInProgress: Boolean = false
         private set
     var eraserWidth: Float = ERASER_WIDTH_DEFAULT
         private set
@@ -257,6 +286,67 @@ class EditorState {
         }
         document.add(element)
         return element
+    }
+
+    fun setShapeKind(kind: String) {
+        if (kind !in SHAPE_KINDS) throw RnoteError("Unknown shape kind: $kind")
+        shapeKind = kind
+        notifyChanged()
+    }
+
+    fun setShapeFill(fill: Boolean) {
+        shapeFill = fill
+        notifyChanged()
+    }
+
+    fun setFillColor(color: Int) {
+        fillColor = color
+        notifyChanged()
+    }
+
+    fun setShapeInProgress(inProgress: Boolean) {
+        if (shapeInProgress == inProgress) return
+        shapeInProgress = inProgress
+        notifyChanged()
+    }
+
+    /** Style block shared by the shaper preview and the committed strokes. */
+    fun shapeStyleJson(): JSONObject = JSONObject().put(
+        "smooth",
+        JSONObject()
+            .put("stroke_width", inkWidth.toDouble())
+            .put("stroke_color", colorJson(inkColor))
+            .put(
+                "fill_color",
+                if (shapeFill) colorJson(fillColor) else JSONObject.NULL,
+            )
+            .put("pressure_curve", "const")
+            .put("line_style", "solid")
+            .put("line_cap", "straight"),
+    )
+
+    /**
+     * Replays shaper pointer events through the upstream builders. The result
+     * holds the live preview `commands` and, when finished, the `strokes`.
+     */
+    fun buildShape(events: List<JSONObject>, zoom: Float): JSONObject? {
+        if (events.isEmpty()) return null
+        return NativeCore.buildShape(
+            JSONObject()
+                .put("kind", shapeKind)
+                .put("style", shapeStyleJson())
+                .put("zoom", zoom.toDouble())
+                .put("constraints", JSONObject().put("enabled", false))
+                .put("events", JSONArray(events)),
+        )
+    }
+
+    /** Adds every stroke of one finished construction as a single undo step. */
+    fun addShapeStrokes(strokes: List<JSONObject>): Int {
+        if (strokes.isEmpty()) return 0
+        document.checkpoint()
+        document.appendAll(strokes.map { Element(it) })
+        return strokes.size
     }
 
     fun setEraserStyle(style: EraserStyle) {

@@ -72,6 +72,10 @@ private data class EditorSnapshot(
     val inputMode: InputMode,
     val eraserStyle: EraserStyle,
     val eraserWidth: Float,
+    val shapeKind: String,
+    val shapeFill: Boolean,
+    val fillColor: Int,
+    val shapeInProgress: Boolean,
     val canUndo: Boolean,
     val canRedo: Boolean,
 )
@@ -109,6 +113,10 @@ fun RnoteApp(
         inputMode = state.inputMode,
         eraserStyle = state.eraserStyle,
         eraserWidth = state.eraserWidth,
+        shapeKind = state.shapeKind,
+        shapeFill = state.shapeFill,
+        fillColor = state.fillColor,
+        shapeInProgress = state.shapeInProgress,
         canUndo = state.canUndo,
         canRedo = state.canRedo,
     )
@@ -157,6 +165,9 @@ fun RnoteApp(
                         state.setEraserWidth(width)
                         onPersistEraserWidth(width)
                     },
+                    onShapeKind = state::setShapeKind,
+                    onShapeFill = state::setShapeFill,
+                    onFillColor = state::setFillColor,
                     modifier = Modifier.width(168.dp).fillMaxHeight(),
                 )
             }
@@ -166,6 +177,7 @@ fun RnoteApp(
                 onUndo = { state.undo() },
                 onRedo = { state.redo() },
                 onFit = { canvas.value?.fitContent() },
+                onFinishShape = { canvas.value?.finishShape() },
             )
         }
     }
@@ -257,6 +269,9 @@ private fun ParameterPanel(
     onWidth: (Float) -> Unit,
     onColor: (Int) -> Unit,
     onEraserWidth: (Float) -> Unit,
+    onShapeKind: (String) -> Unit,
+    onShapeFill: (Boolean) -> Unit,
+    onFillColor: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -264,7 +279,68 @@ private fun ParameterPanel(
             modifier = Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (snapshot.tool == Tool.ERASER) {
+            if (snapshot.tool == Tool.SHAPER) {
+                Text("Shape", style = MaterialTheme.typography.labelLarge)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (row in EditorState.SHAPE_KINDS.chunked(2)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (kind in row) {
+                                val selected = snapshot.shapeKind == kind
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .border(
+                                            width = if (selected) 2.dp else 1.dp,
+                                            color = if (selected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outline,
+                                            shape = MaterialTheme.shapes.small,
+                                        )
+                                        .clickable { onShapeKind(kind) }
+                                        .padding(vertical = 6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        shapeKindLabel(kind),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                FilterChip(
+                    selected = snapshot.shapeFill,
+                    onClick = { onShapeFill(!snapshot.shapeFill) },
+                    label = { Text("Fill") },
+                )
+                if (snapshot.shapeFill) {
+                    Text("Fill color", style = MaterialTheme.typography.labelLarge)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (row in InkColors.chunked(4)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for (color in row) {
+                                    val fill = fillSwatch(color)
+                                    val selected = snapshot.fillColor == fill
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(fill))
+                                            .border(
+                                                width = if (selected) 3.dp else 1.dp,
+                                                color = if (selected) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.outline,
+                                                shape = CircleShape,
+                                            )
+                                            .clickable { onFillColor(fill) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (snapshot.tool == Tool.ERASER) {
                 // The desktop eraser has its own width, separate from the pen.
                 Text("Eraser width", style = MaterialTheme.typography.labelLarge)
                 Slider(
@@ -341,13 +417,14 @@ private fun EditorToolbar(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onFit: () -> Unit,
+    onFinishShape: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            for (tool in listOf(Tool.PEN, Tool.MARKER, Tool.ERASER)) {
+            for (tool in listOf(Tool.PEN, Tool.MARKER, Tool.SHAPER, Tool.ERASER, Tool.HAND)) {
                 FilterChip(
                     selected = snapshot.tool == tool,
                     onClick = { onTool(tool) },
@@ -356,6 +433,10 @@ private fun EditorToolbar(
                 Spacer(modifier = Modifier.width(6.dp))
             }
             Spacer(modifier = Modifier.width(12.dp))
+            if (snapshot.shapeInProgress) {
+                TextButton(onClick = onFinishShape) { Text("Finish shape") }
+                Spacer(modifier = Modifier.width(6.dp))
+            }
             TextButton(onClick = onUndo, enabled = snapshot.canUndo) { Text("Undo") }
             TextButton(onClick = onRedo, enabled = snapshot.canRedo) { Text("Redo") }
             Spacer(modifier = Modifier.weight(1f))
@@ -416,12 +497,33 @@ private fun SettingsDialog(
     )
 }
 
+/** Half-transparent fill variants of the ink swatches. */
+private fun fillSwatch(color: Int): Int = (color and 0x00FFFFFF) or 0x55000000
+
+private fun shapeKindLabel(kind: String): String = when (kind) {
+    "line" -> "Line"
+    "arrow" -> "Arrow"
+    "rect" -> "Rect"
+    "ellipse" -> "Ellipse"
+    "foci_ellipse" -> "Foci"
+    "grid" -> "Grid"
+    "coords_2d" -> "2D"
+    "coords_3d" -> "3D"
+    "quadrant" -> "Quadrant"
+    "quadbez" -> "Quad Bez"
+    "cubbez" -> "Cub Bez"
+    "polyline" -> "Polyline"
+    "polygon" -> "Polygon"
+    else -> kind
+}
+
 private fun eraserStyleLabel(style: EraserStyle): String = when (style) {
     EraserStyle.TRASH_COLLIDING_STROKES -> "Trash strokes"
     EraserStyle.SPLIT_COLLIDING_STROKES -> "Split strokes"
 }
 
 private fun toolLabel(tool: Tool): String = when (tool) {
+    Tool.SHAPER -> "Shaper"
     Tool.PEN -> "Pen"
     Tool.MARKER -> "Marker"
     Tool.ERASER -> "Eraser"

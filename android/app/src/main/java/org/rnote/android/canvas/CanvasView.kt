@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import org.json.JSONArray
 import org.json.JSONObject
 import org.rnote.android.editor.EditorState
 import org.rnote.android.editor.Tool
@@ -28,7 +29,7 @@ import kotlin.math.min
  * [EditorState], so gestures and automation share the same rules.
  */
 class CanvasView(context: Context, private val state: EditorState) : View(context) {
-    private enum class Gesture { NONE, DRAW, ERASE, NAVIGATE }
+    private enum class Gesture { NONE, DRAW, ERASE, NAVIGATE, SHAPE }
 
     private class CachedComposition(val revision: Long, val composition: Composition?)
 
@@ -46,6 +47,8 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     private val eraserCursorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private var eraserTip: FloatArray? = null
+    private val shapeEvents = mutableListOf<JSONObject>()
+    private var shapePreview: Composition? = null
     private var gesture = Gesture.NONE
     private var activePointerId = -1
     private var activeKind = PointerKind.OTHER
@@ -171,6 +174,12 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         val visible = visibleWorldBounds()
         drawPage(canvas, document, visible)
         drawElements(canvas, document, visible)
+        shapePreview?.let { preview ->
+            canvas.save()
+            applyCamera(canvas)
+            preview.draw(canvas)
+            canvas.restore()
+        }
         drawEraserCursor(canvas)
     }
 
@@ -353,6 +362,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         when (action) {
             InputAction.DRAW -> when (activeTool) {
                 Tool.PEN, Tool.MARKER -> beginStroke(event, index)
+                Tool.SHAPER -> beginShape(event, index)
                 Tool.ERASER -> beginErase(event, index)
                 Tool.HAND -> beginNavigation(event, -1)
             }
@@ -371,6 +381,60 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
             pressure(event, index, activeKind),
             event.eventTime / 1000.0,
         )
+    }
+
+    /**
+     * Feeds shaper pointer events to the upstream builders. A new press keeps
+     * an unfinished polyline or polygon going, like the desktop shaper pen.
+     */
+    private fun beginShape(event: MotionEvent, index: Int) {
+        gesture = Gesture.SHAPE
+        if (shapeEvents.isEmpty()) {
+            shapePreview = null
+            state.setShapeInProgress(true)
+        }
+        feedShape(event.getX(index), event.getY(index), "down")
+    }
+
+    /** Sends the Return key event that finishes polylines and polygons. */
+    fun finishShape() {
+        val last = shapeEvents.lastOrNull()?.optJSONArray("pos") ?: return
+        feedShapeWorld(last.optDouble(0, 0.0).toFloat(), last.optDouble(1, 0.0).toFloat(), "finish")
+    }
+
+    private fun feedShape(xPx: Float, yPx: Float, phase: String) {
+        val world = camera.screenToWorld(xPx, yPx)
+        feedShapeWorld(world[0], world[1], phase)
+    }
+
+    private fun feedShapeWorld(x: Float, y: Float, phase: String) {
+        shapeEvents.add(
+            JSONObject()
+                .put("phase", phase)
+                .put("pos", JSONArray().put(x.toDouble()).put(y.toDouble()))
+                .put("pressure", 1.0),
+        )
+        val result = state.buildShape(shapeEvents, camera.zoom) ?: return
+        if (result.optBoolean("finished", false)) {
+            commitShape(result)
+        } else {
+            shapePreview = Composition.from(result)
+        }
+        invalidate()
+    }
+
+    private fun commitShape(result: JSONObject) {
+        val strokes = result.optJSONArray("strokes")
+        val list = mutableListOf<JSONObject>()
+        if (strokes != null) {
+            for (index in 0 until strokes.length()) {
+                strokes.optJSONObject(index)?.let(list::add)
+            }
+        }
+        state.addShapeStrokes(list)
+        shapeEvents.clear()
+        shapePreview = null
+        state.setShapeInProgress(false)
     }
 
     private fun beginErase(event: MotionEvent, index: Int) {
@@ -417,6 +481,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                     eraseAt(event.getX(index), event.getY(index))
                 }
             }
+            Gesture.SHAPE -> {
+                val index = event.findPointerIndex(activePointerId)
+                if (index >= 0) feedShape(event.getX(index), event.getY(index), "down")
+            }
             Gesture.NAVIGATE -> {
                 val center = navigationCenter(event)
                 camera.panBy(center[0] - lastMidX, center[1] - lastMidY)
@@ -448,7 +516,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 rebaseNavigation(event)
             }
             Gesture.NONE -> if (event.pointerCount >= 2) beginNavigation(event, -1)
-            Gesture.ERASE -> Unit
+            Gesture.ERASE, Gesture.SHAPE -> Unit
         }
     }
 
@@ -467,6 +535,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 navPointers.remove(lifted)
                 if (navPointers.isEmpty()) resetGesture() else rebaseNavigation(event)
             }
+            Gesture.SHAPE -> if (lifted == activePointerId) {
+                feedShape(event.getX(event.actionIndex), event.getY(event.actionIndex), "up")
+                resetGesture()
+            }
             Gesture.NONE -> Unit
         }
     }
@@ -475,6 +547,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         when (gesture) {
             Gesture.DRAW -> finishStroke(event, event.findPointerIndex(activePointerId))
             Gesture.ERASE -> state.endEraseGesture()
+            Gesture.SHAPE -> {
+                val index = event.findPointerIndex(activePointerId)
+                if (index >= 0) feedShape(event.getX(index), event.getY(index), "up")
+            }
             Gesture.NAVIGATE, Gesture.NONE -> Unit
         }
         resetGesture()
@@ -483,6 +559,11 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
 
     private fun cancelGesture() {
         if (gesture == Gesture.ERASE) state.endEraseGesture()
+        if (gesture == Gesture.SHAPE) {
+            shapeEvents.clear()
+            shapePreview = null
+            state.setShapeInProgress(false)
+        }
         resetGesture()
         invalidate()
     }

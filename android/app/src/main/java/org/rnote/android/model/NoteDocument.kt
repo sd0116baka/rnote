@@ -48,6 +48,13 @@ class NoteDocument {
         notifyChanged()
     }
 
+    /** Appends elements without a checkpoint, for example shape strokes. */
+    fun appendAll(elements: Collection<Element>) {
+        if (elements.isEmpty()) return
+        elementList.addAll(elements)
+        notifyChanged()
+    }
+
     fun removeAll(removed: Collection<Element>, checkpoint: Boolean = true) {
         if (removed.isEmpty()) return
         if (checkpoint) checkpoint()

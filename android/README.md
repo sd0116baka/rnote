@@ -13,6 +13,8 @@
 - 新建、打开、保存 `.rnote` 文件，使用系统文件选择器（SAF）。
 - 笔、标记笔、橡皮。橡皮有整笔删除（默认）和分割（Split strokes）两种模式，与桌面版一致；分割只去掉被覆盖的部分并保留其余笔迹。
 - 橡皮有独立宽度，默认 12，与桌面版 `EraserConfig` 默认值一致。选中橡皮时在右侧面板调整。
+- Shaper：13 种构造器（直线、箭头、矩形、椭圆、双焦点椭圆、网格、2D/3D 坐标系、象限、二次/三次贝塞尔、折线、多边形），带实时预览。折线与多边形用工具栏的 `Finish shape` 结束。
+- Shaper 支持填充开关与填充色。
 - 形状笔迹在两种橡皮模式下都整笔删除；暂不支持的对象不会被误删。
 - 撤销、重做，最多 99 步；平移、缩放和切换工具不写入历史。
 - 旋转、分屏和窗口尺寸变化时保留当前文档、视图位置与撤销历史。
@@ -26,7 +28,7 @@
 - 打开旧版文件（0.5 至 0.15），读取时自动升级格式。
 - 保存时同时写入 `android_title` 与 `ipad_title`；iPad 版可读取同一标题。
 
-暂不支持：文本输入、位图 / 矢量图编辑与显示（保留原始 JSON，显示橙色占位）、形状工具、PDF 导入导出、文档标签页、笔音效。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
+暂不支持：文本输入、位图 / 矢量图编辑与显示（保留原始 JSON，显示橙色占位）、选择工具、PDF 导入导出、文档标签页、笔音效。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
 
 ## 输入模式
 
@@ -102,24 +104,28 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `save` | `path` | 保存；路径须在应用 `files/` 或 `cache/` 内 |
 | `open` | `path` | 打开；路径限制同上 |
 | `state` | — | 只返回状态 |
-| `tool` | `name`: `pen` / `marker` / `eraser` / `hand` | 切换工具 |
+| `tool` | `name`: `pen` / `marker` / `shaper` / `eraser` / `hand` | 切换工具 |
 | `setInputMode` | `mode`: `finger_pan` / `finger_and_pencil` | 切换输入模式并保存 |
 | `setEraserStyle` | `name`: `trash` / `split` | 切换橡皮模式 |
 | `setEraserWidth` | `width`: 1–500 | 设置橡皮宽度 |
+| `shape` | `kind`, `points`: `[[x,y],...]`, 可选 `finish` | 用上游构造器画一个形状；折线/多边形需要 `finish` |
+| `setShapeKind` | `kind`: 13 种之一 | 选择构造器 |
+| `setShapeFill` | `fill`: 布尔 | 开关填充 |
+| `setFillColor` | `color`: ARGB 整数 | 设置填充色 |
 
 `new` 与 `open` 和界面按钮一样，会清理绘制缓存并重新适配视图。
 
-结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
+结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
 
 限制：应用必须在前台。进程被杀后，先执行 `am start` 再发命令；系统会阻止后台启动界面。打开较大的文件需要等待解析完成，再读取状态文件。
 
 ## 测试
 
 ```sh
-./gradlew :app:testDebugUnitTest            # 38 项 JVM 单元测试
+./gradlew :app:testDebugUnitTest            # 41 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 21 项
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 25 项
 ```
 
 有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。

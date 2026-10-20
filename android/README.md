@@ -15,8 +15,8 @@
 - 橡皮有独立宽度，默认 12，范围 1–500，与桌面版 `EraserConfig` 一致。选中橡皮时在右侧面板调整。
 - Shaper：13 种构造器（直线、箭头、矩形、椭圆、双焦点椭圆、网格、2D/3D 坐标系、象限、二次/三次贝塞尔、折线、多边形），带实时预览。折线与多边形用工具栏的 `Finish shape` 结束。
 - Shaper 支持填充开关与填充色。
-- 界面按桌面版布局重建：顶栏（侧栏开关、新建标签、标题、保存、画布菜单、应用菜单）、标签栏、画布；画布上叠加顶部取色器、右侧当前笔的参数面板、底部笔选择器（Brush / Shaper / Typewriter / Eraser / Selector / Tools 与撤销/重做）。
-- Canvas 菜单：缩放、适配页面、`Draw with touch`、`Snap positions`、笔音效、`Block pinch zoom`、`Respect borders`（粘贴保持在页面内）与清空文档。
+- 界面按桌面版（对齐 iPad 工作台）布局重建：顶栏左侧新建、标签总览、专注模式，中间标题，右侧保存、工作区、画布菜单、应用菜单；标签栏、画布；画布上叠加顶部取色器、右侧当前笔的参数面板、底部笔选择器（Brush / Shaper / Typewriter / Eraser / Selector / Tools 与撤销/重做）。
+- Canvas 菜单：缩放、`Reset 100%`、`Page width`、`Fit content`、`Draw with touch`、`Snap positions`、笔音效、`Block pinch zoom`、`Respect borders`（粘贴保持在页面内）与清空文档。
 - 专注模式：隐藏标签栏、侧栏与全部浮动面板，只保留画布；顶栏按钮再次点击退出。
 - 左侧可折叠侧栏：Workspace（选择 SAF 文件夹浏览其中的 `.rnote` 文件，并列出最近文档）与 Settings（输入模式、橡皮、文档设置、笔音效、快捷键）。
 - 硬件键盘快捷键，与桌面版一致：`Ctrl+Z` / `Ctrl+Shift+Z`、`Ctrl+S` / `Ctrl+O`、`Ctrl+T` / `Ctrl+W`、`Ctrl+C` / `Ctrl+X` / `Ctrl+V`、`Ctrl+B` / `Ctrl+I`、`Ctrl+1`–`Ctrl+6` 切换工具、`Ctrl+=` / `Ctrl+-` / `Ctrl+0` 缩放、`Delete` 删除选区、`Esc` 取消。

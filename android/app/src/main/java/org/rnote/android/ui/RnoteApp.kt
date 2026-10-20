@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -442,6 +443,16 @@ fun RnoteApp(
                 showAppMenu = false
                 onOpenDocument()
             },
+            onCopySelection = {
+                showAppMenu = false
+                state.copySelection()
+                canvas.value?.invalidate()
+            },
+            onPaste = {
+                showAppMenu = false
+                state.pasteClipboard()
+                canvas.value?.invalidateDocument()
+            },
             onSave = {
                 showAppMenu = false
                 onSaveDocument()
@@ -491,7 +502,9 @@ fun RnoteApp(
             onZoomIn = {
                 canvas.value?.let { it.zoomBy(1.25f, it.width / 2f, it.height / 2f) }
             },
-            onZoomReset = { canvas.value?.fitContent() },
+            onZoomReset = { canvas.value?.resetZoom() },
+            onZoomPageWidth = { canvas.value?.fitPageWidth() },
+            onFitContent = { canvas.value?.fitContent() },
             onToggleTouchDrawing = {
                 val mode = if (snapshot.inputMode == InputMode.FINGER_AND_PENCIL_DRAW) {
                     InputMode.FINGER_PAN_PENCIL_DRAW
@@ -716,33 +729,41 @@ private fun EditorHeader(
             modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onToggleSidebar) {
-                Icon(Icons.Default.Menu, contentDescription = "Show or hide sidebar")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onNewTab) {
+                    Icon(Icons.Default.Add, contentDescription = "New tab")
+                }
+                TextButton(onClick = onTabOverview) { Text("Tabs") }
+                IconButton(onClick = onToggleFocus) {
+                    Icon(
+                        Icons.Default.Star,
+                        contentDescription = if (focusMode) {
+                            "Exit focus mode"
+                        } else {
+                            "Focus mode"
+                        },
+                    )
+                }
             }
-            IconButton(onClick = onNewTab) {
-                Icon(Icons.Default.Add, contentDescription = "New tab")
-            }
-            IconButton(onClick = onToggleFocus) {
-                Icon(
-                    Icons.Default.Star,
-                    contentDescription = if (focusMode) "Exit focus mode" else "Focus mode",
-                )
-            }
-            TextButton(onClick = onTabOverview) { Text("Tabs") }
-            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = if (snapshot.dirty) "${snapshot.name} •" else snapshot.name,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onSave) { Text("Save") }
-            IconButton(onClick = onCanvasMenu) {
-                Icon(Icons.Default.Settings, contentDescription = "Canvas menu")
-            }
-            IconButton(onClick = onAppMenu) {
-                Icon(Icons.Default.MoreVert, contentDescription = "App menu")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onSave) { Text("Save") }
+                IconButton(onClick = onToggleSidebar) {
+                    Icon(Icons.Default.Menu, contentDescription = "Workspace")
+                }
+                IconButton(onClick = onCanvasMenu) {
+                    Icon(Icons.Default.Settings, contentDescription = "Canvas menu")
+                }
+                IconButton(onClick = onAppMenu) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "App menu")
+                }
             }
         }
     }
@@ -1501,6 +1522,8 @@ private fun AppMenuDialog(
     onDismiss: () -> Unit,
     onNewTab: () -> Unit,
     onOpen: () -> Unit,
+    onCopySelection: () -> Unit,
+    onPaste: () -> Unit,
     onSave: () -> Unit,
     onExport: () -> Unit,
     onExportSvgPages: () -> Unit,
@@ -1519,6 +1542,8 @@ private fun AppMenuDialog(
                 for ((label, action) in listOf(
                     "New tab" to onNewTab,
                     "Open" to onOpen,
+                    "Copy selection" to onCopySelection,
+                    "Paste" to onPaste,
                     "Save" to onSave,
                     "Export" to onExport,
                     "Export SVG pages" to onExportSvgPages,
@@ -1544,6 +1569,8 @@ private fun CanvasMenuDialog(
     onZoomOut: () -> Unit,
     onZoomIn: () -> Unit,
     onZoomReset: () -> Unit,
+    onZoomPageWidth: () -> Unit,
+    onFitContent: () -> Unit,
     onToggleTouchDrawing: () -> Unit,
     onClear: () -> Unit,
     onTogglePenSounds: () -> Unit,
@@ -1558,8 +1585,12 @@ private fun CanvasMenuDialog(
             Column {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(onClick = onZoomOut) { Text("Zoom out") }
-                    TextButton(onClick = onZoomReset) { Text("Fit page") }
                     TextButton(onClick = onZoomIn) { Text("Zoom in") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = onZoomReset) { Text("Reset 100%") }
+                    TextButton(onClick = onZoomPageWidth) { Text("Page width") }
+                    TextButton(onClick = onFitContent) { Text("Fit content") }
                 }
                 FilterChip(
                     selected = snapshot.inputMode == InputMode.FINGER_AND_PENCIL_DRAW,

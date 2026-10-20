@@ -172,6 +172,30 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
 
     fun zoom(): Float = camera.zoom
 
+    /** Resets to 100 percent zoom around the view centre, like the iPad menu. */
+    fun resetZoom() {
+        if (camera.zoom <= 0f) return
+        zoomBy(1f / camera.zoom, width / 2f, height / 2f)
+    }
+
+    /** Fits the page width and centres the page, like the desktop canvas menu. */
+    fun fitPageWidth() {
+        if (width <= 0 || height <= 0) return
+        val document = state.document
+        val paper = document.paperBounds()
+        val margin = FIT_MARGIN_DP * camera.density
+        val available = (width - 2f * margin).coerceAtLeast(1f)
+        val contentWidth = (paper.width * camera.density).coerceAtLeast(0.001f)
+        camera.zoom = available / contentWidth
+        val centerX = (paper.minX + paper.maxX) / 2f
+        val centerY = (paper.minY + paper.maxY) / 2f
+        val scale = camera.zoom * camera.density
+        camera.offsetX = width / 2f - centerX * scale
+        camera.offsetY = height / 2f - centerY * scale
+        recordCamera()
+        invalidate()
+    }
+
     fun screenToWorld(x: Float, y: Float): FloatArray = camera.screenToWorld(x, y)
 
     fun cameraDescription(): String = String.format(

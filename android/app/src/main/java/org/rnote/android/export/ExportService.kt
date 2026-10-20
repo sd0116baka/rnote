@@ -10,6 +10,16 @@ import java.io.OutputStream
 object ExportService {
     val FORMATS = listOf("svg", "pdf")
 
+    /** Measures text bounds on the export copy, never on the live document. */
+    private fun applyTextBounds(document: NoteDocument) {
+        for (element in document.elements) {
+            if (element.kind != "textstroke") continue
+            element.layoutBounds = runCatching {
+                org.rnote.android.canvas.TextShaper.bounds(element)
+            }.getOrNull()
+        }
+    }
+
     fun write(
         document: NoteDocument,
         format: String,
@@ -31,6 +41,7 @@ object ExportService {
         document: NoteDocument,
         options: ExportOptions = ExportOptions(),
     ): List<Pair<String, ByteArray>> {
+        applyTextBounds(document)
         val sourceElements = document.orderedElements()
         val elements = if (options.optimizePrinting) {
             PrintOptimizer.adjustElements(sourceElements)
@@ -106,6 +117,7 @@ object ExportService {
         document: NoteDocument,
         options: ExportOptions = ExportOptions(),
     ): ByteArray {
+        applyTextBounds(document)
         val sourceElements = document.orderedElements()
         val elements = if (options.optimizePrinting) {
             PrintOptimizer.adjustElements(sourceElements)

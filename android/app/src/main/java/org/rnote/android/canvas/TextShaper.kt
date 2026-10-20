@@ -16,6 +16,7 @@ object TextShaper {
         val width: Float,
         val height: Float,
         val lineHeight: Float,
+        val widestLine: Float,
         val lines: List<Line>,
     )
 
@@ -37,6 +38,33 @@ object TextShaper {
         cache[element.id] = shaped
         return shaped
     }
+
+    /** Layout bounds in document coordinates, or null when shaping failed. */
+    fun bounds(element: Element): org.rnote.android.model.Bounds? {
+        if (element.kind != "textstroke") return null
+        val shaped = shape(element) ?: return null
+        val width = shaped.widestLine.coerceAtLeast(1f)
+        val height = shaped.height.coerceAtLeast(1f)
+        val affine = element.textAffine
+        val corners = listOf(
+            applyPoint(affine, 0f, 0f),
+            applyPoint(affine, width, 0f),
+            applyPoint(affine, width, height),
+            applyPoint(affine, 0f, height),
+        )
+        return org.rnote.android.model.Bounds(
+            corners.minOf { it[0] },
+            corners.minOf { it[1] },
+            corners.maxOf { it[0] },
+            corners.maxOf { it[1] },
+        )
+    }
+
+    private fun applyPoint(affine: FloatArray, x: Float, y: Float): FloatArray =
+        floatArrayOf(
+            affine[0] * x + affine[2] * y + affine[4],
+            affine[1] * x + affine[3] * y + affine[5],
+        )
 
     private fun parse(result: JSONObject): Shaped {
         val lines = mutableListOf<Line>()
@@ -71,6 +99,7 @@ object TextShaper {
             width = result.optDouble("width", 1.0).toFloat(),
             height = result.optDouble("height", 1.0).toFloat(),
             lineHeight = result.optDouble("lineHeight", 1.0).toFloat(),
+            widestLine = result.optDouble("widestLine", 1.0).toFloat(),
             lines = lines,
         )
     }

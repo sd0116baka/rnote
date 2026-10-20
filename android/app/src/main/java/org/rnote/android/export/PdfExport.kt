@@ -5,6 +5,7 @@ import android.graphics.pdf.PdfDocument
 import org.rnote.android.canvas.Composition
 import org.rnote.android.canvas.ImageRenderer
 import org.rnote.android.canvas.PatternRenderer
+import org.rnote.android.canvas.TextShaper
 import org.rnote.android.canvas.SvgRenderer
 import org.rnote.android.canvas.TextRenderer
 import org.rnote.android.model.Element
@@ -27,6 +28,12 @@ object PdfExport {
         output: OutputStream,
         options: ExportOptions = ExportOptions(),
     ) {
+        for (element in document.elements) {
+            if (element.kind != "textstroke") continue
+            element.layoutBounds = runCatching {
+                TextShaper.bounds(element)
+            }.getOrNull()
+        }
         val sourceElements = document.orderedElements()
         val elements = if (options.optimizePrinting) {
             PrintOptimizer.adjustElements(sourceElements)

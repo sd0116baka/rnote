@@ -51,8 +51,16 @@ class Element(
         private set
     var ink: List<InkPoint> = emptyList()
         private set
-    var bounds: Bounds = Bounds(0f, 0f, 100f, 40f)
-        private set
+    private var calculatedBounds: Bounds = Bounds(0f, 0f, 100f, 40f)
+
+    /**
+     * Bounds measured from the shared text layout once it has been shaped on
+     * the device. Hit testing and selection use it instead of the estimate.
+     */
+    var layoutBounds: Bounds? = null
+
+    val bounds: Bounds
+        get() = layoutBounds ?: calculatedBounds
     var text: String = ""
         private set
     var textFontSize: Float = 32f
@@ -94,6 +102,7 @@ class Element(
 
     fun rebuild() {
         revision++
+        layoutBounds = null
         ink = emptyList()
         supported = true
         kind = raw.keys().asSequence().firstOrNull() ?: "unknown"
@@ -109,7 +118,7 @@ class Element(
         when (kind) {
             "brushstroke" -> {
                 ink = readBrushInk(body.optJSONObject("path"))
-                bounds = if (ink.isEmpty()) Bounds(0f, 0f, 1f, 1f)
+                calculatedBounds = if (ink.isEmpty()) Bounds(0f, 0f, 1f, 1f)
                 else Bounds.ofPoints(ink).expanded(maxOf(strokeWidth / 2f, 1f))
             }
             "shapestroke" -> {
@@ -117,7 +126,7 @@ class Element(
                 val points = mutableListOf<InkPoint>()
                 collectPoints(shape, points)
                 addShapeExtents(shape, points)
-                bounds = if (points.isEmpty()) Bounds(0f, 0f, 1f, 1f)
+                calculatedBounds = if (points.isEmpty()) Bounds(0f, 0f, 1f, 1f)
                 else Bounds.ofPoints(points).expanded(maxOf(strokeWidth / 2f, 1f))
             }
             "bitmapimage" -> {
@@ -133,7 +142,7 @@ class Element(
                     half?.optDouble(0, 1.0)?.toFloat() ?: 1f,
                     half?.optDouble(1, 1.0)?.toFloat() ?: 1f,
                 )
-                bounds = rectangleBounds(imageAffine, imageHalfExtents)
+                calculatedBounds = rectangleBounds(imageAffine, imageHalfExtents)
             }
             "vectorimage" -> {
                 supported = true
@@ -150,7 +159,7 @@ class Element(
                     half?.optDouble(0, 1.0)?.toFloat() ?: 1f,
                     half?.optDouble(1, 1.0)?.toFloat() ?: 1f,
                 )
-                bounds = rectangleBounds(imageAffine, imageHalfExtents)
+                calculatedBounds = rectangleBounds(imageAffine, imageHalfExtents)
             }
             "textstroke" -> {
                 supported = true
@@ -166,7 +175,7 @@ class Element(
                 textAlignment = style.optString("alignment", "start")
                 textMaxWidth = style.optDouble("max_width", 600.0).toFloat()
                 textAffine = TextTransform.affineOf(body)
-                bounds = textBounds()
+                calculatedBounds = textBounds()
             }
             else -> {
                 val rect = body.optJSONObject("rectangle")
@@ -179,14 +188,14 @@ class Element(
                         ?.toFloat() ?: 0f
                     val ty = affine?.takeIf { it.length() == 6 }?.optDouble(5, 0.0)
                         ?.toFloat() ?: 0f
-                    bounds = Bounds(tx - hx, ty - hy, tx + hx, ty + hy)
+                    calculatedBounds = Bounds(tx - hx, ty - hy, tx + hx, ty + hy)
                 } else {
                     val affine = body.optJSONArray("affine")
                     val tx = affine?.takeIf { it.length() == 6 }?.optDouble(4, 30.0)
                         ?.toFloat() ?: 30f
                     val ty = affine?.takeIf { it.length() == 6 }?.optDouble(5, 20.0)
                         ?.toFloat() ?: 20f
-                    bounds = Bounds(tx, ty, tx + 100f, ty + 40f)
+                    calculatedBounds = Bounds(tx, ty, tx + 100f, ty + 40f)
                 }
                 supported = false
             }

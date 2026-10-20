@@ -78,6 +78,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     private val onStateChanged: () -> Unit = { postInvalidateOnAnimation() }
 
     init {
+        state.textBoundsProvider = { element -> TextShaper.bounds(element) }
         camera.density = context.resources.displayMetrics.density
         camera.offsetX = state.viewOffsetX
         camera.offsetY = state.viewOffsetY

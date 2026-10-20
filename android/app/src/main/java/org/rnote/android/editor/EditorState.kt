@@ -27,6 +27,9 @@ private const val DOCUMENT_SNAP_DISTANCE = 10f
  * does not change the document rules.
  */
 class EditorState {
+    /** Supplies measured text bounds on the device; null keeps the estimate. */
+    var textBoundsProvider: ((Element) -> Bounds?)? = null
+
     companion object {
         const val AUTOSAVE_FILE_NAME = "autosave.rnote"
         const val ERASER_WIDTH_MIN = 1f
@@ -456,7 +459,17 @@ class EditorState {
         listeners.remove(listener)
     }
 
+    /** Replaces estimated text bounds with the measured shared layout. */
+    private fun refreshTextBounds() {
+        val provider = textBoundsProvider ?: return
+        for (element in document.elements) {
+            if (element.kind != "textstroke") continue
+            element.layoutBounds = runCatching { provider(element) }.getOrNull()
+        }
+    }
+
     fun notifyChanged() {
+        refreshTextBounds()
         revision++
         listeners.toList().forEach { it() }
     }

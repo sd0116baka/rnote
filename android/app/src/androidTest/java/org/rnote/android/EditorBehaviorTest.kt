@@ -946,6 +946,41 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun textBoundsUseTheShapedLayout() {
+        launchEditor()
+        runCommand(
+            JSONObject().put("type", "text").put("text", "iii")
+                .put("x", 100.0).put("y", 200.0).put("size", 100.0),
+        )
+        var bounds: org.rnote.android.model.Bounds? = null
+        scenario.onActivity { bounds = it.state.document.elements.last().bounds }
+        val shaped = bounds!!
+        assertTrue("Shaped height ${shaped.height}", shaped.height in 100f..140f)
+        assertTrue(
+            "Narrow glyphs must use the measured width, got ${shaped.width}",
+            shaped.width < 80f,
+        )
+
+        // Inside the measured bounds selects the text.
+        runCommand(
+            JSONObject().put("type", "select").put("mode", "rectangle").put(
+                "points",
+                JSONArray().put(JSONArray().put(105).put(205))
+                    .put(JSONArray().put(105 + shaped.width - 5).put(200 + shaped.height - 5)),
+            ),
+        ).let { assertEquals(1, it.getInt("selectionCount")) }
+
+        // Beyond the measured width but inside the old character estimate.
+        runCommand(
+            JSONObject().put("type", "select").put("mode", "rectangle").put(
+                "points",
+                JSONArray().put(JSONArray().put(200).put(205))
+                    .put(JSONArray().put(240).put(300)),
+            ),
+        ).let { assertEquals(0, it.getInt("selectionCount")) }
+    }
+
+    @Test
     fun exportOptionsControlTheSvgBackgroundAndPattern() {
         launchEditor()
         runCommand(

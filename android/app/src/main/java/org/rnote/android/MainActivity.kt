@@ -26,6 +26,7 @@ import org.rnote.android.editor.Tool
 import org.rnote.android.model.RnoteError
 import org.rnote.android.importer.PdfImporter
 import org.rnote.android.importer.SvgImporter
+import org.rnote.android.importer.XoppImporter
 import org.rnote.android.ui.RnoteApp
 import org.rnote.android.ui.ShortcutAction
 import org.rnote.android.ui.Shortcuts
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var importSvgLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var workspaceFolderLauncher: ActivityResultLauncher<Uri?>
     private lateinit var exportSvgPagesLauncher: ActivityResultLauncher<Uri?>
+    private lateinit var importXoppLauncher: ActivityResultLauncher<Array<String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,6 +110,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+        importXoppLauncher = registerForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri -> uri?.let { importXopp(it) } }
         exportSvgPagesLauncher = registerForActivityResult(
             ActivityResultContracts.OpenDocumentTree(),
         ) { uri -> uri?.let { exportSvgPagesToTree(it) } }
@@ -163,6 +168,7 @@ class MainActivity : ComponentActivity() {
                     onExportDocument = ::exportDocument,
                     onExportSvgPages = ::chooseSvgPagesExport,
                     onImportPdf = ::choosePdfToImport,
+                    onImportXopp = ::chooseXoppToImport,
                     onImportSvg = ::chooseSvgToImport,
                     onPersistEraserStyle = settings::saveEraserStyle,
                     onPersistEraserWidth = settings::saveEraserWidth,
@@ -296,6 +302,48 @@ class MainActivity : ComponentActivity() {
             }
         }
         return files.sortedBy { it.second.lowercase() }
+    }
+
+    /** Starts the system picker for a XOPP import. */
+    fun chooseXoppToImport() {
+        importXoppLauncher.launch(arrayOf("*/*"))
+    }
+
+    fun importXopp(uri: Uri) {
+        Thread {
+            try {
+                val imported = XoppImporter.import(this, uri)
+                runOnUiThread { applyXoppImport(imported) }
+            } catch (error: Exception) {
+                runOnUiThread { showError(error) }
+            }
+        }.start()
+    }
+
+    /** Imports a XOPP from an app-private file. Used by automation. */
+    fun importXoppFromFile(file: File): Int {
+        val imported = XoppImporter.parse(file.readBytes())
+        return applyXoppImport(imported, openNewTab = true)
+    }
+
+    private fun applyXoppImport(
+        imported: XoppImporter.Imported,
+        openNewTab: Boolean = true,
+    ): Int {
+        if (openNewTab) {
+            editorModel.newTab()
+            tabsVersion.intValue++
+        }
+        val added = state.importContent(
+            imported.elements,
+            layout = "continuous_vertical",
+            pageWidth = imported.width,
+            pageHeight = imported.pageHeight,
+        )
+        canvasView?.invalidateDocument()
+        canvasView?.fitContent()
+        Toast.makeText(this, "Imported $added object(s)", Toast.LENGTH_SHORT).show()
+        return added
     }
 
     /** Starts the system picker for an SVG import. */

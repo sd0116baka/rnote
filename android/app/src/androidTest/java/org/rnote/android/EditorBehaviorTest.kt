@@ -764,6 +764,68 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun xoppImportAddsStrokesTextAndImages() {
+        launchEditor()
+        // A tiny PNG for the Xopp image object.
+        val image = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888)
+        image.eraseColor(android.graphics.Color.GREEN)
+        val imageBytes = java.io.ByteArrayOutputStream().also {
+            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        image.recycle()
+        val imageBase64 = java.util.Base64.getEncoder().encodeToString(imageBytes)
+
+        val xml = """
+            <?xml version="1.0" standalone="no"?>
+            <xournal fileversion="4">
+              <title>Imported</title>
+              <page width="600" height="800">
+                <background type="solid" color="#ffffff"/>
+                <layer>
+                  <stroke tool="pen" color="#000000" width="2">10 10 100 100 200 50</stroke>
+                  <text font="Sans" size="12" x="20" y="40" color="#000000">Hello Xopp</text>
+                  <image left="300" top="100" right="400" bottom="200">
+                    $imageBase64
+                  </image>
+                </layer>
+              </page>
+              <page width="600" height="800">
+                <background type="solid" color="#ffffff"/>
+                <layer>
+                  <stroke tool="highlighter" color="#ffff00" width="8">20 20 120 30</stroke>
+                </layer>
+              </page>
+            </xournal>
+        """.trimIndent()
+        val file = File(instrumentation.targetContext.filesDir, "import-test.xopp")
+        java.util.zip.GZIPOutputStream(java.io.FileOutputStream(file)).use {
+            it.write(xml.toByteArray())
+        }
+
+        val result = runCommand(
+            JSONObject().put("type", "importXopp").put("path", file.absolutePath),
+        )
+        assertTrue(result.optString("error", "no error"), result.getBoolean("ok"))
+        assertEquals("A new tab holds the import", 2, result.getInt("tabCount"))
+        assertEquals("Two strokes, one text and one image", 4, result.getInt("elementCount"))
+        assertEquals(4, result.getInt("supportedCount"))
+        assertEquals("continuous_vertical", result.getString("layout"))
+
+        val svg = File(instrumentation.targetContext.filesDir, "xopp-import.svg")
+        svg.delete()
+        runCommand(
+            JSONObject().put("type", "export").put("format", "svg").put("path", svg.absolutePath),
+        )
+        val exported = svg.readText()
+        assertTrue(exported.contains("<path"))
+        assertTrue(exported.contains("<text"))
+        assertTrue(exported.contains("data:image/png;base64,"))
+
+        runCommand(JSONObject().put("type", "undo"))
+        assertEquals(0, elementCount())
+    }
+
+    @Test
     fun snapPositionsSnapTheShaper() {
         launchEditor()
         runCommand(

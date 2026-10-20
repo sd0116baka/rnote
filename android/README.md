@@ -23,6 +23,7 @@
 - 多标签页：新建、切换、关闭标签；顶栏 `Tabs` 打开标签总览，可切换、关闭或新建。每个标签有独立文档、撤销历史与视图位置；关闭有改动的标签会先询问。
 - Snap positions：形状起点与选择拖动可按页面网格、线条/点阵/等距图案吸附（与桌面 `snap_position` 规则一致），可在 Canvas 菜单与 Settings 开关。
 - 笔音效：复用上游 Rnote 音频素材（brush 循环与 15 个 marker 样本），默认关闭；可在 Settings 或 Canvas 菜单开启并调音量；静音模式下不播放。素材许可见 [docs/SOUND_LICENSES.md](docs/SOUND_LICENSES.md)。
+- XOPP 导入：读取 Xournal++ `.xopp`（gzip XML），按页纵向堆叠；pen 笔迹转为平滑笔刷、highlighter 进入高亮图层、文本转为文本对象、图片转为位图对象；导入到新标签页。
 - SVG 导入：作为矢量图对象插入并保留原始数据。画布与 PDF 通过 Rust 核心把 SVG 转成矢量路径绘制（渐变/滤镜等回退为 resvg 光栅化）；SVG 导出内嵌原始矢量。
 - PDF 导入：每一页渲染为位图对象，按桌面导入方式纵向排列。
 - 位图对象（bitmapimage）显示、选择与导出；SVG 内嵌为 PNG，PDF 直接绘制。
@@ -45,7 +46,8 @@
 - 上游 `rnote-compose` 与 `resvg` 在 Android 侧以 Rust 静态库构建；SVG 光栅化不经过 Java 解析器。
 - 保存保留 64 位整数原值（例如笔刷 seed），包括 0.5–0.14 旧文件升级后的值。上游 `rnote-cli` 能直接打开 Android 保存的文件。
 
-暂不支持：矢量图原生编辑（仅显示/变换/删除）；文本的 ranged 属性未应用，命中测试与包围盒仍用估算值（渲染使用真实布局）。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。PDF 不含背景图案；含渐变或滤镜的 SVG 在 PDF 中回退为位图。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
+暂不支持：矢量图原生编辑（仅显示/变换/删除）；文本的 ranged 属性未应用，命中测试与包围盒仍用估算值（渲染使用真实布局）。
+XOPP 导入的已知限制：填充笔迹（fill）、PDF/pixmap 页面背景、图层结构不保留（拍平到用户图层），不同页高按平均页高放入连续纵向布局。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。PDF 不含背景图案；含渐变或滤镜的 SVG 在 PDF 中回退为位图。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
 
 ## 输入模式
 
@@ -135,6 +137,7 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `exportSvgPages` | `path` | 按页导出 SVG 到应用目录内的文件夹 |
 | `importPdf` | `path` | 导入 PDF，逐页生成位图对象 |
 | `importSvg` | `path` | 导入 SVG，生成矢量图对象 |
+| `importXopp` | `path` | 导入 XOPP，写入新标签页 |
 | `setPenSounds` | `enabled`, 可选 `volume`: 0–1 | 开关笔音效并保存 |
 | `setCanvasOptions` | `blockPinchZoom`, `respectBorders`, `snapPositions` | 画布选项，和界面开关一样保存 |
 | `text` | `text`, `x`, `y`, 可选 `size` | 创建文本对象 |
@@ -172,7 +175,7 @@ cargo build -p rnote-cli --release
 ./gradlew :app:testDebugUnitTest            # 82 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 48 项
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 49 项
 ```
 
 有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。

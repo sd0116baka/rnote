@@ -221,6 +221,11 @@ object EditorAutomation {
                 state.saveTo(file)
                 state.setTitle(file.nameWithoutExtension)
             }
+            "importXopp" -> {
+                val file = allowedFile(activity, command.optString("path"))
+                if (!file.isFile) throw RnoteError("The XOPP does not exist.")
+                activity.importXoppFromFile(file)
+            }
             "importSvg" -> {
                 val file = allowedFile(activity, command.optString("path"))
                 if (!file.isFile) throw RnoteError("The SVG does not exist.")

@@ -152,6 +152,7 @@ fun RnoteApp(
     onExportSvgPages: () -> Unit,
     onImportPdf: () -> Unit,
     onImportSvg: () -> Unit,
+    onImportXopp: () -> Unit,
     onPersistEraserStyle: (EraserStyle) -> Unit,
     onPersistEraserWidth: (Float) -> Unit,
     onPersistPenSounds: (Boolean) -> Unit,
@@ -451,6 +452,10 @@ fun RnoteApp(
             onImportSvg = {
                 showAppMenu = false
                 onImportSvg()
+            },
+            onImportXopp = {
+                showAppMenu = false
+                onImportXopp()
             },
             onSettings = {
                 showAppMenu = false
@@ -1461,6 +1466,7 @@ private fun AppMenuDialog(
     onExportSvgPages: () -> Unit,
     onImportPdf: () -> Unit,
     onImportSvg: () -> Unit,
+    onImportXopp: () -> Unit,
     onSettings: () -> Unit,
     onShortcuts: () -> Unit,
     onAbout: () -> Unit,
@@ -1478,6 +1484,7 @@ private fun AppMenuDialog(
                     "Export SVG pages" to onExportSvgPages,
                     "Import PDF" to onImportPdf,
                     "Import SVG" to onImportSvg,
+                    "Import XOPP" to onImportXopp,
                     "Settings" to onSettings,
                     "Keyboard shortcuts" to onShortcuts,
                     "About" to onAbout,

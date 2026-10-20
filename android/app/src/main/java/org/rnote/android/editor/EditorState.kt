@@ -776,6 +776,34 @@ class EditorState {
         )
     }
 
+    /**
+     * Replaces the content with imported elements, e.g. from a XOPP file. The
+     * caller is expected to use a fresh tab, like the desktop import does.
+     */
+    fun importContent(
+        elements: List<Pair<JSONObject, Any>>,
+        layout: String,
+        pageWidth: Float,
+        pageHeight: Float,
+    ): Int {
+        if (elements.isEmpty()) throw RnoteError("The import has no content.")
+        document.checkpoint()
+        document.updateConfig { config ->
+            config.put("layout", layout)
+            val format = config.optJSONObject("format")
+                ?: JSONObject().also { config.put("format", it) }
+            format.put("width", pageWidth.toDouble())
+            format.put("height", pageHeight.toDouble())
+            val background = config.optJSONObject("background")
+                ?: JSONObject().also { config.put("background", it) }
+            background.put("pattern", "none")
+        }
+        document.appendAll(elements.map { (raw, layer) -> Element(raw, layer) })
+        selection = emptySet()
+        notifyChanged()
+        return elements.size
+    }
+
     /** Adds imported image objects as one undo step, on the image layer. */
     fun addImages(images: List<JSONObject>): Int {
         if (images.isEmpty()) return 0

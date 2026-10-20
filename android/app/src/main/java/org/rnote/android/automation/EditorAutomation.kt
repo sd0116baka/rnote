@@ -8,8 +8,12 @@ import org.rnote.android.core.NativeCore
 import org.rnote.android.editor.EditorSettings
 import org.rnote.android.editor.EditorState
 import org.rnote.android.editor.EraserStyle
+import org.rnote.android.editor.InkPointLike
+import org.rnote.android.editor.Selection
+import org.rnote.android.editor.SelectorMode
 import org.rnote.android.editor.InputMode
 import org.rnote.android.editor.Tool
+import org.rnote.android.model.Bounds
 import org.rnote.android.model.InkPoint
 import org.rnote.android.model.RnoteError
 import java.io.File
@@ -55,6 +59,48 @@ object EditorAutomation {
             "stroke" -> stroke(state, command)
             "erase" -> erase(state, command)
             "shape" -> shape(activity, state, command)
+            "select" -> select(state, command)
+            "clearSelection" -> state.clearSelection()
+            "deleteSelection" -> {
+                if (!state.deleteSelection()) throw RnoteError("Nothing is selected.")
+            }
+            "copySelection" -> {
+                if (!state.copySelection()) throw RnoteError("Nothing is selected.")
+            }
+            "pasteClipboard" -> {
+                val offset = command.optDouble("offset", 20.0).toFloat()
+                if (state.pasteClipboard(offset) == 0) throw RnoteError("The clipboard is empty.")
+            }
+            "moveSelection" -> transformSelection(
+                state,
+                JSONArray().put(
+                    JSONObject().put("type", "translate")
+                        .put("dx", command.optDouble("dx", 0.0))
+                        .put("dy", command.optDouble("dy", 0.0)),
+                ),
+            )
+            "scaleSelection" -> transformSelection(
+                state,
+                JSONArray().put(
+                    JSONObject().put("type", "scale")
+                        .put("sx", command.optDouble("factor", 1.0))
+                        .put("sy", command.optDouble("factor", 1.0))
+                        .put("center", center(state)),
+                ),
+            )
+            "rotateSelection" -> transformSelection(
+                state,
+                JSONArray().put(
+                    JSONObject().put("type", "rotate")
+                        .put("angle", command.optDouble("angle", 0.0))
+                        .put("center", center(state)),
+                ),
+            )
+            "setSelectorMode" -> {
+                val mode = SelectorMode.fromKey(command.optString("mode"))
+                    ?: throw RnoteError("Unknown selector mode.")
+                state.setSelectorMode(mode)
+            }
             "setDocument" -> {
                 command.optString("layout").takeIf { it.isNotBlank() }?.let(state::setLayout)
                 command.optString("pattern").takeIf { it.isNotBlank() }?.let(state::setBackgroundPattern)
@@ -205,6 +251,62 @@ object EditorAutomation {
         }
     }
 
+    /** Selects elements the way the canvas does for the given mode. */
+    private fun select(state: EditorState, command: JSONObject) {
+        val mode = SelectorMode.fromKey(command.optString("mode").ifBlank { "rectangle" })
+            ?: throw RnoteError("Unknown selector mode.")
+        state.setSelectorMode(mode)
+        val values = command.optJSONArray("points") ?: throw RnoteError("Selection needs points.")
+        val points = (0 until values.length()).mapNotNull { readPoint(values.opt(it), it) }
+        if (points.isEmpty()) throw RnoteError("Selection needs points.")
+        val elements = state.document.elements
+        val tolerance = command.optDouble("tolerance", 8.0).toFloat()
+        val selected = when (mode) {
+            SelectorMode.RECTANGLE -> {
+                if (points.size < 2) throw RnoteError("A rectangle needs two points.")
+                Selection.inRectangle(
+                    elements,
+                    Bounds(
+                        minOf(points[0].x, points[1].x),
+                        minOf(points[0].y, points[1].y),
+                        maxOf(points[0].x, points[1].x),
+                        maxOf(points[0].y, points[1].y),
+                    ),
+                )
+            }
+            SelectorMode.LASSO -> Selection.inPolygon(
+                elements,
+                points.map { InkPointLike(it.x, it.y) },
+            )
+            SelectorMode.INTERSECTING_PATH -> Selection.alongPath(
+                elements,
+                points.map { InkPointLike(it.x, it.y) },
+                tolerance,
+            )
+            SelectorMode.SINGLE -> listOfNotNull(
+                Selection.singleAt(elements, points[0].x, points[0].y, tolerance),
+            )
+        }
+        state.setSelection(selected)
+    }
+
+    private fun transformSelection(state: EditorState, ops: JSONArray) {
+        state.beginSelectionTransform()
+        try {
+            state.applySelectionTransform(ops)
+        } finally {
+            state.endSelectionTransform()
+        }
+    }
+
+    private fun center(state: EditorState): JSONArray {
+        val elements = state.selectedElements()
+        val bounds = Selection.boundsOf(elements) ?: return JSONArray().put(0).put(0)
+        return JSONArray()
+            .put(((bounds.minX + bounds.maxX) / 2f).toDouble())
+            .put(((bounds.minY + bounds.maxY) / 2f).toDouble())
+    }
+
     private fun event(phase: String, point: InkPoint): JSONObject = JSONObject()
         .put("phase", phase)
         .put("pos", JSONArray().put(point.x.toDouble()).put(point.y.toDouble()))
@@ -245,6 +347,7 @@ object EditorAutomation {
         "PEN", "BRUSH" -> Tool.PEN
         "MARKER", "HIGHLIGHTER" -> Tool.MARKER
         "SHAPER", "SHAPE" -> Tool.SHAPER
+        "SELECT", "SELECTOR" -> Tool.SELECT
         "ERASER" -> Tool.ERASER
         "HAND" -> Tool.HAND
         else -> throw RnoteError("Unknown tool: $name")
@@ -288,6 +391,9 @@ object EditorAutomation {
             .put("pageWidth", state.document.paperBounds().width.toDouble())
             .put("pageHeight", state.document.paperBounds().height.toDouble())
             .put("exportFormats", JSONArray(org.rnote.android.export.ExportService.FORMATS))
+            .put("selectorMode", state.selectorMode.key)
+            .put("selectionCount", state.selectionCount)
+            .put("clipboardCount", state.clipboardCount)
             .put("nativeCoreAvailable", NativeCore.isAvailable())
             .put("nativeCoreVersion", NativeCore.version())
     }

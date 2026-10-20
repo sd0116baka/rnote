@@ -58,6 +58,19 @@ class NoteDocument {
         notifyChanged()
     }
 
+    /** Replaces elements in place and returns the replacements. No checkpoint. */
+    fun replaceAll(replacements: Map<Element, Element>): List<Element> {
+        if (replacements.isEmpty()) return emptyList()
+        val replaced = mutableListOf<Element>()
+        for (index in elementList.indices) {
+            val next = replacements[elementList[index]] ?: continue
+            elementList[index] = next
+            replaced.add(next)
+        }
+        if (replaced.isNotEmpty()) notifyChanged()
+        return replaced
+    }
+
     /** Appends elements without a checkpoint, for example shape strokes. */
     fun appendAll(elements: Collection<Element>) {
         if (elements.isEmpty()) return

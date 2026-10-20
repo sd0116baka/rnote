@@ -211,6 +211,43 @@ class NativeCoreTest {
         .put("pressure", 1.0)
 
     @Test
+    fun transformMovesStrokesAndKeepsTheExactSeed() {
+        val seed = "12126857806287394736"
+        val raw = """{"brushstroke":{"path":{"start":{"pos":[0,0],"pressure":0.5},""" +
+            """"segments":[{"lineto":{"end":{"pos":[10,0],"pressure":0.5}}}]},""" +
+            """"style":{"rough":{"stroke_width":4.0,"seed":$seed}}}}"""
+        val ops = JSONArray().put(
+            JSONObject().put("type", "translate").put("dx", 100.0).put("dy", 50.0),
+        )
+        val transformed = NativeCore.transform(raw, ops)
+        assertNotNull("The transform failed", transformed)
+        val value = JSONObject(transformed!!)
+        assertEquals(
+            100.0,
+            value.getJSONObject("brushstroke").getJSONObject("path")
+                .getJSONObject("start").getJSONArray("pos").getDouble(0),
+            0.001,
+        )
+        assertTrue("The u64 seed must stay exact", transformed.contains(seed))
+    }
+
+    @Test
+    fun transformScalesShapesThroughTheirAffine() {
+        val shape = """{"shapestroke":{"shape":{"rect":{"cuboid":{"half_extents":[10,5]},""" +
+            """"affine":[1,0,0,1,0,0]}},"style":{"smooth":{"stroke_width":2}}}}"""
+        val ops = JSONArray().put(
+            JSONObject().put("type", "scale").put("sx", 2.0).put("sy", 2.0)
+                .put("center", JSONArray().put(0.0).put(0.0)),
+        )
+        val transformed = NativeCore.transform(shape, ops)
+        assertNotNull(transformed)
+        val affine = JSONObject(transformed!!).getJSONObject("shapestroke")
+            .getJSONObject("shape").getJSONObject("rect").getJSONArray("affine")
+        assertEquals(2.0, affine.getDouble(0), 0.001)
+        assertEquals(2.0, affine.getDouble(3), 0.001)
+    }
+
+    @Test
     fun sharedNativeObjectsAreFreedWithoutCrash() {
         repeat(200) {
             val element = NoteDocument.brush(samples, 0xFF000000.toInt(), 2f)

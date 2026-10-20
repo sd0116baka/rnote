@@ -210,6 +210,97 @@ pub fn compose(value: Value) -> Result<Value, String> {
     )
 }
 
+/// Applies browser-like transform ops to a brush stroke path or a shape.
+/// Input: `{"value": <stroke object>, "ops": [{"type":"translate",...}, ...]}`.
+/// Ops are applied in order: translate, scale about a center, rotate about a center.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rnote_transform_json(input: *const c_char) -> *mut c_char {
+    use rnote_compose::{PenPath, Shape, Transformable};
+    use parry2d_f64::math::Vector2;
+    fn center(op: &Value) -> Vector2 {
+        let values = op["center"].as_array();
+        Vector2::new(
+            values
+                .and_then(|v| v.first())
+                .and_then(Value::as_f64)
+                .unwrap_or(0.),
+            values
+                .and_then(|v| v.get(1))
+                .and_then(Value::as_f64)
+                .unwrap_or(0.),
+        )
+    }
+    fn apply_ops<T: Transformable>(target: &mut T, ops: &[Value]) -> Result<(), String> {
+        for op in ops {
+            match op["type"].as_str().ok_or("Transform op has no type")? {
+                "translate" => target.translate(Vector2::new(
+                    op["dx"].as_f64().unwrap_or(0.),
+                    op["dy"].as_f64().unwrap_or(0.),
+                )),
+                "scale" => {
+                    let scale = Vector2::new(
+                        op["sx"].as_f64().unwrap_or(1.),
+                        op["sy"].as_f64().unwrap_or(1.),
+                    );
+                    let pivot = center(op);
+                    target.translate(-pivot);
+                    target.scale(scale);
+                    target.translate(pivot);
+                }
+                "rotate" => target.rotate(op["angle"].as_f64().unwrap_or(0.), center(op)),
+                other => return Err(format!("Unknown transform op: {other}")),
+            }
+        }
+        Ok(())
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Value, String> {
+        if input.is_null() {
+            return Err("Missing input".into());
+        }
+        let request: Value = serde_json::from_slice(unsafe { CStr::from_ptr(input) }.to_bytes())
+            .map_err(|e| e.to_string())?;
+        let mut stroke = request["value"].clone();
+        if !stroke.is_object() {
+            return Err("The value must be a stroke object".into());
+        }
+        let ops = request["ops"]
+            .as_array()
+            .ok_or("Missing transform ops")?
+            .clone();
+        if let Some(brushstroke) = stroke.get_mut("brushstroke") {
+            let mut path: PenPath = serde_json::from_value(
+                brushstroke
+                    .get("path")
+                    .cloned()
+                    .ok_or("brushstroke has no path")?,
+            )
+            .map_err(|e| e.to_string())?;
+            apply_ops(&mut path, &ops)?;
+            brushstroke["path"] = serde_json::to_value(path).map_err(|e| e.to_string())?;
+            return Ok(stroke);
+        }
+        if let Some(shapestroke) = stroke.get_mut("shapestroke") {
+            let mut shape: Shape = serde_json::from_value(
+                shapestroke
+                    .get("shape")
+                    .cloned()
+                    .ok_or("shapestroke has no shape")?,
+            )
+            .map_err(|e| e.to_string())?;
+            apply_ops(&mut shape, &ops)?;
+            shapestroke["shape"] = serde_json::to_value(shape).map_err(|e| e.to_string())?;
+            return Ok(stroke);
+        }
+        Err("Unsupported object kind".into())
+    }));
+    let output = match result {
+        Ok(Ok(value)) => value,
+        Ok(Err(e)) => json!({"error":e}),
+        Err(_) => json!({"error":"Transform failed"}),
+    };
+    CString::new(output.to_string()).unwrap().into_raw()
+}
+
 /// All string results are owned by Rust and must be released with rnote_string_free.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rnote_compose_json(input: *const c_char) -> *mut c_char {
@@ -390,6 +481,26 @@ mod tests {
         let result = compose(shape).unwrap();
         assert!(result["commands"].as_array().unwrap().len() > 2);
     }
+    #[test]
+    fn transform_moves_brush_and_shape() {
+        let brush = json!({"brushstroke":{"path":{"start":{"pos":[0,0],"pressure":0.5},"segments":[{"lineto":{"end":{"pos":[10,0],"pressure":0.5}}}]},"style":{"smooth":{"stroke_width":2}}}});
+        let request = json!({"value":brush,"ops":[{"type":"translate","dx":100,"dy":50}]});
+        let ptr = unsafe {
+            rnote_transform_json(CString::new(request.to_string()).unwrap().as_ptr())
+        };
+        let out: Value = serde_json::from_str(&take_string(ptr)).unwrap();
+        assert_eq!(out["brushstroke"]["path"]["start"]["pos"], json!([100.0, 50.0]));
+        let shape = json!({"shapestroke":{"shape":{"rect":{"cuboid":{"half_extents":[10,5]},"affine":[1,0,0,1,0,0]}},"style":{"smooth":{"stroke_width":2}}}});
+        let request = json!({"value":shape,"ops":[{"type":"scale","sx":2.0,"sy":2.0,"center":[0.0,0.0]}]});
+        let ptr = unsafe { rnote_transform_json(CString::new(request.to_string()).unwrap().as_ptr()) };
+        let out: Value = serde_json::from_str(&take_string(ptr)).unwrap();
+        assert!(out.get("error").is_none(), "{out}");
+        // Shapes keep their geometry and carry the transform in the affine.
+        let affine = out["shapestroke"]["shape"]["rect"]["affine"].as_array().unwrap();
+        assert_eq!(affine[0], json!(2.0));
+        assert_eq!(affine[3], json!(2.0));
+    }
+
     #[test]
     fn invalid_input_reports_error() {
         assert!(compose(json!({"brushstroke":{}})).is_err());

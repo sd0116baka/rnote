@@ -25,8 +25,8 @@
 验证 APK：
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
-- 大小：18,342,300 字节
-- SHA-256：`c2be6467c03347ab0ba0d30714306676e690883b613516c58d7536dbc5d8b608`
+- 大小：23,297,683 字节
+- SHA-256：`7eff567fb152b0f16174c9aa86e32ea49c428fd5d0cb849d4582b00249a01a69`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -37,7 +37,7 @@ cd android
 ```
 
 - `BUILD SUCCESSFUL`。
-- JVM 单元测试 51 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开、分割橡皮几何与状态、Shaper 状态与样式、文档设置与保存、SVG 导出（路径、颜色、变换、背景与等距图案）、64 位整数保存保真；Camera 与 InputPolicy。
+- JVM 单元测试 59 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开、分割橡皮几何与状态、Shaper 状态与样式、文档设置与保存、SVG 导出（路径、颜色、变换、背景与等距图案）、64 位整数保存保真；选择几何（矩形/套索/相交路径/单个/点在多边形）、Camera 与 InputPolicy。
 
 ## 设备测试
 
@@ -46,10 +46,10 @@ adb -s emulator-5556 install -r app/build/outputs/apk/androidTest/debug/app-debu
 adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-结果：28 项全部通过（`OK (28 tests)`）。
+结果：31 项全部通过（`OK (31 tests)`）。
 
-- `NativeCoreTest`（7 项）：JNI 库加载、版本、三种建模模式、笔迹显示列表、颜色、200 次分配/释放无崩溃；13 种 Shaper 构造器的预览与结束条件；多边形等待 Return 事件。
-- `EditorBehaviorTest`（21 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复；分割橡皮切断笔迹并支持一次撤销；橡皮模式与宽度跨重建保留；Shaper 一次构造一次撤销；多边形需要 `finish` 才提交；文档设置写入状态与文件；SVG/PDF 导出文件有效；悬停显示工具光标。
+- `NativeCoreTest`（9 项）：JNI 库加载、版本、三种建模模式、笔迹显示列表、颜色、200 次分配/释放无崩溃；13 种 Shaper 构造器的预览与结束条件；多边形等待 Return 事件；变换平移笔迹与缩放形状时保留 64 位整数。
+- `EditorBehaviorTest`（22 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复；分割橡皮切断笔迹并支持一次撤销；橡皮模式与宽度跨重建保留；Shaper 一次构造一次撤销；多边形需要 `finish` 才提交；文档设置写入状态与文件；SVG/PDF 导出文件有效；悬停显示工具光标；选区移动/缩放/旋转/复制/粘贴/删除。
 
 ## 端到端验证
 
@@ -90,6 +90,10 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 导出设备测试 | `exportWritesSvgAndPdf` | 两种格式文件存在且结构有效 |
 | 等距图案 | 设为固定尺寸、白色背景，切换 `isometric_grid` / `isometric_dots` | 图案区非纯色像素：无图案 1,800；等距网格 122,287；等距点阵 4,090 |
 | 悬停光标 | 设备测试 `hoverDrawsTheToolCursor` | 悬停点附近绘制出深色工具光标 |
+| 选择（触摸） | 手指框选第一条笔迹 | 状态 `selectionCount=1`；截图选区框像素位于 x 389–1010、y 753–809 |
+| 移动选区（触摸） | 在选区内拖动 300 px | 笔迹 x 范围 389–1010 → 688–1310；另一条笔迹不变；撤销后回到 399–1000 |
+| 选择面板 | 选中 Select 工具后检查右侧面板 | 显示 `Selection`、四种模式、`Selected: 0`、`Delete`、`Copy` |
+| 选区设备测试 | `selectionMovesScalesCopiesAndDeletes` | 移动后的导出 SVG 以 `M 300.0000` 开头；缩放/旋转/复制/粘贴/删除状态一致 |
 | Shaper 设备测试 | `shaperCommitsOneConstructionAndUndoRemovesIt`、`polygonWaitsForFinishBeforeItIsCommitted` | 一次撤销删除整个构造；多边形先等待 `finish` |
 | 界面重建保留文档 | 设备测试 `ActivityScenario.recreate()` | 文档、对象数与修订号不变；`canUndo=true` |
 | 新建确认 | 画 1 笔后点击 `New` | 显示 `Discard changes?`；`Cancel` 保留 1 笔；`Discard` 清空 |

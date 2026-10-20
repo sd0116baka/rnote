@@ -350,6 +350,69 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun selectionMovesScalesCopiesAndDeletes() {
+        launchEditor()
+        val tool = runCommand(JSONObject().put("type", "tool").put("name", "select"))
+        assertEquals("SELECT", tool.getString("tool"))
+        runCommand(strokeCommand(100f to 100f, 300f to 100f))
+        runCommand(strokeCommand(100f to 300f, 300f to 300f))
+
+        fun selectFirst() = runCommand(
+            JSONObject().put("type", "select").put("mode", "rectangle").put(
+                "points",
+                JSONArray().put(JSONArray().put(50).put(50))
+                    .put(JSONArray().put(350).put(150)),
+            ),
+        )
+
+        var result = selectFirst()
+        assertEquals(1, result.getInt("selectionCount"))
+        assertEquals("rectangle", result.getString("selectorMode"))
+
+        // Move the selected stroke and confirm the geometry moved.
+        result = runCommand(
+            JSONObject().put("type", "moveSelection").put("dx", 200).put("dy", 0),
+        )
+        assertEquals(1, result.getInt("selectionCount"))
+        val svg = File(instrumentation.targetContext.filesDir, "selection-move.svg")
+        svg.delete()
+        runCommand(
+            JSONObject().put("type", "export").put("format", "svg").put("path", svg.absolutePath),
+        )
+        assertTrue(
+            "The moved stroke must start at x=300: ${svg.readText().take(2000)}",
+            svg.readText().contains("M 300.0000"),
+        )
+
+        runCommand(JSONObject().put("type", "undo"))
+        assertEquals(2, elementCount())
+
+        result = selectFirst()
+        assertEquals(1, result.getInt("selectionCount"))
+        result = runCommand(
+            JSONObject().put("type", "scaleSelection").put("factor", 2.0),
+        )
+        assertEquals(1, result.getInt("selectionCount"))
+        result = runCommand(
+            JSONObject().put("type", "rotateSelection").put("angle", 0.5),
+        )
+        assertEquals(1, result.getInt("selectionCount"))
+        assertEquals(2, result.getInt("elementCount"))
+
+        result = runCommand(JSONObject().put("type", "copySelection"))
+        assertEquals(1, result.getInt("clipboardCount"))
+        result = runCommand(
+            JSONObject().put("type", "pasteClipboard").put("offset", 40),
+        )
+        assertEquals(3, result.getInt("elementCount"))
+        assertEquals(1, result.getInt("selectionCount"))
+
+        result = runCommand(JSONObject().put("type", "deleteSelection"))
+        assertEquals(2, result.getInt("elementCount"))
+        assertEquals(0, result.getInt("selectionCount"))
+    }
+
+    @Test
     fun hoverDrawsTheToolCursor() {
         launchEditor()
         onMain {

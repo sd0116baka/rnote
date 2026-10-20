@@ -6,6 +6,7 @@
 extern char *rnote_compose_json(const char *input);
 extern char *rnote_build_path(const char *input, int mode);
 extern char *rnote_build_shape_json(const char *input);
+extern char *rnote_transform_json(const char *input);
 extern char *rnote_core_version(void);
 extern void rnote_string_free(char *value);
 
@@ -60,6 +61,13 @@ Java_org_rnote_android_core_NativeCore_nativeBuildShape(JNIEnv *env, jclass type
                                                         jstring input) {
   (void)type;
   return call_json(env, input, rnote_build_shape_json);
+}
+
+JNIEXPORT jstring JNICALL
+Java_org_rnote_android_core_NativeCore_nativeTransform(JNIEnv *env, jclass type,
+                                                       jstring input) {
+  (void)type;
+  return call_json(env, input, rnote_transform_json);
 }
 
 JNIEXPORT jstring JNICALL

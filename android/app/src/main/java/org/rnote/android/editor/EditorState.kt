@@ -7,6 +7,7 @@ import org.rnote.android.model.Element
 import org.rnote.android.model.InkPoint
 import org.rnote.android.model.Bounds
 import org.rnote.android.model.NoteDocument
+import org.rnote.android.model.RawJson
 import org.rnote.android.model.RnoteFile
 import org.rnote.android.model.RnoteError
 import org.rnote.android.model.colorJson
@@ -86,6 +87,13 @@ class EditorState {
         private set
     var eraserStyle: EraserStyle = EraserStyle.TRASH_COLLIDING_STROKES
         private set
+    var selectorMode: SelectorMode = SelectorMode.RECTANGLE
+        private set
+    private var selection: Set<Long> = emptySet()
+    private var clipboard: List<Pair<String, Any>> = emptyList()
+    private var gestureOriginals: LinkedHashMap<Long, Element>? = null
+    private var gestureCurrent: MutableMap<Long, Long> = mutableMapOf()
+    private var selectionCheckpointed = false
     var shapeKind: String = SHAPE_KINDS.first()
         private set
     var shapeFill: Boolean = false
@@ -106,6 +114,108 @@ class EditorState {
 
     val canUndo: Boolean get() = document.canUndo
     val canRedo: Boolean get() = document.canRedo
+    val selectionCount: Int get() = selection.size
+    val clipboardCount: Int get() = clipboard.size
+
+    fun selectedElements(): List<Element> =
+        document.elements.filter { it.id in selection }
+
+    fun setSelectorMode(mode: SelectorMode) {
+        selectorMode = mode
+        notifyChanged()
+    }
+
+    fun setSelection(elements: Collection<Element>) {
+        selection = elements.map { it.id }.toSet()
+        notifyChanged()
+    }
+
+    fun clearSelection() {
+        if (selection.isEmpty()) return
+        selection = emptySet()
+        notifyChanged()
+    }
+
+    fun deleteSelection(): Boolean {
+        val selected = selectedElements()
+        if (selected.isEmpty()) return false
+        document.checkpoint()
+        document.removeAll(selected, checkpoint = false)
+        selection = emptySet()
+        notifyChanged()
+        return true
+    }
+
+    fun copySelection(): Boolean {
+        val selected = selectedElements()
+        if (selected.isEmpty()) return false
+        clipboard = selected.map { it.payload() to it.layer }
+        notifyChanged()
+        return true
+    }
+
+    /** Pastes the clipboard with a small offset, as one undo step. */
+    fun pasteClipboard(offset: Float = 20f): Int {
+        if (clipboard.isEmpty()) return 0
+        val ops = JSONArray().put(
+            JSONObject().put("type", "translate").put("dx", offset.toDouble())
+                .put("dy", offset.toDouble()),
+        )
+        val additions = clipboard.mapNotNull { (payload, layer) ->
+            val text = NativeCore.transform(payload, ops) ?: return@mapNotNull null
+            Element(JSONObject(text), layer, source = RawJson.parseElement(text))
+        }
+        if (additions.isEmpty()) return 0
+        document.checkpoint()
+        document.appendAll(additions)
+        selection = additions.map { it.id }.toSet()
+        notifyChanged()
+        return additions.size
+    }
+
+    /**
+     * Starts a transform gesture. The checkpoint is taken once, then the
+     * canvas sends cumulative ops while the pointer moves.
+     */
+    fun beginSelectionTransform() {
+        if (gestureOriginals != null) return
+        if (!selectionCheckpointed) {
+            document.checkpoint()
+            selectionCheckpointed = true
+        }
+        val originals = LinkedHashMap<Long, Element>()
+        for (element in selectedElements()) originals[element.id] = element
+        gestureOriginals = originals
+        gestureCurrent = originals.keys.associateWith { it }.toMutableMap()
+    }
+
+    /** Applies cumulative ops on top of the elements at gesture start. */
+    fun applySelectionTransform(ops: JSONArray) {
+        val originals = gestureOriginals ?: return
+        val replacements = LinkedHashMap<Element, Element>()
+        for ((originalId, original) in originals) {
+            val currentId = gestureCurrent[originalId] ?: continue
+            val current = document.elements.firstOrNull { it.id == currentId } ?: continue
+            val transformed = transformElement(original, ops) ?: continue
+            replacements[current] = transformed
+            gestureCurrent[originalId] = transformed.id
+        }
+        if (replacements.isEmpty()) return
+        document.replaceAll(replacements)
+        selection = gestureCurrent.values.toSet()
+        notifyChanged()
+    }
+
+    fun endSelectionTransform() {
+        gestureOriginals = null
+        gestureCurrent = mutableMapOf()
+        selectionCheckpointed = false
+    }
+
+    private fun transformElement(element: Element, ops: JSONArray): Element? {
+        val text = NativeCore.transform(element.payload(), ops) ?: return null
+        return Element(JSONObject(text), element.layer, source = RawJson.parseElement(text))
+    }
 
     init {
         document.onChanged = { notifyChanged() }
@@ -221,6 +331,7 @@ class EditorState {
         eraseCheckpointed = false
         resetView()
         discardRecovery()
+        clearSelectionInternal()
         notifyChanged()
     }
 
@@ -234,6 +345,7 @@ class EditorState {
         eraseCheckpointed = false
         resetView()
         discardRecovery()
+        clearSelectionInternal()
         notifyChanged()
     }
 
@@ -244,6 +356,7 @@ class EditorState {
         eraseCheckpointed = false
         resetView()
         discardRecovery()
+        clearSelectionInternal()
         notifyChanged()
     }
 
@@ -263,14 +376,23 @@ class EditorState {
 
     fun undo(): Boolean {
         val changed = document.undo()
+        clearSelectionInternal()
         notifyChanged()
         return changed
     }
 
     fun redo(): Boolean {
         val changed = document.redo()
+        clearSelectionInternal()
         notifyChanged()
         return changed
+    }
+
+    private fun clearSelectionInternal() {
+        selection = emptySet()
+        gestureOriginals = null
+        gestureCurrent = mutableMapOf()
+        selectionCheckpointed = false
     }
 
     /**

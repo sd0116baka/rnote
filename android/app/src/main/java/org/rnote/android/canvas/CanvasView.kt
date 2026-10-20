@@ -10,6 +10,9 @@ import android.view.View
 import org.json.JSONArray
 import org.json.JSONObject
 import org.rnote.android.editor.EditorState
+import org.rnote.android.editor.InkPointLike
+import org.rnote.android.editor.Selection
+import org.rnote.android.editor.SelectorMode
 import org.rnote.android.editor.Tool
 import org.rnote.android.model.Bounds
 import org.rnote.android.model.Element
@@ -18,6 +21,8 @@ import org.rnote.android.model.NoteDocument
 import org.rnote.android.model.rgba
 import java.util.Locale
 import kotlin.math.floor
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -29,7 +34,9 @@ import kotlin.math.min
  * [EditorState], so gestures and automation share the same rules.
  */
 class CanvasView(context: Context, private val state: EditorState) : View(context) {
-    private enum class Gesture { NONE, DRAW, ERASE, NAVIGATE, SHAPE }
+    private enum class Gesture { NONE, DRAW, ERASE, NAVIGATE, SHAPE, SELECT }
+
+    private enum class SelectionDrag { NONE, MOVE, SCALE, ROTATE }
 
     private class CachedComposition(val revision: Long, val composition: Composition?)
 
@@ -50,6 +57,11 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     private var hoverPoint: FloatArray? = null
     private val shapeEvents = mutableListOf<JSONObject>()
     private var shapePreview: Composition? = null
+    private var selectionDrag = SelectionDrag.NONE
+    private var selectionStartWorld = floatArrayOf(0f, 0f)
+    private var selectionPath = mutableListOf<FloatArray>()
+    private val selectionPathPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var gesture = Gesture.NONE
     private var activePointerId = -1
     private var activeKind = PointerKind.OTHER
@@ -80,6 +92,13 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         eraserCursorPaint.style = Paint.Style.STROKE
         eraserCursorPaint.strokeWidth = 2f
         eraserCursorPaint.color = 0x99000000.toInt()
+        selectionPaint.style = Paint.Style.STROKE
+        selectionPaint.strokeWidth = 2f
+        selectionPaint.color = 0xFF1E88E5.toInt()
+        selectionPaint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(10f, 8f), 0f)
+        selectionPathPaint.style = Paint.Style.STROKE
+        selectionPathPaint.strokeWidth = 1.5f
+        selectionPathPaint.color = 0x991E88E5.toInt()
     }
 
     // ---------------------------------------------------------------- lifecycle
@@ -181,6 +200,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
             preview.draw(canvas)
             canvas.restore()
         }
+        drawSelection(canvas)
         drawEraserCursor(canvas)
     }
 
@@ -454,6 +474,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 Tool.PEN, Tool.MARKER -> beginStroke(event, index)
                 Tool.SHAPER -> beginShape(event, index)
                 Tool.ERASER -> beginErase(event, index)
+                Tool.SELECT -> beginSelect(event, index)
                 Tool.HAND -> beginNavigation(event, -1)
             }
             InputAction.NAVIGATE -> beginNavigation(event, -1)
@@ -527,6 +548,216 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         state.setShapeInProgress(false)
     }
 
+    // ------------------------------------------------------------ selection
+
+    private fun beginSelect(event: MotionEvent, index: Int) {
+        gesture = Gesture.SELECT
+        selectionDrag = SelectionDrag.NONE
+        selectionStartWorld = camera.screenToWorld(event.getX(index), event.getY(index))
+        selectionPath.clear()
+        selectionPath.add(floatArrayOf(event.getX(index), event.getY(index)))
+
+        val selected = state.selectedElements()
+        val bounds = Selection.boundsOf(selected)
+        if (bounds == null) return
+        val rotateHandle = rotationHandleScreen(bounds)
+        val distance = hypot(
+            event.getX(index) - rotateHandle[0],
+            event.getY(index) - rotateHandle[1],
+        )
+        if (distance <= HANDLE_TOUCH_PX) {
+            startSelectionDrag(SelectionDrag.ROTATE, bounds, event)
+            return
+        }
+        val corner = cornerHandleAt(event.getX(index), event.getY(index), bounds)
+        if (corner != null) {
+            startSelectionDrag(SelectionDrag.SCALE, bounds, event)
+            selectionCorner = corner
+            selectionFixedCorner = oppositeCorner(bounds, corner)
+            return
+        }
+        if (bounds.contains(selectionStartWorld[0], selectionStartWorld[1])) {
+            startSelectionDrag(SelectionDrag.MOVE, bounds, event)
+        }
+    }
+
+    private var selectionCorner = floatArrayOf(0f, 0f)
+    private var selectionFixedCorner = floatArrayOf(0f, 0f)
+    private var selectionCenter = floatArrayOf(0f, 0f)
+    private var selectionStartAngle = 0f
+
+    private fun startSelectionDrag(kind: SelectionDrag, bounds: Bounds, event: MotionEvent) {
+        selectionDrag = kind
+        selectionCenter = floatArrayOf(
+            (bounds.minX + bounds.maxX) / 2f,
+            (bounds.minY + bounds.maxY) / 2f,
+        )
+        val world = camera.screenToWorld(event.x, event.y)
+        selectionStartAngle = atan2(world[1] - selectionCenter[1], world[0] - selectionCenter[0])
+    }
+
+    private fun updateSelectionDrag(event: MotionEvent) {
+        val world = camera.screenToWorld(event.x, event.y)
+        state.beginSelectionTransform()
+        val ops = JSONArray()
+        when (selectionDrag) {
+            SelectionDrag.MOVE -> ops.put(
+                JSONObject().put("type", "translate")
+                    .put("dx", (world[0] - selectionStartWorld[0]).toDouble())
+                    .put("dy", (world[1] - selectionStartWorld[1]).toDouble()),
+            )
+            SelectionDrag.SCALE -> {
+                val startX = selectionCorner[0] - selectionFixedCorner[0]
+                val startY = selectionCorner[1] - selectionFixedCorner[1]
+                if (abs(startX) < 0.001f || abs(startY) < 0.001f) return
+                var scaleX = (world[0] - selectionFixedCorner[0]) / startX
+                var scaleY = (world[1] - selectionFixedCorner[1]) / startY
+                if (abs(scaleX) < MIN_SELECTION_SCALE) scaleX = MIN_SELECTION_SCALE
+                if (abs(scaleY) < MIN_SELECTION_SCALE) scaleY = MIN_SELECTION_SCALE
+                ops.put(
+                    JSONObject().put("type", "scale")
+                        .put("sx", scaleX.toDouble())
+                        .put("sy", scaleY.toDouble())
+                        .put(
+                            "center",
+                            JSONArray().put(selectionFixedCorner[0].toDouble())
+                                .put(selectionFixedCorner[1].toDouble()),
+                        ),
+                )
+            }
+            SelectionDrag.ROTATE -> {
+                val angle = atan2(
+                    world[1] - selectionCenter[1],
+                    world[0] - selectionCenter[0],
+                ) - selectionStartAngle
+                ops.put(
+                    JSONObject().put("type", "rotate")
+                        .put("angle", angle.toDouble())
+                        .put(
+                            "center",
+                            JSONArray().put(selectionCenter[0].toDouble())
+                                .put(selectionCenter[1].toDouble()),
+                        ),
+                )
+            }
+            SelectionDrag.NONE -> return
+        }
+        state.applySelectionTransform(ops)
+    }
+
+    private fun finishSelect(event: MotionEvent?) {
+        if (selectionDrag != SelectionDrag.NONE) {
+            state.endSelectionTransform()
+            selectionDrag = SelectionDrag.NONE
+            return
+        }
+        val world = if (event != null) camera.screenToWorld(event.x, event.y) else selectionStartWorld
+        val elements = state.document.elements
+        val tolerance = SELECT_TOLERANCE_DP / camera.zoom
+        val selected = when (state.selectorMode) {
+            SelectorMode.RECTANGLE -> Selection.inRectangle(
+                elements,
+                Bounds(
+                    min(selectionStartWorld[0], world[0]),
+                    min(selectionStartWorld[1], world[1]),
+                    max(selectionStartWorld[0], world[0]),
+                    max(selectionStartWorld[1], world[1]),
+                ),
+            )
+            SelectorMode.LASSO -> Selection.inPolygon(
+                elements,
+                selectionPath.map { point ->
+                    val p = camera.screenToWorld(point[0], point[1])
+                    InkPointLike(p[0], p[1])
+                },
+            )
+            SelectorMode.INTERSECTING_PATH -> Selection.alongPath(
+                elements,
+                selectionPath.map { point ->
+                    val p = camera.screenToWorld(point[0], point[1])
+                    InkPointLike(p[0], p[1])
+                },
+                tolerance,
+            )
+            SelectorMode.SINGLE -> listOfNotNull(
+                Selection.singleAt(elements, world[0], world[1], tolerance),
+            )
+        }
+        state.setSelection(selected)
+        selectionPath.clear()
+    }
+
+    private fun cornerHandles(bounds: Bounds): List<FloatArray> = listOf(
+        floatArrayOf(bounds.minX, bounds.minY),
+        floatArrayOf(bounds.maxX, bounds.minY),
+        floatArrayOf(bounds.maxX, bounds.maxY),
+        floatArrayOf(bounds.minX, bounds.maxY),
+    )
+
+    private fun cornerHandleAt(xPx: Float, yPx: Float, bounds: Bounds): FloatArray? {
+        for (corner in cornerHandles(bounds)) {
+            val screen = camera.worldToScreen(corner[0], corner[1])
+            if (hypot(xPx - screen[0], yPx - screen[1]) <= HANDLE_TOUCH_PX) return corner
+        }
+        return null
+    }
+
+    private fun oppositeCorner(bounds: Bounds, corner: FloatArray): FloatArray = floatArrayOf(
+        if (corner[0] == bounds.minX) bounds.maxX else bounds.minX,
+        if (corner[1] == bounds.minY) bounds.maxY else bounds.minY,
+    )
+
+    private fun rotationHandleScreen(bounds: Bounds): FloatArray {
+        val top = camera.worldToScreen((bounds.minX + bounds.maxX) / 2f, bounds.minY)
+        return floatArrayOf(top[0], top[1] - ROTATE_HANDLE_OFFSET_PX)
+    }
+
+    private fun drawSelection(canvas: Canvas) {
+        // Selection in progress.
+        if (gesture == Gesture.SELECT && selectionDrag == SelectionDrag.NONE &&
+            selectionPath.size > 0 && state.selectionCount == 0
+        ) {
+            if (state.selectorMode == SelectorMode.RECTANGLE) {
+                val last = selectionPath.last()
+                canvas.drawRect(
+                    min(selectionPath[0][0], last[0]),
+                    min(selectionPath[0][1], last[1]),
+                    max(selectionPath[0][0], last[0]),
+                    max(selectionPath[0][1], last[1]),
+                    selectionPaint,
+                )
+            } else {
+                selectionPathPaint.style = Paint.Style.STROKE
+                val path = Path()
+                selectionPath.forEachIndexed { index, point ->
+                    if (index == 0) path.moveTo(point[0], point[1])
+                    else path.lineTo(point[0], point[1])
+                }
+                canvas.drawPath(path, selectionPathPaint)
+            }
+        }
+
+        val selected = state.selectedElements()
+        val bounds = Selection.boundsOf(selected) ?: return
+        val topLeft = camera.worldToScreen(bounds.minX, bounds.minY)
+        val bottomRight = camera.worldToScreen(bounds.maxX, bounds.maxY)
+        canvas.drawRect(
+            min(topLeft[0], bottomRight[0]),
+            min(topLeft[1], bottomRight[1]),
+            max(topLeft[0], bottomRight[0]),
+            max(topLeft[1], bottomRight[1]),
+            selectionPaint,
+        )
+        for (corner in cornerHandles(bounds)) {
+            val screen = camera.worldToScreen(corner[0], corner[1])
+            canvas.drawCircle(screen[0], screen[1], HANDLE_RADIUS_PX, selectionPaint)
+        }
+        val topCenter = camera.worldToScreen((bounds.minX + bounds.maxX) / 2f, bounds.minY)
+        val rotateHandle = rotationHandleScreen(bounds)
+        canvas.drawLine(topCenter[0], topCenter[1], rotateHandle[0], rotateHandle[1], selectionPaint)
+        canvas.drawCircle(rotateHandle[0], rotateHandle[1], HANDLE_RADIUS_PX, selectionPaint)
+    }
+
     private fun beginErase(event: MotionEvent, index: Int) {
         gesture = Gesture.ERASE
         eraserTip = floatArrayOf(event.getX(index), event.getY(index))
@@ -575,6 +806,16 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 val index = event.findPointerIndex(activePointerId)
                 if (index >= 0) feedShape(event.getX(index), event.getY(index), "down")
             }
+            Gesture.SELECT -> {
+                val index = event.findPointerIndex(activePointerId)
+                if (index >= 0) {
+                    if (selectionDrag != SelectionDrag.NONE) {
+                        updateSelectionDrag(event)
+                    } else {
+                        selectionPath.add(floatArrayOf(event.getX(index), event.getY(index)))
+                    }
+                }
+            }
             Gesture.NAVIGATE -> {
                 val center = navigationCenter(event)
                 camera.panBy(center[0] - lastMidX, center[1] - lastMidY)
@@ -606,7 +847,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 rebaseNavigation(event)
             }
             Gesture.NONE -> if (event.pointerCount >= 2) beginNavigation(event, -1)
-            Gesture.ERASE, Gesture.SHAPE -> Unit
+            Gesture.ERASE, Gesture.SHAPE, Gesture.SELECT -> Unit
         }
     }
 
@@ -625,6 +866,11 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 navPointers.remove(lifted)
                 if (navPointers.isEmpty()) resetGesture() else rebaseNavigation(event)
             }
+            Gesture.SELECT -> if (lifted == activePointerId) {
+                finishSelect(event)
+                resetGesture()
+                invalidate()
+            }
             Gesture.SHAPE -> if (lifted == activePointerId) {
                 feedShape(event.getX(event.actionIndex), event.getY(event.actionIndex), "up")
                 resetGesture()
@@ -641,6 +887,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 val index = event.findPointerIndex(activePointerId)
                 if (index >= 0) feedShape(event.getX(index), event.getY(index), "up")
             }
+            Gesture.SELECT -> finishSelect(event)
             Gesture.NAVIGATE, Gesture.NONE -> Unit
         }
         resetGesture()
@@ -653,6 +900,11 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
             shapeEvents.clear()
             shapePreview = null
             state.setShapeInProgress(false)
+        }
+        if (gesture == Gesture.SELECT) {
+            if (selectionDrag != SelectionDrag.NONE) state.endSelectionTransform()
+            selectionDrag = SelectionDrag.NONE
+            selectionPath.clear()
         }
         resetGesture()
         invalidate()
@@ -768,5 +1020,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         private const val FINGER_PRESSURE = 0.5f
         private const val DOT_RADIUS = 0.8f
         private const val SQRT_THREE = 1.7320508f
+        private const val HANDLE_RADIUS_PX = 9f
+        private const val HANDLE_TOUCH_PX = 26f
+        private const val ROTATE_HANDLE_OFFSET_PX = 36f
+        private const val SELECT_TOLERANCE_DP = 8f
+        private const val MIN_SELECTION_SCALE = 0.02f
     }
 }

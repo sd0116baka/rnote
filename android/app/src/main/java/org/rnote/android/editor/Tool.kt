@@ -1,7 +1,7 @@
 package org.rnote.android.editor
 
 /** Tools available in the minimal tablet editor. */
-enum class Tool { PEN, MARKER, SHAPER, ERASER, HAND }
+enum class Tool { PEN, MARKER, SHAPER, ERASER, SELECT, HAND }
 
 /**
  * Default input matches the iPad app: a finger moves the canvas and a stylus

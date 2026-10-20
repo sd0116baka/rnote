@@ -17,6 +17,7 @@ object NativeCore {
     private external fun nativeCompose(input: String): String?
     private external fun nativeBuildPath(input: String, mode: Int): String?
     private external fun nativeBuildShape(input: String): String?
+    private external fun nativeTransform(input: String): String?
     private external fun nativeCoreVersion(): String?
 
     fun isAvailable(): Boolean = loaded
@@ -33,6 +34,21 @@ object NativeCore {
     /** Models captured samples with the upstream simple/curved/modeled builders. */
     fun buildPath(samples: JSONArray, mode: Int = 2): JSONObject? =
         call { nativeBuildPath(samples.toString(), mode) }
+
+    /**
+     * Applies translate, scale and rotate ops with the upstream geometry.
+     * Returns the transformed stroke JSON text, or null on failure.
+     */
+    fun transform(payload: String, ops: JSONArray): String? {
+        if (!loaded) return null
+        // Build the request as text: reparsing the payload with org.json would
+        // turn 64 bit numbers into doubles.
+        val request = "{\"value\":$payload,\"ops\":${ops}}"
+        val text = runCatching { nativeTransform(request) }.getOrNull() ?: return null
+        val result = runCatching { JSONObject(text) }.getOrNull() ?: return null
+        if (result.has("error")) return null
+        return text
+    }
 
     /** Replays pointer events through the upstream shape state machines. */
     fun buildShape(input: JSONObject): JSONObject? = call { nativeBuildShape(input.toString()) }

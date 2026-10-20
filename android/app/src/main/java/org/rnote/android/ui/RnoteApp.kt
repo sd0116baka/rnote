@@ -42,6 +42,7 @@ import org.rnote.android.canvas.CanvasView
 import org.rnote.android.editor.EditorState
 import org.rnote.android.editor.EraserStyle
 import org.rnote.android.editor.InputMode
+import org.rnote.android.editor.SelectorMode
 import org.rnote.android.editor.Tool
 import org.rnote.android.model.rgba
 import java.util.Locale
@@ -77,6 +78,9 @@ private data class EditorSnapshot(
     val shapeFill: Boolean,
     val fillColor: Int,
     val shapeInProgress: Boolean,
+    val selectorMode: SelectorMode,
+    val selectionCount: Int,
+    val clipboardCount: Int,
     val layout: String,
     val backgroundPattern: String,
     val backgroundColor: Int,
@@ -124,6 +128,9 @@ fun RnoteApp(
         shapeFill = state.shapeFill,
         fillColor = state.fillColor,
         shapeInProgress = state.shapeInProgress,
+        selectorMode = state.selectorMode,
+        selectionCount = state.selectionCount,
+        clipboardCount = state.clipboardCount,
         layout = state.layout,
         backgroundPattern = state.backgroundPattern,
         backgroundColor = state.document.config.optJSONObject("background")
@@ -181,6 +188,10 @@ fun RnoteApp(
                     onShapeKind = state::setShapeKind,
                     onShapeFill = state::setShapeFill,
                     onFillColor = state::setFillColor,
+                    onSelectorMode = state::setSelectorMode,
+                    onDeleteSelection = { state.deleteSelection() },
+                    onCopySelection = { state.copySelection() },
+                    onPasteClipboard = { state.pasteClipboard() },
                     modifier = Modifier.width(168.dp).fillMaxHeight(),
                 )
             }
@@ -311,6 +322,10 @@ private fun ParameterPanel(
     onShapeKind: (String) -> Unit,
     onShapeFill: (Boolean) -> Unit,
     onFillColor: (Int) -> Unit,
+    onSelectorMode: (SelectorMode) -> Unit,
+    onDeleteSelection: () -> Unit,
+    onCopySelection: () -> Unit,
+    onPasteClipboard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -318,7 +333,39 @@ private fun ParameterPanel(
             modifier = Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (snapshot.tool == Tool.SHAPER) {
+            if (snapshot.tool == Tool.SELECT) {
+                Text("Selection", style = MaterialTheme.typography.labelLarge)
+                for (mode in SelectorMode.entries) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectorMode(mode) }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = snapshot.selectorMode == mode,
+                            onClick = { onSelectorMode(mode) },
+                        )
+                        Text(selectorModeLabel(mode))
+                    }
+                }
+                Text(
+                    "Selected: ${snapshot.selectionCount}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = onDeleteSelection, enabled = snapshot.selectionCount > 0) {
+                        Text("Delete")
+                    }
+                    TextButton(onClick = onCopySelection, enabled = snapshot.selectionCount > 0) {
+                        Text("Copy")
+                    }
+                    TextButton(onClick = onPasteClipboard, enabled = snapshot.clipboardCount > 0) {
+                        Text("Paste")
+                    }
+                }
+            } else if (snapshot.tool == Tool.SHAPER) {
                 Text("Shape", style = MaterialTheme.typography.labelLarge)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (row in EditorState.SHAPE_KINDS.chunked(2)) {
@@ -463,7 +510,14 @@ private fun EditorToolbar(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            for (tool in listOf(Tool.PEN, Tool.MARKER, Tool.SHAPER, Tool.ERASER, Tool.HAND)) {
+            for (tool in listOf(
+                Tool.PEN,
+                Tool.MARKER,
+                Tool.SHAPER,
+                Tool.ERASER,
+                Tool.SELECT,
+                Tool.HAND,
+            )) {
                 FilterChip(
                     selected = snapshot.tool == tool,
                     onClick = { onTool(tool) },
@@ -609,6 +663,13 @@ private val BackgroundColors = listOf(
     0xFF1B1B1F.toInt(),
 )
 
+private fun selectorModeLabel(mode: SelectorMode): String = when (mode) {
+    SelectorMode.RECTANGLE -> "Rectangle"
+    SelectorMode.LASSO -> "Lasso"
+    SelectorMode.SINGLE -> "Single"
+    SelectorMode.INTERSECTING_PATH -> "Intersecting path"
+}
+
 private fun layoutLabel(layout: String): String = when (layout) {
     "infinite" -> "Infinite"
     "fixed_size" -> "Fixed size"
@@ -654,6 +715,7 @@ private fun eraserStyleLabel(style: EraserStyle): String = when (style) {
 
 private fun toolLabel(tool: Tool): String = when (tool) {
     Tool.SHAPER -> "Shaper"
+    Tool.SELECT -> "Select"
     Tool.PEN -> "Pen"
     Tool.MARKER -> "Marker"
     Tool.ERASER -> "Eraser"

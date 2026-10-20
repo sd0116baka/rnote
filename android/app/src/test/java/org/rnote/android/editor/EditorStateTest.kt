@@ -120,6 +120,26 @@ class EditorStateTest {
     )
 
     @Test
+    fun selectionDeleteAndCopyUseTheSelection() {
+        val state = EditorState()
+        state.addStroke(points(0f to 0f, 100f to 0f))
+        state.addStroke(points(0f to 200f, 100f to 200f))
+        val first = state.document.elements.first()
+        state.setSelection(listOf(first))
+        assertEquals(1, state.selectionCount)
+
+        assertTrue(state.copySelection())
+        assertEquals(1, state.clipboardCount)
+
+        assertTrue(state.deleteSelection())
+        assertEquals(1, state.document.elements.size)
+        assertEquals(0, state.selectionCount)
+        assertTrue(state.undo())
+        assertEquals(2, state.document.elements.size)
+        assertEquals("History changes clear the selection", 0, state.selectionCount)
+    }
+
+    @Test
     fun documentConfigChangesSurviveASave() {
         val state = EditorState()
         state.setLayout("fixed_size")

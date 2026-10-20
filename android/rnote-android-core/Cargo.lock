@@ -650,6 +650,7 @@ name = "rnote-android-core"
 version = "0.1.0"
 dependencies = [
  "kurbo 0.11.3",
+ "parry2d-f64",
  "piet",
  "rnote-compose",
  "serde",

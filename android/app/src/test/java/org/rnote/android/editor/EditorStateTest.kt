@@ -142,6 +142,15 @@ class EditorStateTest {
     }
 
     @Test
+    fun isometricPatternsAreAccepted() {
+        val state = EditorState()
+        for (pattern in listOf("isometric_grid", "isometric_dots")) {
+            state.setBackgroundPattern(pattern)
+            assertEquals(pattern, state.backgroundPattern)
+        }
+    }
+
+    @Test
     fun unknownLayoutOrPatternIsRejected() {
         val state = EditorState()
         org.junit.Assert.assertThrows(org.rnote.android.model.RnoteError::class.java) {

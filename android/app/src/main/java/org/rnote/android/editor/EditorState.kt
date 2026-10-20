@@ -33,7 +33,14 @@ class EditorState {
         val LAYOUTS = listOf("infinite", "fixed_size", "continuous_vertical", "semi_infinite")
 
         /** Upstream `PatternStyle` values the renderer draws. */
-        val PATTERNS = listOf("none", "lines", "grid", "dots")
+        val PATTERNS = listOf(
+            "none",
+            "lines",
+            "grid",
+            "dots",
+            "isometric_grid",
+            "isometric_dots",
+        )
 
         /** Upstream shaper builders, in the desktop page order. */
         val SHAPE_KINDS = listOf(

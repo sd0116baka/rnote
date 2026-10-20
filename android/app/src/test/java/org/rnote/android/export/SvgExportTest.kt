@@ -69,6 +69,24 @@ class SvgExportTest {
     }
 
     @Test
+    fun drawsIsometricPatterns() {
+        for (pattern in listOf("isometric_grid", "isometric_dots")) {
+            val svg = SvgExport.render(
+                elements = emptyList(),
+                documentBounds = Bounds(0f, 0f, 100f, 100f),
+                background = 0xFFFFFFFF.toInt(),
+                pattern = pattern,
+                patternColor = 0xFFC9D8E8.toInt(),
+                patternSize = 20f,
+                compose = { null },
+            )
+            assertTrue("$pattern missing", svg.contains("<pattern id=\"rnote-pattern\""))
+            assertTrue("$pattern tile width", svg.contains("width=\"34.6410\""))
+            assertTrue("$pattern is filled", svg.contains("url(#rnote-pattern)"))
+        }
+    }
+
+    @Test
     fun exportBoundsFollowTheLayout() {
         val paper = Bounds(0f, 0f, 794f, 1123f)
         val bounded = SvgExport.exportBounds(listOf(element()), paper, bounded = true)

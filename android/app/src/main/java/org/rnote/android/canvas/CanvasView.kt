@@ -47,6 +47,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     private val eraserCursorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private var eraserTip: FloatArray? = null
+    private var hoverPoint: FloatArray? = null
     private val shapeEvents = mutableListOf<JSONObject>()
     private var shapePreview: Composition? = null
     private var gesture = Gesture.NONE
@@ -184,10 +185,80 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     }
 
     /** Desktop-style eraser tip outline at the pointer. */
+    /** Three line families 60 degrees apart, like the desktop isometric grid. */
+    private fun drawIsometricGrid(canvas: Canvas, area: Bounds, spacing: Float) {
+        val s = max(4f, spacing)
+        val width = s * SQRT_THREE
+        val halfWidth = width / 2f
+        patternPaint.style = Paint.Style.STROKE
+        patternPaint.strokeWidth = max(0.25f, 0.5f / max(camera.zoom, 0.01f))
+        patternPath.reset()
+        var x = floor(area.minX / halfWidth) * halfWidth
+        while (x <= area.maxX) {
+            patternPath.moveTo(x, area.minY)
+            patternPath.lineTo(x, area.maxY)
+            x += halfWidth
+        }
+        val diagonal = 1f / SQRT_THREE
+        var c = floor((area.minY - area.maxX * diagonal) / s) * s
+        while (c <= area.maxY - area.minX * diagonal) {
+            patternPath.moveTo(area.minX, area.minX * diagonal + c)
+            patternPath.lineTo(area.maxX, area.maxX * diagonal + c)
+            c += s
+        }
+        c = floor((area.minY + area.maxX * diagonal - s) / s) * s + s
+        while (c <= area.maxY + area.minX * diagonal) {
+            patternPath.moveTo(area.minX, -area.minX * diagonal + c)
+            patternPath.lineTo(area.maxX, -area.maxX * diagonal + c)
+            c += s
+        }
+        canvas.drawPath(patternPath, patternPaint)
+    }
+
+    /** Hexagon dots on a triangular lattice, like the desktop isometric dots. */
+    private fun drawIsometricDots(canvas: Canvas, area: Bounds, spacing: Float) {
+        val s = max(4f, spacing)
+        val width = s * SQRT_THREE
+        val radius = 1f
+        patternPaint.style = Paint.Style.FILL
+        var row = floor(area.minY / s) * s
+        var rowIndex = 0
+        while (row <= area.maxY) {
+            var x = floor(area.minX / (width / 2f)) * (width / 2f)
+            var column = 0
+            while (x <= area.maxX) {
+                val dotX = if ((rowIndex + column) % 2 == 0) x else x + width / 2f
+                patternPath.reset()
+                for (index in 0 until 6) {
+                    val angle = Math.toRadians(60.0 * index)
+                    val px = dotX + (radius * Math.cos(angle)).toFloat() * 0.866f
+                    val py = row + (radius * Math.sin(angle)).toFloat()
+                    if (index == 0) patternPath.moveTo(px, py) else patternPath.lineTo(px, py)
+                }
+                patternPath.close()
+                canvas.drawPath(patternPath, patternPaint)
+                column++
+                x += width / 2f
+            }
+            rowIndex++
+            row += s
+        }
+    }
+
+    /** Tool cursor for the stylus tip or hover, like the desktop pen cursor. */
     private fun drawEraserCursor(canvas: Canvas) {
-        val tip = eraserTip ?: return
-        if (state.tool != Tool.ERASER) return
-        val radius = max(1f, state.eraserWidth / 2f) * camera.zoom * camera.density
+        val tip = eraserTip ?: hoverPoint ?: return
+        val tool = state.tool
+        val width = when (tool) {
+            Tool.ERASER -> max(1f, state.eraserWidth)
+            Tool.SHAPER -> max(1f, state.inkWidth)
+            else -> max(1f, state.inkWidth)
+        }
+        val radius = max(1.5f, width / 2f * camera.zoom * camera.density)
+        eraserCursorPaint.color = when (tool) {
+            Tool.ERASER -> 0x99000000.toInt()
+            else -> state.inkColor
+        }
         canvas.drawCircle(tip[0], tip[1], radius, eraserCursorPaint)
     }
 
@@ -244,6 +315,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 }
                 x += step
             }
+        } else if (pattern == "isometric_grid") {
+            drawIsometricGrid(canvas, area, step)
+        } else if (pattern == "isometric_dots") {
+            drawIsometricDots(canvas, area, step)
         } else {
             patternPaint.style = Paint.Style.STROKE
             patternPaint.strokeWidth = max(0.25f, 0.5f / max(camera.zoom, 0.01f))
@@ -326,6 +401,20 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     }
 
     // -------------------------------------------------------------------- input
+
+    public override fun onHoverEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                hoverPoint = floatArrayOf(event.x, event.y)
+                invalidate()
+            }
+            MotionEvent.ACTION_HOVER_EXIT -> {
+                hoverPoint = null
+                invalidate()
+            }
+        }
+        return true
+    }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -678,5 +767,6 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         private const val MIN_SAMPLE_DISTANCE = 0.15f
         private const val FINGER_PRESSURE = 0.5f
         private const val DOT_RADIUS = 0.8f
+        private const val SQRT_THREE = 1.7320508f
     }
 }

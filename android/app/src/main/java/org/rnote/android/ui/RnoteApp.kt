@@ -59,8 +59,8 @@ private val InkColors = listOf(
 
 private val WidthPresets = listOf(2f, 8f, 16f)
 
-/** Slider range for the eraser width. The state still allows up to 500. */
-private const val ERASER_SLIDER_MAX = 100f
+/** Slider range for the eraser width, matching the desktop 1-500 range. */
+private const val ERASER_SLIDER_MAX = 500f
 
 /** Immutable view of the editor that changes when [EditorState.revision] changes. */
 private data class EditorSnapshot(
@@ -622,6 +622,8 @@ private fun patternLabel(pattern: String): String = when (pattern) {
     "lines" -> "Lines"
     "grid" -> "Grid"
     "dots" -> "Dots"
+    "isometric_grid" -> "Iso grid"
+    "isometric_dots" -> "Iso dots"
     else -> pattern
 }
 

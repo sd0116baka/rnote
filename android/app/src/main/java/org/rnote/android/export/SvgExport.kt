@@ -92,9 +92,37 @@ object SvgExport {
     ) {
         if (pattern == "none") return
         val step = max(4f, size)
+        val tileWidth = if (pattern.startsWith("isometric")) step * 1.7320508f else step
         builder.append("<defs><pattern id=\"rnote-pattern\" x=\"0\" y=\"0\" " +
-            "width=\"${fmt(step)}\" height=\"${fmt(step)}\" patternUnits=\"userSpaceOnUse\">\n")
+            "width=\"${fmt(tileWidth)}\" height=\"${fmt(step)}\" patternUnits=\"userSpaceOnUse\">\n")
         when (pattern) {
+            "isometric_grid" -> {
+                val width = step * 1.7320508f
+                builder.append(
+                    String.format(
+                        Locale.US,
+                        "<path d=\"M 0 0 L %s %s M 0 %s L %s 0 M %s 0 V %s M 0 0 V %s\" " +
+                            "fill=\"none\" stroke=\"%s\" stroke-opacity=\"%s\" stroke-width=\"0.5\"/>\n",
+                        fmt(width), fmt(step), fmt(step), fmt(width),
+                        fmt(width / 2f), fmt(step), fmt(step),
+                        hexColor(color), opacity(color),
+                    ),
+                )
+            }
+            "isometric_dots" -> {
+                val width = step * 1.7320508f
+                builder.append(
+                    "<circle cx=\"0\" cy=\"0\" r=\"1\" fill=\"${hexColor(color)}\" " +
+                        "fill-opacity=\"${opacity(color)}\"/>\n",
+                )
+                builder.append(
+                    String.format(
+                        Locale.US,
+                        "<circle cx=\"%s\" cy=\"%s\" r=\"1\" fill=\"%s\" fill-opacity=\"%s\"/>\n",
+                        fmt(width / 2f), fmt(step / 2f), hexColor(color), opacity(color),
+                    ),
+                )
+            }
             "dots" -> builder.append(
                 "<circle cx=\"${fmt(step / 2f)}\" cy=\"${fmt(step / 2f)}\" r=\"${fmt(0.8f)}\" " +
                     "fill=\"${hexColor(color)}\" fill-opacity=\"${opacity(color)}\"/>\n",

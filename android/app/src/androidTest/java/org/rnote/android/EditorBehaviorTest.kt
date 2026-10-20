@@ -350,6 +350,38 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun hoverDrawsTheToolCursor() {
+        launchEditor()
+        onMain {
+            activity.state.setTool(Tool.PEN)
+            activity.state.setInkColor(0xFF1B1B1F.toInt())
+            activity.state.setInkWidth(8f)
+        }
+        val bitmap = android.graphics.Bitmap.createBitmap(
+            canvas.width,
+            canvas.height,
+            android.graphics.Bitmap.Config.ARGB_8888,
+        )
+        onMain {
+            val hover = MotionEvent.obtain(0, 0, MotionEvent.ACTION_HOVER_MOVE, 500f, 500f, 0)
+            canvas.onHoverEvent(hover)
+            hover.recycle()
+            canvas.draw(android.graphics.Canvas(bitmap))
+        }
+        var darkPixels = 0
+        for (y in 480 until 520) {
+            for (x in 480 until 520) {
+                val color = bitmap.getPixel(x, y)
+                val r = (color shr 16) and 0xFF
+                val g = (color shr 8) and 0xFF
+                val b = color and 0xFF
+                if (r < 120 && g < 120 && b < 120) darkPixels++
+            }
+        }
+        assertTrue("The hover cursor must be drawn (dark=$darkPixels)", darkPixels > 20)
+    }
+
+    @Test
     fun exportWritesSvgAndPdf() {
         launchEditor()
         runCommand(shapeCommand("line", false, 100f to 100f, 300f to 220f))

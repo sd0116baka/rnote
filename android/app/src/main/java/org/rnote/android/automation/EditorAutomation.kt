@@ -42,7 +42,7 @@ object EditorAutomation {
             result.put("error", (error as? RnoteError)?.message ?: error.message ?: "The command failed.")
             result.put("ok", false)
         }
-        fillState(activity.state, activity.canvasView?.zoom(), result)
+        fillState(activity, activity.state, activity.canvasView?.zoom(), result)
         persist(activity, result)
         Log.i(TAG, result.toString())
         return result
@@ -59,6 +59,17 @@ object EditorAutomation {
             "stroke" -> stroke(state, command)
             "erase" -> erase(state, command)
             "shape" -> shape(activity, state, command)
+            "newTab" -> activity.openNewTab()
+            "selectTab" -> {
+                val index = command.optInt("index", -1)
+                if (index < 0) throw RnoteError("Select tab needs an index.")
+                activity.selectTab(index)
+            }
+            "closeTab" -> {
+                val index = command.optInt("index", -1)
+                if (index < 0) throw RnoteError("Close tab needs an index.")
+                if (!activity.closeTab(index)) throw RnoteError("The tab cannot be closed.")
+            }
             "text" -> {
                 val value = command.optString("text")
                 if (value.isEmpty()) throw RnoteError("Text is required.")
@@ -396,7 +407,12 @@ object EditorAutomation {
         }
     }
 
-    private fun fillState(state: EditorState, zoom: Float?, result: JSONObject) {
+    private fun fillState(
+        activity: MainActivity,
+        state: EditorState,
+        zoom: Float?,
+        result: JSONObject,
+    ) {
         val elements = state.document.elements
         result
             .put("title", state.document.title)
@@ -426,6 +442,9 @@ object EditorAutomation {
             .put("textBold", state.textBold)
             .put("textItalic", state.textItalic)
             .put("textAlignment", state.textAlignment)
+            .put("tabCount", activity.tabCount)
+            .put("activeTab", activity.activeTab)
+            .put("tabTitles", JSONArray(activity.tabTitles()))
             .put("selectorMode", state.selectorMode.key)
             .put("selectionCount", state.selectionCount)
             .put("clipboardCount", state.clipboardCount)

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -27,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,6 +100,12 @@ private data class EditorSnapshot(
 @Composable
 fun RnoteApp(
     state: EditorState,
+    tabRevision: Int,
+    tabStates: List<EditorState>,
+    activeTab: Int,
+    onNewTab: () -> Unit,
+    onSelectTab: (Int) -> Unit,
+    onCloseTab: (Int) -> Unit,
     onCanvasView: (CanvasView) -> Unit,
     onOpenDocument: () -> Unit,
     onSaveDocument: () -> Unit,
@@ -114,7 +122,10 @@ fun RnoteApp(
         onDispose { state.removeListener(listener) }
     }
 
+    val tabs = tabStates.map { it.document.file?.name ?: "${it.document.title}.rnote" }
+    val dirtyTabs = tabStates.map { it.document.dirty }
     var showSettings by remember { mutableStateOf(false) }
+    var pendingCloseTab by remember { mutableStateOf<Int?>(null) }
     var showExport by remember { mutableStateOf(false) }
     var showNewConfirm by remember { mutableStateOf(false) }
     var showExitConfirm by remember { mutableStateOf(false) }
@@ -161,7 +172,22 @@ fun RnoteApp(
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        key(tabRevision) {
         Column(modifier = Modifier.fillMaxSize()) {
+            TabStrip(
+                tabs = tabs,
+                activeTab = activeTab,
+                dirtyTabs = dirtyTabs,
+                onSelect = onSelectTab,
+                onNew = onNewTab,
+                onClose = { index ->
+                    if (dirtyTabs.getOrElse(index) { false }) {
+                        pendingCloseTab = index
+                    } else {
+                        onCloseTab(index)
+                    }
+                },
+            )
             EditorHeader(
                 snapshot = snapshot,
                 onNew = {
@@ -179,6 +205,7 @@ fun RnoteApp(
                 onExport = { showExport = true },
             )
             Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                key(state) {
                 AndroidView(
                     factory = { context ->
                         CanvasView(context, state).also { view ->
@@ -191,6 +218,7 @@ fun RnoteApp(
                     },
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
+                }
                 ParameterPanel(
                     snapshot = snapshot,
                     onWidth = state::setInkWidth,
@@ -222,8 +250,26 @@ fun RnoteApp(
                 onFinishShape = { canvas.value?.finishShape() },
             )
         }
+        }
     }
 
+    pendingCloseTab?.let { index ->
+        AlertDialog(
+            onDismissRequest = { pendingCloseTab = null },
+            title = { Text("Discard changes?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingCloseTab = null
+                        onCloseTab(index)
+                    },
+                ) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCloseTab = null }) { Text("Cancel") }
+            },
+        )
+    }
     textRequest?.let { request ->
         TextDialog(
             request = request,
@@ -316,6 +362,54 @@ fun RnoteApp(
                 TextButton(onClick = { showNewConfirm = false }) { Text("Cancel") }
             },
         )
+    }
+}
+
+@Composable
+private fun TabStrip(
+    tabs: List<String>,
+    activeTab: Int,
+    dirtyTabs: List<Boolean>,
+    onSelect: (Int) -> Unit,
+    onNew: () -> Unit,
+    onClose: (Int) -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for ((index, title) in tabs.withIndex()) {
+                val selected = index == activeTab
+                Row(
+                    modifier = Modifier
+                        .clickable { onSelect(index) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (dirtyTabs.getOrElse(index) { false }) "$title •" else title,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 180.dp),
+                    )
+                    if (tabs.size > 1) {
+                        Text(
+                            "  ×",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.clickable { onClose(index) },
+                        )
+                    }
+                }
+                if (index < tabs.lastIndex) {
+                    Text("|", color = MaterialTheme.colorScheme.outline)
+                }
+            }
+            TextButton(onClick = onNew) { Text("+") }
+        }
     }
 }
 

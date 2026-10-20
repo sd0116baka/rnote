@@ -12,6 +12,8 @@ import androidx.activity.viewModels
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import org.json.JSONObject
 import org.rnote.android.automation.EditorAutomation
 import org.rnote.android.export.ExportService
@@ -26,14 +28,16 @@ import java.io.FileOutputStream
 class MainActivity : ComponentActivity() {
     private val editorModel: EditorViewModel by viewModels()
 
-    lateinit var state: EditorState
-        private set
+    /** The editor state of the active tab. */
+    val state: EditorState get() = editorModel.active
+
+    private val tabsVersion = mutableIntStateOf(0)
+    private var ready = false
 
     var canvasView: CanvasView? = null
         private set
 
-    internal val isStateReady: Boolean
-        get() = this::state.isInitialized
+    internal val isStateReady: Boolean get() = ready
 
     private lateinit var settings: EditorSettings
     private var pendingFit = false
@@ -44,12 +48,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        state = editorModel.state
         settings = EditorSettings(this)
         if (!editorModel.settingsLoaded) {
             settings.loadInto(state)
             editorModel.settingsLoaded = true
         }
+        ready = true
         if (!editorModel.recoveryChecked) {
             editorModel.recoveryChecked = true
             val recovery = File(filesDir, EditorState.AUTOSAVE_FILE_NAME)
@@ -93,9 +97,17 @@ class MainActivity : ComponentActivity() {
         ) { uri -> uri?.let { exportTo(it, "pdf") } }
 
         setContent {
+            // Read the revision so tab changes recompose the shell.
+            val tabRevision = tabsVersion.intValue
             MaterialTheme {
                 RnoteApp(
+                    tabRevision = tabRevision,
                     state = state,
+                    tabStates = editorModel.states(),
+                    activeTab = editorModel.activeIndex,
+                    onNewTab = ::openNewTab,
+                    onSelectTab = ::selectTab,
+                    onCloseTab = ::closeTab,
                     onCanvasView = {
                         canvasView = it
                         if (pendingFit) {
@@ -123,6 +135,33 @@ class MainActivity : ComponentActivity() {
         }
         current = this
         drainAutomation()
+    }
+
+    val tabCount: Int get() = editorModel.tabCount
+    fun tabTitles(): List<String> = editorModel.titles()
+    val activeTab: Int get() = editorModel.activeIndex
+
+    fun openNewTab() {
+        val tab = editorModel.newTab()
+        settings.loadInto(tab)
+        canvasView = null
+        pendingFit = true
+        tabsVersion.intValue++
+    }
+
+    fun selectTab(index: Int) {
+        if (index == editorModel.activeIndex) return
+        if (!editorModel.selectTab(index)) return
+        canvasView = null
+        tabsVersion.intValue++
+    }
+
+    /** Returns false when the tab stays open because it is the last one. */
+    fun closeTab(index: Int): Boolean {
+        if (!editorModel.closeTab(index)) return false
+        canvasView = null
+        tabsVersion.intValue++
+        return true
     }
 
     /** Exports through the system file picker, like Save. */
@@ -163,7 +202,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        if (this::state.isInitialized && state.document.dirty) {
+        if (ready && state.document.dirty) {
             runCatching {
                 state.writeRecovery(File(filesDir, EditorState.AUTOSAVE_FILE_NAME))
             }
@@ -187,7 +226,7 @@ class MainActivity : ComponentActivity() {
 
     /** Executes queued debug automation commands on the main thread. */
     internal fun drainAutomation() {
-        if (!this::state.isInitialized || canvasView == null) return
+        if (!ready || canvasView == null) return
         val commands = synchronized(pendingAutomation) {
             if (pendingAutomation.isEmpty()) return
             pendingAutomation.toList().also { pendingAutomation.clear() }

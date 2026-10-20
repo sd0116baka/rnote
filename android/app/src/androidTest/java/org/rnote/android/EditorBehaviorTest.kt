@@ -350,6 +350,35 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun tabsKeepIndependentDocuments() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 300f to 100f))
+        assertEquals(1, elementCount())
+
+        var result = runCommand(JSONObject().put("type", "newTab"))
+        assertEquals(2, result.getInt("tabCount"))
+        assertEquals(1, result.getInt("activeTab"))
+        assertEquals("A new tab starts empty", 0, result.getInt("elementCount"))
+
+        runCommand(strokeCommand(100f to 200f, 300f to 200f))
+        assertEquals(1, elementCount())
+
+        result = runCommand(JSONObject().put("type", "selectTab").put("index", 0))
+        assertEquals(0, result.getInt("activeTab"))
+        assertEquals("The first tab keeps its own document", 1, elementCount())
+        assertEquals(JSONArray().put("Untitled.rnote").put("Untitled.rnote"), result.getJSONArray("tabTitles"))
+
+        result = runCommand(JSONObject().put("type", "selectTab").put("index", 1))
+        assertEquals(1, result.getInt("activeTab"))
+        assertEquals(1, elementCount())
+
+        result = runCommand(JSONObject().put("type", "closeTab").put("index", 1))
+        assertEquals(1, result.getInt("tabCount"))
+        assertEquals(0, result.getInt("activeTab"))
+        assertEquals(1, elementCount())
+    }
+
+    @Test
     fun textIsCreatedEditedExportedAndIgnoredByTheEraser() {
         launchEditor()
         var result = runCommand(

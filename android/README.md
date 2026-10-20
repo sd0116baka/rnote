@@ -15,6 +15,7 @@
 - 橡皮有独立宽度，默认 12，范围 1–500，与桌面版 `EraserConfig` 一致。选中橡皮时在右侧面板调整。
 - Shaper：13 种构造器（直线、箭头、矩形、椭圆、双焦点椭圆、网格、2D/3D 坐标系、象限、二次/三次贝塞尔、折线、多边形），带实时预览。折线与多边形用工具栏的 `Finish shape` 结束。
 - Shaper 支持填充开关与填充色。
+- 多标签页：新建、切换、关闭标签。每个标签有独立文档、撤销历史与视图位置；关闭有改动的标签会先询问。
 - 文本工具：点击画布输入文本。支持字号、粗体、斜体、对齐；文本可被选择、移动、缩放、旋转、删除，并导出到 SVG 与 PDF。
 - 选择工具：矩形、套索、逐个、相交路径四种模式。拖动选区移动，拖动角点缩放，拖动顶部手柄旋转；可删除、复制、粘贴。
 - 导出 SVG 与 PDF（矢量）。SVG 含背景颜色与图案；PDF 为单页、含背景颜色。
@@ -33,7 +34,7 @@
 - 保存时同时写入 `android_title` 与 `ipad_title`；iPad 版可读取同一标题。
 - 保存保留 64 位整数原值（例如笔刷 seed）。上游 `rnote-cli` 能直接打开 Android 保存的文件。
 
-暂不支持：位图 / 矢量图编辑与显示（保留原始 JSON，显示橙色占位）、PDF 导入、文档标签页、笔音效。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。导出为单页，PDF 不含背景图案。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
+暂不支持：位图 / 矢量图编辑与显示（保留原始 JSON，显示橙色占位）、PDF 导入、文档标签页、笔音效。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。导出为单页，PDF 不含背景图案。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
 
 ## 输入模式
 
@@ -101,6 +102,7 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `type` | 其他字段 | 行为 |
 | --- | --- | --- |
 | `new` | — | 新建空文档 |
+| `newTab` / `selectTab` / `closeTab` | `selectTab`/`closeTab` 需要 `index` | 标签页操作 |
 | `stroke` | `points`: `[[x,y],...]`，可选 `pressure` | 追加一条世界坐标笔迹 |
 | `erase` | `x`, `y`，可选 `tolerance` | 按当前橡皮模式擦除；省略 `tolerance` 时使用橡皮宽度的一半 |
 | `undo` / `redo` | — | 撤销 / 重做 |
@@ -131,7 +133,7 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 
 `new` 与 `open` 和界面按钮一样，会清理绘制缓存并重新适配视图。
 
-结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`、`selectorMode`、`selectionCount`、`clipboardCount`、`textSize`、`textBold`、`textItalic`、`textAlignment`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
+结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`、`selectorMode`、`selectionCount`、`clipboardCount`、`textSize`、`textBold`、`textItalic`、`textAlignment`、`tabCount`、`activeTab`、`tabTitles`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
 
 限制：应用必须在前台。进程被杀后，先执行 `am start` 再发命令；系统会阻止后台启动界面。打开较大的文件需要等待解析完成，再读取状态文件。
 
@@ -154,7 +156,7 @@ cargo build -p rnote-cli --release
 ./gradlew :app:testDebugUnitTest            # 69 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 32 项
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 33 项
 ```
 
 有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。

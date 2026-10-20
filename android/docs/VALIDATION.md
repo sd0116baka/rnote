@@ -26,7 +26,7 @@
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
 - 大小：23,297,683 字节
-- SHA-256：`1929f128dea59a81ed7454de665ea98beeb31208bbb585f76163fcf2793f9861`
+- SHA-256：`21c0623c5770d6278b959be02a07868a8eefab507fb586d7b15f8bf4740dc953`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -46,10 +46,10 @@ adb -s emulator-5556 install -r app/build/outputs/apk/androidTest/debug/app-debu
 adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-结果：32 项全部通过（`OK (32 tests)`）。
+结果：33 项全部通过（`OK (33 tests)`）。
 
 - `NativeCoreTest`（9 项）：JNI 库加载、版本、三种建模模式、笔迹显示列表、颜色、200 次分配/释放无崩溃；13 种 Shaper 构造器的预览与结束条件；多边形等待 Return 事件；变换平移笔迹与缩放形状时保留 64 位整数。
-- `EditorBehaviorTest`（23 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复；分割橡皮切断笔迹并支持一次撤销；橡皮模式与宽度跨重建保留；Shaper 一次构造一次撤销；多边形需要 `finish` 才提交；文档设置写入状态与文件；SVG/PDF 导出文件有效；悬停显示工具光标；选区移动/缩放/旋转/复制/粘贴/删除；文本创建/编辑/导出与橡皮忽略文本。
+- `EditorBehaviorTest`（24 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复；分割橡皮切断笔迹并支持一次撤销；橡皮模式与宽度跨重建保留；Shaper 一次构造一次撤销；多边形需要 `finish` 才提交；文档设置写入状态与文件；SVG/PDF 导出文件有效；悬停显示工具光标；选区移动/缩放/旋转/复制/粘贴/删除；文本创建/编辑/导出与橡皮忽略文本；标签页文档互相独立。
 
 ## 端到端验证
 
@@ -97,6 +97,9 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 文本（界面） | Text 工具点击画布 → 输入 `Hello` → OK | 新建 1 个文本对象；截图中字形位于点击位置附近（x 603–676、y 906–930） |
 | 文本（设备测试） | `textIsCreatedEditedExportedAndIgnoredByTheEraser` | SVG 含 `<text>` 与位置矩阵；移动/编辑/撤销一致；橡皮不删除文本 |
 | 文本排版与变换 | 单元测试 `TextTest` | 解析样式、换行、平移/缩放/旋转矩阵正确 |
+| 标签页（界面） | 点 `+` 新建标签，标签 1 画 1 笔、标签 2 画 2 笔，切换查看 | 标签条显示两个带 `•` 的标签；标签 1 为 1 个对象、标签 2 为 2 个对象 |
+| 关闭标签 | 点标签 2 的 `×` | 显示 `Discard changes?`；`Discard` 后剩 1 个标签、对象数为 1 |
+| 标签页设备测试 | `tabsKeepIndependentDocuments` | 新建/切换/关闭后各标签对象数保持独立 |
 | Shaper 设备测试 | `shaperCommitsOneConstructionAndUndoRemovesIt`、`polygonWaitsForFinishBeforeItIsCommitted` | 一次撤销删除整个构造；多边形先等待 `finish` |
 | 界面重建保留文档 | 设备测试 `ActivityScenario.recreate()` | 文档、对象数与修订号不变；`canUndo=true` |
 | 新建确认 | 画 1 笔后点击 `New` | 显示 `Discard changes?`；`Cancel` 保留 1 笔；`Discard` 清空 |

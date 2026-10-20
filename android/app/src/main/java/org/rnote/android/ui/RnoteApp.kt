@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -154,6 +155,7 @@ fun RnoteApp(
 
     val tabs = tabStates.map { it.document.file?.name ?: "${it.document.title}.rnote" }
     val dirtyTabs = tabStates.map { it.document.dirty }
+    var focusMode by remember { mutableStateOf(false) }
     var sidebarVisible by remember { mutableStateOf(false) }
     var sidebarPage by remember { mutableIntStateOf(0) }
     var showAppMenu by remember { mutableStateOf(false) }
@@ -216,7 +218,7 @@ fun RnoteApp(
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         key(tabRevision) {
             Row(modifier = Modifier.fillMaxSize()) {
-                if (sidebarVisible) {
+                if (sidebarVisible && !focusMode) {
                     Sidebar(
                         page = sidebarPage,
                         onPage = { sidebarPage = it },
@@ -249,26 +251,30 @@ fun RnoteApp(
                 Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     EditorHeader(
                         snapshot = snapshot,
+                        focusMode = focusMode,
                         onToggleSidebar = { sidebarVisible = !sidebarVisible },
                         onNewTab = onNewTab,
                         onSave = onSaveDocument,
                         onCanvasMenu = { showCanvasMenu = true },
                         onAppMenu = { showAppMenu = true },
+                        onToggleFocus = { focusMode = !focusMode },
                     )
-                    TabBar(
-                        tabs = tabs,
-                        activeTab = activeTab,
-                        dirtyTabs = dirtyTabs,
-                        onSelect = onSelectTab,
-                        onNew = onNewTab,
-                        onClose = { index ->
-                            if (dirtyTabs.getOrElse(index) { false }) {
-                                pendingCloseTab = index
-                            } else {
-                                onCloseTab(index)
-                            }
-                        },
-                    )
+                    if (!focusMode) {
+                        TabBar(
+                            tabs = tabs,
+                            activeTab = activeTab,
+                            dirtyTabs = dirtyTabs,
+                            onSelect = onSelectTab,
+                            onNew = onNewTab,
+                            onClose = { index ->
+                                if (dirtyTabs.getOrElse(index) { false }) {
+                                    pendingCloseTab = index
+                                } else {
+                                    onCloseTab(index)
+                                }
+                            },
+                        )
+                    }
                     Box(modifier = Modifier.fillMaxSize()) {
                         key(state) {
                             AndroidView(
@@ -284,16 +290,19 @@ fun RnoteApp(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
-                        ColorBar(
-                            snapshot = snapshot,
-                            onInkColor = state::setInkColor,
-                            onFillColor = state::setFillColor,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = 10.dp),
-                        )
-                        PensPanel(
-                            snapshot = snapshot,
+                        if (!focusMode) {
+                            ColorBar(
+                                snapshot = snapshot,
+                                onInkColor = state::setInkColor,
+                                onFillColor = state::setFillColor,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 10.dp),
+                            )
+                        }
+                        if (!focusMode) {
+                            PensPanel(
+                                snapshot = snapshot,
                             onWidth = state::setInkWidth,
                             onEraserWidth = { width ->
                                 state.setEraserWidth(width)
@@ -313,11 +322,13 @@ fun RnoteApp(
                             onDeleteSelection = { state.deleteSelection() },
                             onCopySelection = { state.copySelection() },
                             onPasteClipboard = { state.pasteClipboard() },
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .padding(end = 10.dp),
-                        )
-                        PenPicker(
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .padding(end = 10.dp),
+                            )
+                        }
+                        if (!focusMode) {
+                            PenPicker(
                             tool = snapshot.tool,
                             canUndo = snapshot.canUndo,
                             canRedo = snapshot.canRedo,
@@ -325,11 +336,12 @@ fun RnoteApp(
                             onTool = state::setTool,
                             onUndo = { state.undo() },
                             onRedo = { state.redo() },
-                            onFinishShape = { canvas.value?.finishShape() },
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 14.dp),
-                        )
+                                onFinishShape = { canvas.value?.finishShape() },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 14.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -548,11 +560,13 @@ private val ShortcutLines = listOf(
 @Composable
 private fun EditorHeader(
     snapshot: EditorSnapshot,
+    focusMode: Boolean,
     onToggleSidebar: () -> Unit,
     onNewTab: () -> Unit,
     onSave: () -> Unit,
     onCanvasMenu: () -> Unit,
     onAppMenu: () -> Unit,
+    onToggleFocus: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(
@@ -564,6 +578,12 @@ private fun EditorHeader(
             }
             IconButton(onClick = onNewTab) {
                 Icon(Icons.Default.Add, contentDescription = "New tab")
+            }
+            IconButton(onClick = onToggleFocus) {
+                Icon(
+                    Icons.Default.Star,
+                    contentDescription = if (focusMode) "Exit focus mode" else "Focus mode",
+                )
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(

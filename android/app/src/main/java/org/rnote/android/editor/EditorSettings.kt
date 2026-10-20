@@ -19,6 +19,9 @@ class EditorSettings(context: Context) {
         }
         state.setBlockPinchZoom(preferences.getBoolean(KEY_BLOCK_PINCH_ZOOM, false))
         state.setSnapPositions(preferences.getBoolean(KEY_SNAP_POSITIONS, false))
+        state.setExportWithBackground(preferences.getBoolean(KEY_EXPORT_BACKGROUND, true))
+        state.setExportWithPattern(preferences.getBoolean(KEY_EXPORT_PATTERN, true))
+        state.setExportOptimizePrinting(preferences.getBoolean(KEY_EXPORT_OPTIMIZE, false))
         state.setRespectBordersWhenPasting(preferences.getBoolean(KEY_RESPECT_BORDERS, false))
         if (preferences.contains(KEY_PEN_SOUNDS)) {
             state.setPenSoundsEnabled(preferences.getBoolean(KEY_PEN_SOUNDS, false))
@@ -50,6 +53,18 @@ class EditorSettings(context: Context) {
         val uri = preferences.getString(KEY_WORKSPACE_URI, null) ?: return null
         val name = preferences.getString(KEY_WORKSPACE_NAME, null) ?: uri
         return uri to name
+    }
+
+    fun saveExportBackground(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_EXPORT_BACKGROUND, enabled).apply()
+    }
+
+    fun saveExportPattern(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_EXPORT_PATTERN, enabled).apply()
+    }
+
+    fun saveExportOptimizePrinting(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_EXPORT_OPTIMIZE, enabled).apply()
     }
 
     fun saveSnapPositions(snap: Boolean) {
@@ -119,6 +134,9 @@ class EditorSettings(context: Context) {
         const val KEY_PEN_SOUNDS = "pen_sounds"
         const val KEY_BLOCK_PINCH_ZOOM = "block_pinch_zoom"
         const val KEY_SNAP_POSITIONS = "snap_positions"
+        const val KEY_EXPORT_BACKGROUND = "export_with_background"
+        const val KEY_EXPORT_PATTERN = "export_with_pattern"
+        const val KEY_EXPORT_OPTIMIZE = "export_optimize_printing"
         const val KEY_RESPECT_BORDERS = "respect_borders_when_pasting"
         const val KEY_PEN_SOUND_VOLUME = "pen_sound_volume"
         const val MAX_RECENT = 8

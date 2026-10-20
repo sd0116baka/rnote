@@ -29,6 +29,8 @@ object SvgExport {
         imageEncoder: ((Element) -> String?)? = null,
         vectorEncoder: ((Element) -> String?)? = null,
         textShaper: ((Element) -> TextShaper.Shaped?)? = null,
+        withBackground: Boolean = true,
+        withPattern: Boolean = true,
         clipToBounds: Boolean = false,
     ): String {
         val bounds = documentBounds
@@ -49,30 +51,34 @@ object SvgExport {
                 height,
             ),
         )
-        appendPattern(builder, pattern, patternColor, patternSize, bounds)
-        builder.append(
-            String.format(
-                Locale.US,
-                "<rect x=\"%.3f\" y=\"%.3f\" width=\"%.3f\" height=\"%.3f\" fill=\"%s\"%s/>\n",
-                bounds.minX,
-                bounds.minY,
-                width,
-                height,
-                hexColor(background),
-                if (pattern != "none") " fill-opacity=\"1\"" else "",
-            ),
-        )
-        if (pattern != "none") {
+        if (withBackground) {
+            if (withPattern && pattern != "none") {
+                appendPattern(builder, pattern, patternColor, patternSize, bounds)
+            }
             builder.append(
                 String.format(
                     Locale.US,
-                    "<rect x=\"%.3f\" y=\"%.3f\" width=\"%.3f\" height=\"%.3f\" fill=\"url(#rnote-pattern)\"/>\n",
+                    "<rect x=\"%.3f\" y=\"%.3f\" width=\"%.3f\" height=\"%.3f\" fill=\"%s\"%s/>\n",
                     bounds.minX,
                     bounds.minY,
                     width,
                     height,
+                    hexColor(background),
+                    if (withPattern && pattern != "none") " fill-opacity=\"1\"" else "",
                 ),
             )
+            if (withPattern && pattern != "none") {
+                builder.append(
+                    String.format(
+                        Locale.US,
+                        "<rect x=\"%.3f\" y=\"%.3f\" width=\"%.3f\" height=\"%.3f\" fill=\"url(#rnote-pattern)\"/>\n",
+                        bounds.minX,
+                        bounds.minY,
+                        width,
+                        height,
+                    ),
+                )
+            }
         }
         if (clipToBounds) {
             builder.append(

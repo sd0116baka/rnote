@@ -246,7 +246,43 @@ object EditorAutomation {
                 if (format.lowercase() !in org.rnote.android.export.ExportService.FORMATS) {
                     throw RnoteError("Unsupported export format: $format")
                 }
-                activity.exportToFile(file, format)
+                val options = activity.exportOptions().let { defaults ->
+                    org.rnote.android.export.ExportOptions(
+                        withBackground = if (command.has("withBackground")) {
+                            command.optBoolean("withBackground")
+                        } else {
+                            defaults.withBackground
+                        },
+                        withPattern = if (command.has("withPattern")) {
+                            command.optBoolean("withPattern")
+                        } else {
+                            defaults.withPattern
+                        },
+                        optimizePrinting = if (command.has("optimizePrinting")) {
+                            command.optBoolean("optimizePrinting")
+                        } else {
+                            defaults.optimizePrinting
+                        },
+                    )
+                }
+                activity.exportToFile(file, format, options)
+            }
+            "setExportOptions" -> {
+                if (command.has("withBackground")) {
+                    val enabled = command.optBoolean("withBackground")
+                    state.setExportWithBackground(enabled)
+                    EditorSettings(activity).saveExportBackground(enabled)
+                }
+                if (command.has("withPattern")) {
+                    val enabled = command.optBoolean("withPattern")
+                    state.setExportWithPattern(enabled)
+                    EditorSettings(activity).saveExportPattern(enabled)
+                }
+                if (command.has("optimizePrinting")) {
+                    val enabled = command.optBoolean("optimizePrinting")
+                    state.setExportOptimizePrinting(enabled)
+                    EditorSettings(activity).saveExportOptimizePrinting(enabled)
+                }
             }
             "open" -> {
                 val file = allowedFile(activity, command.optString("path"))
@@ -495,6 +531,9 @@ object EditorAutomation {
             .put("penSounds", state.penSoundsEnabled)
             .put("blockPinchZoom", state.blockPinchZoom)
             .put("snapPositions", state.snapPositions)
+            .put("exportWithBackground", state.exportWithBackground)
+            .put("exportWithPattern", state.exportWithPattern)
+            .put("exportOptimizePrinting", state.exportOptimizePrinting)
             .put("respectBorders", state.respectBordersWhenPasting)
             .put("penSoundVolume", state.penSoundVolume.toDouble())
             .put("textSize", state.textSize.toDouble())

@@ -3,6 +3,7 @@ package org.rnote.android.export
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.rnote.android.model.Bounds
@@ -150,6 +151,33 @@ class SvgExportTest {
         )
         assertTrue(svg.contains("<image"))
         assertTrue(svg.contains("data:image/svg+xml;base64,"))
+    }
+
+    @Test
+    fun backgroundAndPatternOptionsAreRespected() {
+        fun render(withBackground: Boolean, withPattern: Boolean): String = SvgExport.render(
+            elements = emptyList(),
+            documentBounds = Bounds(0f, 0f, 100f, 100f),
+            background = 0xFFFFFFFF.toInt(),
+            pattern = "grid",
+            patternColor = 0xFFC9D8E8.toInt(),
+            patternSize = 32f,
+            compose = { null },
+            withBackground = withBackground,
+            withPattern = withPattern,
+        )
+
+        val both = render(true, true)
+        assertTrue(both.contains("url(#rnote-pattern)"))
+        assertTrue(both.contains("<rect"))
+
+        val colorOnly = render(true, false)
+        assertFalse(colorOnly.contains("url(#rnote-pattern)"))
+        assertTrue(colorOnly.contains("<rect"))
+
+        val none = render(false, false)
+        assertFalse(none.contains("url(#rnote-pattern)"))
+        assertFalse(none.contains("<rect"))
     }
 
     @Test

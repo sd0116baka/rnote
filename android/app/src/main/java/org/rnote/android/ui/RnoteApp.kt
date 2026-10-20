@@ -119,6 +119,9 @@ private data class EditorSnapshot(
     val blockPinchZoom: Boolean,
     val respectBorders: Boolean,
     val snapPositions: Boolean,
+    val exportWithBackground: Boolean,
+    val exportWithPattern: Boolean,
+    val exportOptimizePrinting: Boolean,
     val canUndo: Boolean,
     val canRedo: Boolean,
 )
@@ -160,6 +163,9 @@ fun RnoteApp(
     onPersistBlockPinchZoom: (Boolean) -> Unit,
     onPersistRespectBorders: (Boolean) -> Unit,
     onPersistSnapPositions: (Boolean) -> Unit,
+    onPersistExportBackground: (Boolean) -> Unit,
+    onPersistExportPattern: (Boolean) -> Unit,
+    onPersistExportOptimize: (Boolean) -> Unit,
     onExit: () -> Unit,
 ) {
     var revision by remember(state) { mutableLongStateOf(state.revision) }
@@ -218,6 +224,9 @@ fun RnoteApp(
         blockPinchZoom = state.blockPinchZoom,
         respectBorders = state.respectBordersWhenPasting,
         snapPositions = state.snapPositions,
+        exportWithBackground = state.exportWithBackground,
+        exportWithPattern = state.exportWithPattern,
+        exportOptimizePrinting = state.exportOptimizePrinting,
         canUndo = state.canUndo,
         canRedo = state.canRedo,
     )
@@ -524,6 +533,37 @@ fun RnoteApp(
             title = { Text("Export") },
             text = {
                 Column {
+                    Text("Background", style = MaterialTheme.typography.labelLarge)
+                    FilterChip(
+                        selected = snapshot.exportWithBackground,
+                        onClick = {
+                            val enabled = !snapshot.exportWithBackground
+                            state.setExportWithBackground(enabled)
+                            onPersistExportBackground(enabled)
+                        },
+                        label = { Text(if (snapshot.exportWithBackground) "On" else "Off") },
+                    )
+                    FilterChip(
+                        selected = snapshot.exportWithPattern,
+                        onClick = {
+                            val enabled = !snapshot.exportWithPattern
+                            state.setExportWithPattern(enabled)
+                            onPersistExportPattern(enabled)
+                        },
+                        label = { Text("Pattern: ${if (snapshot.exportWithPattern) "On" else "Off"}") },
+                    )
+                    FilterChip(
+                        selected = snapshot.exportOptimizePrinting,
+                        onClick = {
+                            val enabled = !snapshot.exportOptimizePrinting
+                            state.setExportOptimizePrinting(enabled)
+                            onPersistExportOptimize(enabled)
+                        },
+                        label = {
+                            Text("Optimize for printing: ${if (snapshot.exportOptimizePrinting) "On" else "Off"}")
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                     for (format in listOf("svg", "pdf")) {
                         TextButton(
                             onClick = {

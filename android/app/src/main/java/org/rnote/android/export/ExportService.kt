@@ -10,10 +10,15 @@ import java.io.OutputStream
 object ExportService {
     val FORMATS = listOf("svg", "pdf")
 
-    fun write(document: NoteDocument, format: String, output: OutputStream) {
+    fun write(
+        document: NoteDocument,
+        format: String,
+        output: OutputStream,
+        options: ExportOptions = ExportOptions(),
+    ) {
         when (format.trim().lowercase()) {
-            "svg" -> output.write(svgBytes(document))
-            "pdf" -> PdfExport.write(document, output)
+            "svg" -> output.write(svgBytes(document, options))
+            "pdf" -> PdfExport.write(document, output, options)
             else -> throw RnoteError("Unsupported export format: $format")
         }
     }
@@ -22,8 +27,16 @@ object ExportService {
      * One SVG per document page for continuous vertical layouts, one for the
      * other layouts. The page files are named like the desktop export.
      */
-    fun svgPages(document: NoteDocument): List<Pair<String, ByteArray>> {
-        val elements = document.orderedElements()
+    fun svgPages(
+        document: NoteDocument,
+        options: ExportOptions = ExportOptions(),
+    ): List<Pair<String, ByteArray>> {
+        val sourceElements = document.orderedElements()
+        val elements = if (options.optimizePrinting) {
+            PrintOptimizer.adjustElements(sourceElements)
+        } else {
+            sourceElements
+        }
         val background = document.config.optJSONObject("background")
         val layout = document.config.optString("layout", "infinite")
         val paper = document.paperBounds()
@@ -40,11 +53,16 @@ object ExportService {
         val baseName = sanitize(
             document.file?.nameWithoutExtension ?: document.title.ifBlank { "Untitled" },
         )
-        val backgroundColor = rgba(background?.optJSONObject("color"), 0xFFFFFFFF.toInt())
+        var backgroundColor = rgba(background?.optJSONObject("color"), 0xFFFFFFFF.toInt())
             ?: 0xFFFFFFFF.toInt()
         val pattern = background?.optString("pattern", "dots") ?: "dots"
-        val patternColor = rgba(background?.optJSONObject("pattern_color"), 0xFFC9D8E8.toInt())
+        var patternColor = rgba(background?.optJSONObject("pattern_color"), 0xFFC9D8E8.toInt())
             ?: 0xFFC9D8E8.toInt()
+        if (options.optimizePrinting) {
+            val optimized = PrintOptimizer.backgroundColors(background ?: org.json.JSONObject())
+            backgroundColor = optimized.first
+            patternColor = optimized.second
+        }
         val patternSize = background?.optJSONArray("pattern_size")?.optDouble(0, 32.0)
             ?.toFloat() ?: 32f
         return (0 until pageCount).map { index ->
@@ -67,6 +85,8 @@ object ExportService {
                 patternSize = patternSize,
                 imageEncoder = { element -> ImageRenderer.pngBase64(element) },
                 vectorEncoder = { element -> element.svgData },
+                withBackground = options.withBackground,
+                withPattern = options.withPattern,
                 clipToBounds = pageCount > 1,
             )
             val name = if (pageCount > 1) "$baseName - page ${index + 1}.svg" else "$baseName.svg"
@@ -82,23 +102,40 @@ object ExportService {
         .trim()
         .ifBlank { "Untitled" }
 
-    fun svgBytes(document: NoteDocument): ByteArray {
-        val elements = document.orderedElements()
+    fun svgBytes(
+        document: NoteDocument,
+        options: ExportOptions = ExportOptions(),
+    ): ByteArray {
+        val sourceElements = document.orderedElements()
+        val elements = if (options.optimizePrinting) {
+            PrintOptimizer.adjustElements(sourceElements)
+        } else {
+            sourceElements
+        }
         val background = document.config.optJSONObject("background")
         val bounds = SvgExport.exportBounds(elements, document.paperBounds(), document.isBounded())
+        var backgroundColor = rgba(background?.optJSONObject("color"), 0xFFFFFFFF.toInt())
+            ?: 0xFFFFFFFF.toInt()
+        var patternColor = rgba(background?.optJSONObject("pattern_color"), 0xFFC9D8E8.toInt())
+            ?: 0xFFC9D8E8.toInt()
+        if (options.optimizePrinting) {
+            val optimized = PrintOptimizer.backgroundColors(background ?: org.json.JSONObject())
+            backgroundColor = optimized.first
+            patternColor = optimized.second
+        }
         val svg = SvgExport.render(
             elements = elements,
             documentBounds = bounds,
-            background = rgba(background?.optJSONObject("color"), 0xFFFFFFFF.toInt())
-                ?: 0xFFFFFFFF.toInt(),
+            background = backgroundColor,
             pattern = background?.optString("pattern", "dots") ?: "dots",
-            patternColor = rgba(background?.optJSONObject("pattern_color"), 0xFFC9D8E8.toInt())
-                ?: 0xFFC9D8E8.toInt(),
+            patternColor = patternColor,
             patternSize = background?.optJSONArray("pattern_size")?.optDouble(0, 32.0)
                 ?.toFloat() ?: 32f,
             imageEncoder = { element -> ImageRenderer.pngBase64(element) },
             vectorEncoder = { element -> element.svgData },
             textShaper = { element -> org.rnote.android.canvas.TextShaper.shape(element) },
+            withBackground = options.withBackground,
+            withPattern = options.withPattern,
         )
         return svg.toByteArray(Charsets.UTF_8)
     }

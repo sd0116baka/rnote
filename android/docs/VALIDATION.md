@@ -26,7 +26,7 @@
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
 - 大小：27,031,107 字节
-- SHA-256：`47df745d0786f17a0c2fbcb979900a706d7550de33f9c78b090826807ff94f44`
+- SHA-256：`da586f9158fa94a705592a65833328c7cecd44d2cf8b83311b4f426f0b38907e`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -37,7 +37,7 @@ cd android
 ```
 
 - `BUILD SUCCESSFUL`。
-- JVM 单元测试 82 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开、分割橡皮几何与状态、Shaper 状态与样式、文档设置与保存、SVG 导出（路径、颜色、变换、背景与等距图案）、64 位整数保存保真；选择几何（矩形/套索/相交路径/单个/点在多边形）、文本解析/排版/变换、键盘快捷键映射、位图对象解析与图层顺序、旧格式升级与大整数保真、矢量图解析与内嵌导出、吸附规则、Camera 与 InputPolicy。
+- JVM 单元测试 86 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开、分割橡皮几何与状态、Shaper 状态与样式、文档设置与保存、SVG 导出（路径、颜色、变换、背景与等距图案）、64 位整数保存保真；选择几何（矩形/套索/相交路径/单个/点在多边形）、文本解析/排版/变换、键盘快捷键映射、位图对象解析与图层顺序、旧格式升级与大整数保真、矢量图解析与内嵌导出、吸附规则、打印优化的颜色规则、Camera 与 InputPolicy。
 
 ## 设备测试
 
@@ -49,7 +49,7 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 结果：47 项全部通过（`OK (47 tests)`）。
 
 - `NativeCoreTest`（10 项）：JNI 库加载、版本、三种建模模式、笔迹显示列表、颜色、200 次分配/释放无崩溃；13 种 Shaper 构造器的预览与结束条件；多边形等待 Return 事件；变换平移笔迹与缩放形状时保留 64 位整数；SVG 光栅化、尺寸读取、矢量路径转换（渐变回退）与文本布局。
-- `EditorBehaviorTest`（38 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复；分割橡皮切断笔迹并支持一次撤销；橡皮模式与宽度跨重建保留；Shaper 一次构造一次撤销；多边形需要 `finish` 才提交；文档设置写入状态与文件；SVG/PDF 导出文件有效；悬停显示工具光标；选区移动/缩放/旋转/复制/粘贴/删除；文本创建/编辑/导出与橡皮忽略文本；标签页文档互相独立；快捷键动作执行正确；PDF 导入生成位图对象并可导出；SVG 导入生成矢量图对象并可导出；笔音效开关与音量跨重建保留；工作区文件夹设置可保存；连续布局导出多页 PDF；阻止双指缩放与粘贴遵守页面边界；矢量图导出为无位图的矢量 PDF；多页 SVG 按页写文件；文本导出为带字符簇位置的 `<tspan>`；XOPP 导入生成新标签页；PDF 导出含背景图案。
+- `EditorBehaviorTest`（39 项）：合成 `TOOL_TYPE_STYLUS` 事件绘制并撤销/重做；手写笔橡皮删除并撤销；默认模式手指平移不修改文档与历史；手指绘制模式下手指绘制；双指捏合只改变缩放；橡皮与撤销；保存/重载后继续编辑；自动化与界面共用状态；输入模式跨 Activity 重建保存；Activity 重建后文档与历史保留；视图位置跨重建保留；自动化 `new` / `open` 与界面一样适配视图；有未保存改动时返回键不结束 Activity；进入后台后未保存内容可恢复；分割橡皮切断笔迹并支持一次撤销；橡皮模式与宽度跨重建保留；Shaper 一次构造一次撤销；多边形需要 `finish` 才提交；文档设置写入状态与文件；SVG/PDF 导出文件有效；悬停显示工具光标；选区移动/缩放/旋转/复制/粘贴/删除；文本创建/编辑/导出与橡皮忽略文本；标签页文档互相独立；快捷键动作执行正确；PDF 导入生成位图对象并可导出；SVG 导入生成矢量图对象并可导出；笔音效开关与音量跨重建保留；工作区文件夹设置可保存；连续布局导出多页 PDF；阻止双指缩放与粘贴遵守页面边界；矢量图导出为无位图的矢量 PDF；多页 SVG 按页写文件；文本导出为带字符簇位置的 `<tspan>`；XOPP 导入生成新标签页；PDF 导出含背景图案；导出选项控制背景/图案/打印优化。
 
 ## 端到端验证
 
@@ -116,6 +116,8 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 多页 SVG（设备测试） | `svgPagesExportWritesOneFilePerPage` | 连续布局写出 ≥2 个带裁剪的 SVG；无限布局写出 1 个 |
 | 矢量 PDF | 导入纯色 SVG 后导出 PDF | 设备测试 `vectorImagesExportAsVectorPdf`：PDF 不含 `/Subtype /Image`，含内容流 |
 | SVG 路径转换 | `rnote_svg_paths` Rust 测试与设备测试 | 纯色 SVG 生成 fill 命令；渐变 SVG 返回 `fallback=true` |
+| 导出选项（单元） | `SvgExportTest.backgroundAndPatternOptionsAreRespected`、`PrintOptimizerTest` | 关闭背景/图案后 SVG 相应元素消失；打印优化把浅色笔迹变深、背景变白、深色图案提亮 |
+| 导出选项（设备测试） | `exportOptionsControlTheSvgBackgroundAndPattern` | 图案关时无 `url(#rnote-pattern)`；背景关时无 `<rect`；打印优化后背景为 `#ffffff` 且选项持久化 |
 | PDF 背景图案（设备测试） | `pdfExportIncludesTheBackgroundPattern` | 用 `PdfRenderer` 渲染导出页：有网格时非白像素 > 500，改为 `pattern=none` 后明显减少 |
 | PDF 背景图案（手动） | 导出固定 300×300、grid 图案后用 qlmanage 预览 | 预览中出现 #CCE5FF 网格线像素 |
 | XOPP 导入（设备测试） | `xoppImportAddsStrokesTextAndImages` | 新标签页；2 笔迹 + 1 文本 + 1 图片；SVG 含 path/text/PNG；撤销清空 |

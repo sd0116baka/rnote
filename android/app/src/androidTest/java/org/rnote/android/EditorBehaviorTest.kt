@@ -946,6 +946,54 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun exportOptionsControlTheSvgBackgroundAndPattern() {
+        launchEditor()
+        runCommand(
+            JSONObject().put("type", "setDocument").put("layout", "fixed_size")
+                .put("pageWidth", 300.0).put("pageHeight", 300.0)
+                .put("pattern", "grid").put("patternSize", 30.0),
+        )
+
+        fun exportSvg(name: String): String {
+            val file = File(instrumentation.targetContext.filesDir, name)
+            file.delete()
+            runCommand(
+                JSONObject().put("type", "export").put("format", "svg")
+                    .put("path", file.absolutePath),
+            )
+            return file.readText()
+        }
+
+        runCommand(
+            JSONObject().put("type", "setExportOptions")
+                .put("withBackground", true).put("withPattern", false),
+        )
+        val colorOnly = exportSvg("export-color-only.svg")
+        assertTrue(colorOnly.contains("<rect"))
+        assertFalse(colorOnly.contains("url(#rnote-pattern)"))
+
+        runCommand(
+            JSONObject().put("type", "setExportOptions").put("withBackground", false),
+        )
+        val blank = exportSvg("export-blank.svg")
+        assertFalse(blank.contains("<rect"))
+
+        runCommand(
+            JSONObject().put("type", "setExportOptions")
+                .put("withBackground", true).put("withPattern", true)
+                .put("optimizePrinting", true),
+        )
+        val optimized = exportSvg("export-optimized.svg")
+        assertTrue(optimized.contains("fill=\"#ffffff\""))
+        assertTrue(optimized.contains("url(#rnote-pattern)"))
+        assertEquals(
+            "Optimize for printing stays stored between exports",
+            true,
+            runCommand(JSONObject().put("type", "state")).getBoolean("exportOptimizePrinting"),
+        )
+    }
+
+    @Test
     fun pdfExportIncludesTheBackgroundPattern() {
         launchEditor()
         runCommand(

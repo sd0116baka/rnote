@@ -22,8 +22,17 @@ object PdfExport {
     private const val POINTS_PER_UNIT = 72f / 96f
     private const val MIN_PAGE_UNITS = 32f
 
-    fun write(document: NoteDocument, output: OutputStream) {
-        val elements = document.orderedElements()
+    fun write(
+        document: NoteDocument,
+        output: OutputStream,
+        options: ExportOptions = ExportOptions(),
+    ) {
+        val sourceElements = document.orderedElements()
+        val elements = if (options.optimizePrinting) {
+            PrintOptimizer.adjustElements(sourceElements)
+        } else {
+            sourceElements
+        }
         val layout = document.config.optString("layout", "infinite")
         val paper = document.paperBounds()
         val pageHeight = max(
@@ -42,13 +51,25 @@ object PdfExport {
             SvgExport.exportBounds(elements, paper, document.isBounded())
         }
         val background = document.config.optJSONObject("background")
-        val color = rgba(background?.optJSONObject("color"), 0xFFFFFFFF.toInt())
+        val rawColor = rgba(background?.optJSONObject("color"), 0xFFFFFFFF.toInt())
             ?: 0xFFFFFFFF.toInt()
-        val pattern = background?.optString("pattern", "dots") ?: "dots"
-        val patternColor = rgba(
+        val rawPatternColor = rgba(
             background?.optJSONObject("pattern_color"),
             0xFFC9D8E8.toInt(),
         ) ?: 0xFFC9D8E8.toInt()
+        val color = when {
+            !options.withBackground -> 0xFFFFFFFF.toInt()
+            options.optimizePrinting -> PrintOptimizer.backgroundColors(
+                background ?: org.json.JSONObject(),
+            ).first
+            else -> rawColor
+        }
+        val patternColor = if (options.optimizePrinting) {
+            PrintOptimizer.backgroundColors(background ?: org.json.JSONObject()).second
+        } else {
+            rawPatternColor
+        }
+        val pattern = background?.optString("pattern", "dots") ?: "dots"
         val patternSize = background?.optJSONArray("pattern_size")
             ?.optDouble(0, 32.0)?.toFloat() ?: 32f
 
@@ -66,8 +87,8 @@ object PdfExport {
                 canvas.save()
                 canvas.scale(POINTS_PER_UNIT, POINTS_PER_UNIT)
                 canvas.translate(-bounds.minX, -originY)
-                // Like the desktop default prefs, the PDF keeps the pattern.
-                PatternRenderer.draw(
+                // The desktop prefs control the pattern independently of the colour.
+                if (options.withBackground && options.withPattern) PatternRenderer.draw(
                     canvas = canvas,
                     pattern = pattern,
                     color = patternColor,

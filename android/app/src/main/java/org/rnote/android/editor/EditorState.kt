@@ -112,6 +112,12 @@ class EditorState {
         private set
     var snapPositions: Boolean = false
         private set
+    var exportWithBackground: Boolean = true
+        private set
+    var exportWithPattern: Boolean = true
+        private set
+    var exportOptimizePrinting: Boolean = false
+        private set
     var penSoundVolume: Float = 0.5f
         private set
     private var selection: Set<Long> = emptySet()
@@ -147,6 +153,21 @@ class EditorState {
 
     fun setBlockPinchZoom(block: Boolean) {
         blockPinchZoom = block
+        notifyChanged()
+    }
+
+    fun setExportWithBackground(enabled: Boolean) {
+        exportWithBackground = enabled
+        notifyChanged()
+    }
+
+    fun setExportWithPattern(enabled: Boolean) {
+        exportWithPattern = enabled
+        notifyChanged()
+    }
+
+    fun setExportOptimizePrinting(enabled: Boolean) {
+        exportOptimizePrinting = enabled
         notifyChanged()
     }
 

@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import org.json.JSONObject
 import org.rnote.android.automation.EditorAutomation
+import org.rnote.android.export.ExportOptions
 import org.rnote.android.export.ExportService
 import org.rnote.android.canvas.CanvasView
 import org.rnote.android.editor.EditorSettings
@@ -177,6 +178,9 @@ class MainActivity : ComponentActivity() {
                     onPersistBlockPinchZoom = settings::saveBlockPinchZoom,
                     onPersistRespectBorders = settings::saveRespectBordersWhenPasting,
                     onPersistSnapPositions = settings::saveSnapPositions,
+                    onPersistExportBackground = settings::saveExportBackground,
+                    onPersistExportPattern = settings::saveExportPattern,
+                    onPersistExportOptimize = settings::saveExportOptimizePrinting,
                     onExit = {
                         state.discardRecovery()
                         finish()
@@ -201,7 +205,7 @@ class MainActivity : ComponentActivity() {
     fun exportSvgPagesToDirectory(directory: File): Int {
         val copy = org.rnote.android.model.NoteDocument()
         copy.decode(state.document.encode())
-        val pages = ExportService.svgPages(copy)
+        val pages = ExportService.svgPages(copy, exportOptions())
         if (!directory.exists() && !directory.mkdirs()) {
             throw RnoteError("Could not create the export folder.")
         }
@@ -213,11 +217,12 @@ class MainActivity : ComponentActivity() {
 
     private fun exportSvgPagesToTree(treeUri: Uri) {
         val snapshot = state.document.encode()
+        val options = exportOptions()
         Thread {
             try {
                 val copy = org.rnote.android.model.NoteDocument()
                 copy.decode(snapshot)
-                val pages = ExportService.svgPages(copy)
+                val pages = ExportService.svgPages(copy, options)
                 val treeId = DocumentsContract.getTreeDocumentId(treeUri)
                 val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeId)
                 for ((name, bytes) in pages) {
@@ -505,23 +510,34 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Writes an export to a file the caller owns. Used by automation. */
-    fun exportToFile(file: File, format: String) {
+    fun exportOptions(): ExportOptions = ExportOptions(
+        withBackground = state.exportWithBackground,
+        withPattern = state.exportWithPattern,
+        optimizePrinting = state.exportOptimizePrinting,
+    )
+
+    fun exportToFile(
+        file: File,
+        format: String,
+        options: ExportOptions = exportOptions(),
+    ) {
         val snapshot = state.document.encode()
         val copy = org.rnote.android.model.NoteDocument()
         copy.decode(snapshot)
-        FileOutputStream(file).use { output -> ExportService.write(copy, format, output) }
+        FileOutputStream(file).use { output -> ExportService.write(copy, format, output, options) }
     }
 
     private fun exportTo(uri: Uri, format: String) {
         // Snapshot on the main thread, then write off it.
         val snapshot = state.document.encode()
+        val options = exportOptions()
         val name = displayName(uri) ?: "export.$format"
         Thread {
             try {
                 val copy = org.rnote.android.model.NoteDocument()
                 copy.decode(snapshot)
                 contentResolver.openOutputStream(uri)?.use { output ->
-                    ExportService.write(copy, format, output)
+                    ExportService.write(copy, format, output, options)
                 } ?: throw RnoteError("Could not write the export.")
                 runOnUiThread {
                     Toast.makeText(this, "Exported $name", Toast.LENGTH_SHORT).show()

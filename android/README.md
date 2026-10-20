@@ -29,7 +29,7 @@
 - 位图对象（bitmapimage）显示、选择与导出；SVG 内嵌为 PNG，PDF 直接绘制。
 - 文本工具：点击画布输入文本。支持字号、粗体、斜体、对齐；文本可被选择、移动、缩放、旋转、删除，并导出到 SVG 与 PDF。
 - 选择工具：矩形、套索、逐个、相交路径四种模式。拖动选区移动，拖动角点缩放，拖动顶部手柄旋转；可删除、复制、粘贴。
-- 导出 SVG 与 PDF（矢量）。SVG 含背景颜色与图案，可用 `Export SVG pages` 按页写入文件夹；PDF 含背景颜色与图案（与桌面默认 `with_background` / `with_pattern` 一致），连续纵向布局按页高拆分为多页。
+- 导出 SVG 与 PDF（矢量）。SVG 含背景颜色与图案，可用 `Export SVG pages` 按页写入文件夹；PDF 含背景颜色与图案，连续纵向布局按页高拆分为多页。导出对话框提供与桌面一致的 `Background`、`Pattern`、`Optimize for printing` 三个开关（默认均与桌面相同：背景与图案开、打印优化关）。
 - 文档设置：布局（无限 / 固定尺寸 / 连续纵向 / 半无限）、背景颜色、图案（无 / 横线 / 网格 / 点阵 / 等距网格 / 等距点阵）、页面边框与页面尺寸。改动随文件保存。
 - 形状笔迹在两种橡皮模式下都整笔删除；暂不支持的对象不会被误删。
 - 撤销、重做，最多 99 步；平移、缩放和切换工具不写入历史。
@@ -50,7 +50,7 @@
 XOPP 导入的已知限制：填充笔迹（fill）、PDF/pixmap 页面背景、图层结构不保留（拍平到用户图层），不同页高按平均页高放入连续纵向布局。
 文本排版使用 Rust 核心的 cosmic-text（与画布/PDF/SVG 共享基线、换行与字符簇位置）；`ranged_text_attributes` 尚未应用，命中测试与包围盒仍用估算值。
 标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。
-PDF 导出默认包含背景颜色与图案，但尚未暴露桌面导出对话框里的 `with_background` / `with_pattern` 开关；含渐变或滤镜的 SVG 在 PDF 中回退为位图。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
+含渐变或滤镜的 SVG 在 PDF 中回退为位图。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
 
 ## 输入模式
 
@@ -136,13 +136,14 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `setShapeFill` | `fill`: 布尔 | 开关填充 |
 | `setFillColor` | `color`: ARGB 整数 | 设置填充色 |
 | `setDocument` | `layout`, `pattern`, `background`, `patternColor`, `showBorders`, `pageWidth`, `pageHeight`, `dpi` | 修改文档设置 |
-| `export` | `format`: `svg` / `pdf`, `path` | 导出到应用目录内的文件 |
+| `export` | `format`: `svg` / `pdf`, `path`; 可选 `withBackground`, `withPattern`, `optimizePrinting` 覆盖导出选项 | 导出到应用目录内的文件 |
 | `exportSvgPages` | `path` | 按页导出 SVG 到应用目录内的文件夹 |
 | `importPdf` | `path` | 导入 PDF，逐页生成位图对象 |
 | `importSvg` | `path` | 导入 SVG，生成矢量图对象 |
 | `importXopp` | `path` | 导入 XOPP，写入新标签页 |
 | `setPenSounds` | `enabled`, 可选 `volume`: 0–1 | 开关笔音效并保存 |
 | `setCanvasOptions` | `blockPinchZoom`, `respectBorders`, `snapPositions` | 画布选项，和界面开关一样保存 |
+| `setExportOptions` | `withBackground`, `withPattern`, `optimizePrinting` | 导出选项，和导出对话框一样保存 |
 | `text` | `text`, `x`, `y`, 可选 `size` | 创建文本对象 |
 | `editText` | `text`, `x`, `y` | 修改位置处的文本 |
 | `setTextStyle` | `size`, `bold`, `italic`, `alignment` | 设置文本样式 |
@@ -155,7 +156,7 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 
 `new` 与 `open` 和界面按钮一样，会清理绘制缓存并重新适配视图。
 
-结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`、`selectorMode`、`selectionCount`、`clipboardCount`、`textSize`、`penSounds`、`penSoundVolume`、`blockPinchZoom`、`respectBorders`、`snapPositions`、`textBold`、`textItalic`、`textAlignment`、`tabCount`、`activeTab`、`tabTitles`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
+结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`、`selectorMode`、`selectionCount`、`clipboardCount`、`textSize`、`penSounds`、`penSoundVolume`、`blockPinchZoom`、`respectBorders`、`snapPositions`、`exportWithBackground`、`exportWithPattern`、`exportOptimizePrinting`、`textBold`、`textItalic`、`textAlignment`、`tabCount`、`activeTab`、`tabTitles`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
 
 限制：应用必须在前台。进程被杀后，先执行 `am start` 再发命令；系统会阻止后台启动界面。打开较大的文件需要等待解析完成，再读取状态文件。
 
@@ -175,7 +176,7 @@ cargo build -p rnote-cli --release
 ## 测试
 
 ```sh
-./gradlew :app:testDebugUnitTest            # 82 项 JVM 单元测试
+./gradlew :app:testDebugUnitTest            # 86 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 49 项

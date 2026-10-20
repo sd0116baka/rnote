@@ -43,6 +43,7 @@ import org.rnote.android.editor.EditorState
 import org.rnote.android.editor.EraserStyle
 import org.rnote.android.editor.InputMode
 import org.rnote.android.editor.Tool
+import org.rnote.android.model.rgba
 import java.util.Locale
 
 private val InkColors = listOf(
@@ -76,6 +77,10 @@ private data class EditorSnapshot(
     val shapeFill: Boolean,
     val fillColor: Int,
     val shapeInProgress: Boolean,
+    val layout: String,
+    val backgroundPattern: String,
+    val backgroundColor: Int,
+    val showBorders: Boolean,
     val canUndo: Boolean,
     val canRedo: Boolean,
 )
@@ -117,6 +122,11 @@ fun RnoteApp(
         shapeFill = state.shapeFill,
         fillColor = state.fillColor,
         shapeInProgress = state.shapeInProgress,
+        layout = state.layout,
+        backgroundPattern = state.backgroundPattern,
+        backgroundColor = state.document.config.optJSONObject("background")
+            ?.optJSONObject("color")?.let { rgba(it, 0xFFFFFFFF.toInt()) } ?: 0xFFFFFFFF.toInt(),
+        showBorders = state.showBorders,
         canUndo = state.canUndo,
         canRedo = state.canRedo,
     )
@@ -184,6 +194,11 @@ fun RnoteApp(
 
     if (showSettings) {
         SettingsDialog(
+            snapshot = snapshot,
+            onLayout = state::setLayout,
+            onPattern = state::setBackgroundPattern,
+            onBackground = state::setBackgroundColor,
+            onShowBorders = state::setShowBorders,
             inputMode = snapshot.inputMode,
             eraserStyle = snapshot.eraserStyle,
             onSelectInputMode = { mode ->
@@ -447,6 +462,11 @@ private fun EditorToolbar(
 
 @Composable
 private fun SettingsDialog(
+    snapshot: EditorSnapshot,
+    onLayout: (String) -> Unit,
+    onPattern: (String) -> Unit,
+    onBackground: (Int) -> Unit,
+    onShowBorders: (Boolean) -> Unit,
     inputMode: InputMode,
     eraserStyle: EraserStyle,
     onSelectInputMode: (InputMode) -> Unit,
@@ -475,6 +495,66 @@ private fun SettingsDialog(
                     }
                 }
                 Spacer(modifier = Modifier.size(12.dp))
+                Text("Document", style = MaterialTheme.typography.labelLarge)
+                for (layout in EditorState.LAYOUTS) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onLayout(layout) }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = snapshot.layout == layout,
+                            onClick = { onLayout(layout) },
+                        )
+                        Text(layoutLabel(layout))
+                    }
+                }
+                Text("Background", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (color in BackgroundColors) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Color(color))
+                                .border(
+                                    width = if (snapshot.backgroundColor == color) 3.dp else 1.dp,
+                                    color = if (snapshot.backgroundColor == color) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outline
+                                    },
+                                    shape = CircleShape,
+                                )
+                                .clickable { onBackground(color) },
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.size(8.dp))
+                Text("Pattern", style = MaterialTheme.typography.labelLarge)
+                for (pattern in EditorState.PATTERNS) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPattern(pattern) }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = snapshot.backgroundPattern == pattern,
+                            onClick = { onPattern(pattern) },
+                        )
+                        Text(patternLabel(pattern))
+                    }
+                }
+                FilterChip(
+                    selected = snapshot.showBorders,
+                    onClick = { onShowBorders(!snapshot.showBorders) },
+                    label = { Text("Page borders") },
+                )
+                Spacer(modifier = Modifier.size(12.dp))
                 Text("Eraser", style = MaterialTheme.typography.labelLarge)
                 for (style in EraserStyle.entries) {
                     Row(
@@ -495,6 +575,30 @@ private fun SettingsDialog(
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
     )
+}
+
+private val BackgroundColors = listOf(
+    0xFFFFFFFF.toInt(),
+    0xFFFDF6E3.toInt(),
+    0xFFF0F0F0.toInt(),
+    0xFF3C3C3C.toInt(),
+    0xFF1B1B1F.toInt(),
+)
+
+private fun layoutLabel(layout: String): String = when (layout) {
+    "infinite" -> "Infinite"
+    "fixed_size" -> "Fixed size"
+    "continuous_vertical" -> "Continuous vertical"
+    "semi_infinite" -> "Semi infinite"
+    else -> layout
+}
+
+private fun patternLabel(pattern: String): String = when (pattern) {
+    "none" -> "None"
+    "lines" -> "Lines"
+    "grid" -> "Grid"
+    "dots" -> "Dots"
+    else -> pattern
 }
 
 /** Half-transparent fill variants of the ink swatches. */

@@ -204,7 +204,8 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
             ?: 0xFFFFFFFF.toInt()
         canvas.drawRect(visible.minX, visible.minY, visible.maxX, visible.maxY, pagePaint)
         drawPattern(canvas, background, visible, if (bounded) paper else null)
-        if (bounded) {
+        val showBorders = config.optJSONObject("format")?.optBoolean("show_borders", true) ?: true
+        if (bounded && showBorders) {
             borderPaint.strokeWidth = max(0.5f, 1f / (camera.zoom * camera.density))
             canvas.drawRect(paper.minX, paper.minY, paper.maxX, paper.maxY, borderPaint)
         }

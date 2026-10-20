@@ -29,6 +29,12 @@ class EditorState {
         /** Upstream `EraserConfig::WIDTH_DEFAULT`. */
         const val ERASER_WIDTH_DEFAULT = 12f
 
+        /** Upstream `Layout` values the renderer understands. */
+        val LAYOUTS = listOf("infinite", "fixed_size", "continuous_vertical", "semi_infinite")
+
+        /** Upstream `PatternStyle` values the renderer draws. */
+        val PATTERNS = listOf("none", "lines", "grid", "dots")
+
         /** Upstream shaper builders, in the desktop page order. */
         val SHAPE_KINDS = listOf(
             "line",
@@ -287,6 +293,68 @@ class EditorState {
         document.add(element)
         return element
     }
+
+    fun setLayout(layout: String) {
+        if (layout !in LAYOUTS) throw RnoteError("Unknown layout: $layout")
+        document.updateConfig { config -> config.put("layout", layout) }
+        notifyChanged()
+    }
+
+    fun setBackgroundPattern(pattern: String) {
+        if (pattern !in PATTERNS) throw RnoteError("Unknown pattern: $pattern")
+        document.updateConfig { config ->
+            val background = config.optJSONObject("background")
+                ?: JSONObject().also { config.put("background", it) }
+            background.put("pattern", pattern)
+        }
+        notifyChanged()
+    }
+
+    fun setBackgroundColor(color: Int) {
+        document.updateConfig { config ->
+            val background = config.optJSONObject("background")
+                ?: JSONObject().also { config.put("background", it) }
+            background.put("color", colorJson(color))
+        }
+        notifyChanged()
+    }
+
+    fun setPatternColor(color: Int) {
+        document.updateConfig { config ->
+            val background = config.optJSONObject("background")
+                ?: JSONObject().also { config.put("background", it) }
+            background.put("pattern_color", colorJson(color))
+        }
+        notifyChanged()
+    }
+
+    fun setShowBorders(show: Boolean) {
+        document.updateConfig { config ->
+            val format = config.optJSONObject("format")
+                ?: JSONObject().also { config.put("format", it) }
+            format.put("show_borders", show)
+        }
+        notifyChanged()
+    }
+
+    /** Page size in document units, like the desktop page format. */
+    fun setPageFormat(width: Float, height: Float, dpi: Float? = null) {
+        if (width < 32f || height < 32f) throw RnoteError("The page is too small.")
+        document.updateConfig { config ->
+            val format = config.optJSONObject("format")
+                ?: JSONObject().also { config.put("format", it) }
+            format.put("width", width.toDouble())
+            format.put("height", height.toDouble())
+            if (dpi != null) format.put("dpi", dpi.toDouble())
+        }
+        notifyChanged()
+    }
+
+    val layout: String get() = document.config.optString("layout", "infinite")
+    val backgroundPattern: String
+        get() = document.config.optJSONObject("background")?.optString("pattern", "dots") ?: "dots"
+    val showBorders: Boolean
+        get() = document.config.optJSONObject("format")?.optBoolean("show_borders", true) ?: true
 
     fun setShapeKind(kind: String) {
         if (kind !in SHAPE_KINDS) throw RnoteError("Unknown shape kind: $kind")

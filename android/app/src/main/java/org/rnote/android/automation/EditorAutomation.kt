@@ -55,6 +55,25 @@ object EditorAutomation {
             "stroke" -> stroke(state, command)
             "erase" -> erase(state, command)
             "shape" -> shape(activity, state, command)
+            "setDocument" -> {
+                command.optString("layout").takeIf { it.isNotBlank() }?.let(state::setLayout)
+                command.optString("pattern").takeIf { it.isNotBlank() }?.let(state::setBackgroundPattern)
+                if (command.has("background")) {
+                    state.setBackgroundColor(command.optLong("background").toInt())
+                }
+                if (command.has("patternColor")) {
+                    state.setPatternColor(command.optLong("patternColor").toInt())
+                }
+                if (command.has("showBorders")) {
+                    state.setShowBorders(command.optBoolean("showBorders"))
+                }
+                val width = command.optDouble("pageWidth", Double.NaN).toFloat()
+                val height = command.optDouble("pageHeight", Double.NaN).toFloat()
+                if (!width.isNaN() && !height.isNaN()) {
+                    val dpi = if (command.has("dpi")) command.optDouble("dpi").toFloat() else null
+                    state.setPageFormat(width, height, dpi)
+                }
+            }
             "setShapeKind" -> state.setShapeKind(command.optString("kind"))
             "setShapeFill" -> state.setShapeFill(command.optBoolean("fill", true))
             "setFillColor" -> state.setFillColor(command.optLong("color", 0x551E88E5).toInt())
@@ -255,6 +274,11 @@ object EditorAutomation {
             .put("shapeFill", state.shapeFill)
             .put("fillColor", state.fillColor)
             .put("shapeInProgress", state.shapeInProgress)
+            .put("layout", state.layout)
+            .put("pattern", state.backgroundPattern)
+            .put("showBorders", state.showBorders)
+            .put("pageWidth", state.document.paperBounds().width.toDouble())
+            .put("pageHeight", state.document.paperBounds().height.toDouble())
             .put("nativeCoreAvailable", NativeCore.isAvailable())
             .put("nativeCoreVersion", NativeCore.version())
     }

@@ -120,6 +120,39 @@ class EditorStateTest {
     )
 
     @Test
+    fun documentConfigChangesSurviveASave() {
+        val state = EditorState()
+        state.setLayout("fixed_size")
+        state.setBackgroundPattern("grid")
+        state.setBackgroundColor(0xFFFDF6E3.toInt())
+        state.setShowBorders(false)
+        state.setPageFormat(595f, 842f, 96f)
+
+        assertEquals("fixed_size", state.layout)
+        assertEquals("grid", state.backgroundPattern)
+        assertFalse(state.showBorders)
+        assertEquals(595.0, state.document.config.getJSONObject("format").getDouble("width"), 0.001)
+
+        val reopened = NoteDocument()
+        reopened.decode(state.document.encode())
+        assertEquals("fixed_size", reopened.config.getString("layout"))
+        assertEquals("grid", reopened.config.getJSONObject("background").getString("pattern"))
+        assertFalse(reopened.config.getJSONObject("format").getBoolean("show_borders"))
+        assertEquals(842.0, reopened.config.getJSONObject("format").getDouble("height"), 0.001)
+    }
+
+    @Test
+    fun unknownLayoutOrPatternIsRejected() {
+        val state = EditorState()
+        org.junit.Assert.assertThrows(org.rnote.android.model.RnoteError::class.java) {
+            state.setLayout("endless")
+        }
+        org.junit.Assert.assertThrows(org.rnote.android.model.RnoteError::class.java) {
+            state.setBackgroundPattern("spiral")
+        }
+    }
+
+    @Test
     fun shapeStrokesCommitAsOneUndoStep() {
         val state = EditorState()
         state.setShapeKind("rect")

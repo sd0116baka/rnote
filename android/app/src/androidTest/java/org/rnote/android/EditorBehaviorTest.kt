@@ -350,6 +350,27 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun documentSettingsAreAppliedToTheDocument() {
+        launchEditor()
+        val result = runCommand(
+            JSONObject().put("type", "setDocument")
+                .put("layout", "fixed_size")
+                .put("pattern", "grid")
+                .put("background", 0xFFFDF6E3.toInt())
+                .put("showBorders", false)
+                .put("pageWidth", 595.0)
+                .put("pageHeight", 842.0),
+        )
+        assertTrue(result.optString("error", "no error"), result.getBoolean("ok"))
+        assertEquals("fixed_size", result.getString("layout"))
+        assertEquals("grid", result.getString("pattern"))
+        assertFalse(result.getBoolean("showBorders"))
+        assertEquals(595.0, result.getDouble("pageWidth"), 1.0)
+        assertEquals(842.0, result.getDouble("pageHeight"), 1.0)
+        assertTrue("Document changes count as unsaved", result.getBoolean("dirty"))
+    }
+
+    @Test
     fun shaperCommitsOneConstructionAndUndoRemovesIt() {
         launchEditor()
         val line = runCommand(shapeCommand("line", false, 100f to 100f, 300f to 220f))

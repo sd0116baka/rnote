@@ -120,6 +120,16 @@ class NoteDocument {
         notifyChanged()
     }
 
+    /** Mutates the document config in place, like the desktop document settings. */
+    fun updateConfig(block: (JSONObject) -> Unit) {
+        val document = snapshot.optJSONObject("document")
+            ?: JSONObject().also { snapshot.put("document", it) }
+        val config = document.optJSONObject("config")
+            ?: JSONObject().also { document.put("config", it) }
+        block(config)
+        notifyChanged()
+    }
+
     fun notifyChanged() {
         revision++
         dirty = true
@@ -158,7 +168,9 @@ class NoteDocument {
         store.addProperty("android_title", title)
         store.addProperty("ipad_title", title)
 
-        val document = store.getAsJsonObject("document") ?: JsonObject()
+        // The in-memory document node carries config changes, so it replaces the
+        // node from the source snapshot.
+        val document = RawJson.of(snapshot.optJSONObject("document") ?: JSONObject()).asJsonObject
         val bounds = paperBounds()
         document.addProperty("x", bounds.minX)
         document.addProperty("y", bounds.minY)

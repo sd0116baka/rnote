@@ -407,6 +407,216 @@ pub unsafe extern "C" fn rnote_svg_size(
     }
 }
 
+/// Converts SVG data into flat path commands for the Android renderers.
+/// Unsupported features (gradients, images, filters) set "fallback": true so
+/// the caller can rasterize the SVG instead.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rnote_svg_paths(
+    input: *const u8,
+    len: usize,
+) -> *mut c_char {
+    use resvg::usvg::tiny_skia_path::{PathSegment, Transform};
+    use resvg::usvg::{Node, Paint};
+    fn color_of(paint: &Paint, opacity: f32) -> Option<Value> {
+        match paint {
+            Paint::Color(color) => Some(json!([
+                color.red as f64 / 255.0,
+                color.green as f64 / 255.0,
+                color.blue as f64 / 255.0,
+                opacity.clamp(0.0, 1.0) as f64
+            ])),
+            _ => None,
+        }
+    }
+    fn segments_of(path: &resvg::usvg::Path, transform: Transform) -> Option<Vec<Value>> {
+        let transformed = path.data().clone().transform(transform)?;
+        let mut segments = vec![];
+        for segment in transformed.segments() {
+            match segment {
+                PathSegment::MoveTo(point) => {
+                    segments.push(json!([0, point.x, point.y]));
+                }
+                PathSegment::LineTo(point) => {
+                    segments.push(json!([1, point.x, point.y]));
+                }
+                PathSegment::QuadTo(control, point) => {
+                    segments.push(json!([2, control.x, control.y, point.x, point.y]));
+                }
+                PathSegment::CubicTo(control1, control2, point) => {
+                    segments.push(json!([
+                        3,
+                        control1.x,
+                        control1.y,
+                        control2.x,
+                        control2.y,
+                        point.x,
+                        point.y
+                    ]));
+                }
+                PathSegment::Close => segments.push(json!([4])),
+            }
+        }
+        if segments.is_empty() {
+            None
+        } else {
+            Some(segments)
+        }
+    }
+    fn emit_path(
+        path: &resvg::usvg::Path,
+        transform: Transform,
+        commands: &mut Vec<Value>,
+        fallback: &mut bool,
+    ) {
+        let fill = match path.fill() {
+            Some(fill) => match color_of(fill.paint(), fill.opacity().get()) {
+                Some(color) => Some((color, fill.rule())),
+                None => {
+                    *fallback = true;
+                    return;
+                }
+            },
+            None => None,
+        };
+        let stroke = match path.stroke() {
+            Some(stroke) => match color_of(stroke.paint(), stroke.opacity().get()) {
+                Some(color) => Some((color, stroke)),
+                None => {
+                    *fallback = true;
+                    return;
+                }
+            },
+            None => None,
+        };
+        if fill.is_none() && stroke.is_none() {
+            return;
+        }
+        let Some(segments) = segments_of(path, transform) else {
+            return;
+        };
+        let mut command = json!({"path": segments});
+        if let Some((color, rule)) = fill {
+            command["fill"] = color;
+            command["evenOdd"] = json!(matches!(
+                rule,
+                resvg::usvg::FillRule::EvenOdd
+            ));
+        }
+        if let Some((color, stroke)) = stroke {
+            command["stroke"] = color;
+            command["width"] = json!(stroke.width().get() as f64);
+            command["cap"] = json!(match stroke.linecap() {
+                resvg::usvg::LineCap::Butt => "butt",
+                resvg::usvg::LineCap::Round => "round",
+                resvg::usvg::LineCap::Square => "square",
+            });
+            command["join"] = json!(match stroke.linejoin() {
+                resvg::usvg::LineJoin::Miter | resvg::usvg::LineJoin::MiterClip => "miter",
+                resvg::usvg::LineJoin::Round => "round",
+                resvg::usvg::LineJoin::Bevel => "bevel",
+            });
+            command["miter"] = json!(stroke.miterlimit().get() as f64);
+            if let Some(dash) = stroke.dasharray() {
+                command["dash"] = json!(dash.iter().map(|v| *v as f64).collect::<Vec<_>>());
+                command["dashOffset"] = json!(stroke.dashoffset() as f64);
+            }
+        }
+        commands.push(command);
+    }
+    fn check_group(group: &resvg::usvg::Group, fallback: &mut bool) {
+        if group.opacity().get() < 0.999
+            || group.clip_path().is_some()
+            || group.mask().is_some()
+            || !group.filters().is_empty()
+            || !matches!(group.blend_mode(), resvg::usvg::BlendMode::Normal)
+        {
+            *fallback = true;
+        }
+    }
+    fn walk_node(
+        node: &Node,
+        commands: &mut Vec<Value>,
+        fallback: &mut bool,
+    ) {
+        match node {
+            Node::Group(group) => {
+                check_group(group, fallback);
+                for child in group.children() {
+                    walk_node(child, commands, fallback);
+                }
+            }
+            Node::Path(path) => {
+                emit_path(path, path.abs_transform(), commands, fallback)
+            }
+            Node::Image(_) => *fallback = true,
+            Node::Text(text) => {
+                walk_flattened_group(
+                    text.flattened(),
+                    text.abs_transform(),
+                    commands,
+                    fallback,
+                );
+            }
+        }
+    }
+    fn walk_flattened_group(
+        group: &resvg::usvg::Group,
+        base: Transform,
+        commands: &mut Vec<Value>,
+        fallback: &mut bool,
+    ) {
+        check_group(group, fallback);
+        let transform = base.pre_concat(group.transform());
+        for child in group.children() {
+            match child {
+                Node::Group(child_group) => {
+                    walk_flattened_group(child_group, transform, commands, fallback)
+                }
+                Node::Path(path) => emit_path(path, transform, commands, fallback),
+                Node::Image(_) => *fallback = true,
+                Node::Text(text) => walk_flattened_group(
+                    text.flattened(),
+                    transform.pre_concat(text.abs_transform()),
+                    commands,
+                    fallback,
+                ),
+            }
+        }
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| -> Value {
+        if input.is_null() {
+            return json!({"error":"Missing input"});
+        }
+        let data = unsafe { std::slice::from_raw_parts(input, len) };
+        let options = resvg::usvg::Options {
+            fontdb: svg_fonts(),
+            ..Default::default()
+        };
+        let Ok(tree) = resvg::usvg::Tree::from_data(data, &options) else {
+            return json!({"error":"Could not parse the SVG"});
+        };
+        let mut commands = vec![];
+        let mut fallback = false;
+        walk_node(
+            &Node::Group(Box::new(tree.root().clone())),
+            &mut commands,
+            &mut fallback,
+        );
+        let size = tree.size();
+        json!({
+            "fallback": fallback,
+            "width": size.width() as f64,
+            "height": size.height() as f64,
+            "commands": commands,
+        })
+    }));
+    let output = match result {
+        Ok(value) => value,
+        Err(_) => json!({"error":"SVG path conversion failed"}),
+    };
+    CString::new(output.to_string()).unwrap().into_raw()
+}
+
 fn svg_fonts() -> std::sync::Arc<resvg::usvg::fontdb::Database> {
     static FONTS: std::sync::OnceLock<std::sync::Arc<resvg::usvg::fontdb::Database>> =
         std::sync::OnceLock::new();
@@ -630,6 +840,21 @@ mod tests {
         let bytes = unsafe { std::slice::from_raw_parts(pointer, length) };
         assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
         unsafe { rnote_bytes_free(pointer, length) };
+    }
+
+    #[test]
+    fn svg_paths_convert_solid_geometry_and_flag_gradients() {
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ff0000"/></svg>"##;
+        let pointer = unsafe { rnote_svg_paths(svg.as_ptr(), svg.len()) };
+        let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
+        assert_eq!(value["fallback"], false);
+        assert_eq!(value["commands"].as_array().unwrap().len(), 1);
+        assert_eq!(value["commands"][0]["fill"][0], 1.0);
+
+        let gradient = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs><linearGradient id="g"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient></defs><rect width="10" height="10" fill="url(#g)"/></svg>"##;
+        let pointer = unsafe { rnote_svg_paths(gradient.as_ptr(), gradient.len()) };
+        let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
+        assert_eq!(value["fallback"], true);
     }
 
     #[test]

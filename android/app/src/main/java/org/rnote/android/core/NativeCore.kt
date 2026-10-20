@@ -20,6 +20,7 @@ object NativeCore {
     private external fun nativeTransform(input: String): String?
     private external fun nativeSvgPng(input: ByteArray, maxDimension: Int): ByteArray?
     private external fun nativeSvgSize(input: ByteArray): FloatArray?
+    private external fun nativeSvgPaths(input: ByteArray): String?
     private external fun nativeCoreVersion(): String?
 
     fun isAvailable(): Boolean = loaded
@@ -63,6 +64,18 @@ object NativeCore {
     fun svgSize(svg: String): FloatArray? {
         if (!loaded) return null
         return runCatching { nativeSvgSize(svg.toByteArray(Charsets.UTF_8)) }.getOrNull()
+    }
+
+    /**
+     * Converts SVG data to flat fill/stroke path commands for vector drawing.
+     * Returns null when the SVG cannot be parsed. The `fallback` flag inside
+     * the result reports features that need rasterization instead.
+     */
+    fun svgPaths(svg: String): JSONObject? {
+        if (!loaded) return null
+        val text = runCatching { nativeSvgPaths(svg.toByteArray(Charsets.UTF_8)) }.getOrNull()
+            ?: return null
+        return runCatching { JSONObject(text) }.getOrNull()?.takeIf { !it.has("error") }
     }
 
     /** Replays pointer events through the upstream shape state machines. */

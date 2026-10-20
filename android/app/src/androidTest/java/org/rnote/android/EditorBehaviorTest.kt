@@ -762,6 +762,28 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun vectorImagesExportAsVectorPdf() {
+        launchEditor()
+        val svgFile = File(instrumentation.targetContext.filesDir, "vector-pdf.svg")
+        svgFile.writeText(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\">" +
+                "<rect width=\"200\" height=\"100\" fill=\"#ff0000\"/></svg>",
+        )
+        runCommand(JSONObject().put("type", "importSvg").put("path", svgFile.absolutePath))
+        val pdf = File(instrumentation.targetContext.filesDir, "vector.pdf")
+        pdf.delete()
+        runCommand(
+            JSONObject().put("type", "export").put("format", "pdf").put("path", pdf.absolutePath),
+        )
+        val text = String(pdf.readBytes(), Charsets.ISO_8859_1)
+        assertFalse(
+            "The vector page must not embed a raster image",
+            text.contains("/Subtype /Image"),
+        )
+        assertTrue("The PDF must have a content stream", text.contains("/Contents"))
+    }
+
+    @Test
     fun continuousLayoutExportsMultiplePdfPages() {
         launchEditor()
         runCommand(

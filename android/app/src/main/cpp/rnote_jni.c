@@ -12,6 +12,7 @@ extern unsigned char *rnote_svg_png(const unsigned char *input, size_t len,
 extern void rnote_bytes_free(unsigned char *data, size_t len);
 extern int rnote_svg_size(const unsigned char *input, size_t len, double *out_width,
                           double *out_height);
+extern char *rnote_svg_paths(const unsigned char *input, size_t len);
 extern char *rnote_core_version(void);
 extern void rnote_string_free(char *value);
 
@@ -101,6 +102,28 @@ Java_org_rnote_android_core_NativeCore_nativeSvgPng(JNIEnv *env, jclass type,
                                (const jbyte *)png);
   }
   rnote_bytes_free(png, out_length);
+  return result;
+}
+
+JNIEXPORT jstring JNICALL
+Java_org_rnote_android_core_NativeCore_nativeSvgPaths(JNIEnv *env, jclass type,
+                                                      jbyteArray input) {
+  (void)type;
+  if (input == NULL) {
+    return NULL;
+  }
+  jsize length = (*env)->GetArrayLength(env, input);
+  jbyte *bytes = (*env)->GetByteArrayElements(env, input, NULL);
+  if (bytes == NULL) {
+    return NULL;
+  }
+  char *output = rnote_svg_paths((const unsigned char *)bytes, (size_t)length);
+  (*env)->ReleaseByteArrayElements(env, input, bytes, JNI_ABORT);
+  if (output == NULL) {
+    return NULL;
+  }
+  jstring result = (*env)->NewStringUTF(env, output);
+  rnote_string_free(output);
   return result;
 }
 

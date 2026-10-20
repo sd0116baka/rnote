@@ -265,6 +265,29 @@ class NativeCoreTest {
     }
 
     @Test
+    fun svgPathsBecomeVectorCommands() {
+        val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\">" +
+            "<rect width=\"100\" height=\"50\" fill=\"#ff0000\"/></svg>"
+        val paths = NativeCore.svgPaths(svg)
+        assertNotNull("The SVG path conversion failed", paths)
+        assertEquals(false, paths!!.optBoolean("fallback", true))
+        val commands = paths.getJSONArray("commands")
+        assertTrue(commands.length() > 0)
+        val fill = commands.getJSONObject(0).getJSONArray("fill")
+        assertEquals(1.0, fill.getDouble(0), 0.01)
+
+        val gradient = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\">" +
+            "<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#ff0000\"/>" +
+            "<stop offset=\"1\" stop-color=\"#0000ff\"/></linearGradient></defs>" +
+            "<rect width=\"10\" height=\"10\" fill=\"url(#g)\"/></svg>"
+        assertEquals(
+            "Gradients need the raster fallback",
+            true,
+            NativeCore.svgPaths(gradient)!!.optBoolean("fallback"),
+        )
+    }
+
+    @Test
     fun sharedNativeObjectsAreFreedWithoutCrash() {
         repeat(200) {
             val element = NoteDocument.brush(samples, 0xFF000000.toInt(), 2f)

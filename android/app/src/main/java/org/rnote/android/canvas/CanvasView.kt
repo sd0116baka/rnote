@@ -34,7 +34,7 @@ import kotlin.math.min
  * [EditorState], so gestures and automation share the same rules.
  */
 class CanvasView(context: Context, private val state: EditorState) : View(context) {
-    private enum class Gesture { NONE, DRAW, ERASE, NAVIGATE, SHAPE, SELECT }
+    private enum class Gesture { NONE, DRAW, ERASE, NAVIGATE, SHAPE, SELECT, TEXT }
 
     private enum class SelectionDrag { NONE, MOVE, SCALE, ROTATE }
 
@@ -60,6 +60,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     private var selectionDrag = SelectionDrag.NONE
     private var selectionStartWorld = floatArrayOf(0f, 0f)
     private var selectionPath = mutableListOf<FloatArray>()
+    var onTextTap: ((Float, Float, Element?) -> Unit)? = null
     private val selectionPathPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var gesture = Gesture.NONE
@@ -381,6 +382,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
             drawPlaceholder(canvas, element)
             return
         }
+        if (element.kind == "textstroke") {
+            TextRenderer.draw(canvas, element)
+            return
+        }
         val composition = compositionFor(element)
         if (composition != null) composition.draw(canvas) else Composition.drawInk(canvas, element)
     }
@@ -475,6 +480,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 Tool.SHAPER -> beginShape(event, index)
                 Tool.ERASER -> beginErase(event, index)
                 Tool.SELECT -> beginSelect(event, index)
+                Tool.TEXT -> beginText(event, index)
                 Tool.HAND -> beginNavigation(event, -1)
             }
             InputAction.NAVIGATE -> beginNavigation(event, -1)
@@ -758,6 +764,17 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         canvas.drawCircle(rotateHandle[0], rotateHandle[1], HANDLE_RADIUS_PX, selectionPaint)
     }
 
+    /** Opens the text editor for a new text or for the text under the point. */
+    private fun beginText(event: MotionEvent, index: Int) {
+        gesture = Gesture.TEXT
+        val world = camera.screenToWorld(event.getX(index), event.getY(index))
+        val tolerance = SELECT_TOLERANCE_DP / camera.zoom
+        val existing = state.document.elements.lastOrNull {
+            it.kind == "textstroke" && it.hit(world[0], world[1], tolerance)
+        }
+        onTextTap?.invoke(world[0], world[1], existing)
+    }
+
     private fun beginErase(event: MotionEvent, index: Int) {
         gesture = Gesture.ERASE
         eraserTip = floatArrayOf(event.getX(index), event.getY(index))
@@ -816,6 +833,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                     }
                 }
             }
+            Gesture.TEXT -> Unit
             Gesture.NAVIGATE -> {
                 val center = navigationCenter(event)
                 camera.panBy(center[0] - lastMidX, center[1] - lastMidY)
@@ -847,7 +865,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 rebaseNavigation(event)
             }
             Gesture.NONE -> if (event.pointerCount >= 2) beginNavigation(event, -1)
-            Gesture.ERASE, Gesture.SHAPE, Gesture.SELECT -> Unit
+            Gesture.ERASE, Gesture.SHAPE, Gesture.SELECT, Gesture.TEXT -> Unit
         }
     }
 
@@ -871,6 +889,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 resetGesture()
                 invalidate()
             }
+            Gesture.TEXT -> if (lifted == activePointerId) resetGesture()
             Gesture.SHAPE -> if (lifted == activePointerId) {
                 feedShape(event.getX(event.actionIndex), event.getY(event.actionIndex), "up")
                 resetGesture()
@@ -888,6 +907,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 if (index >= 0) feedShape(event.getX(index), event.getY(index), "up")
             }
             Gesture.SELECT -> finishSelect(event)
+            Gesture.TEXT -> Unit
             Gesture.NAVIGATE, Gesture.NONE -> Unit
         }
         resetGesture()

@@ -8,6 +8,7 @@ import org.rnote.android.model.InkPoint
 import org.rnote.android.model.Bounds
 import org.rnote.android.model.NoteDocument
 import org.rnote.android.model.RawJson
+import org.rnote.android.model.TextTransform
 import org.rnote.android.model.RnoteFile
 import org.rnote.android.model.RnoteError
 import org.rnote.android.model.colorJson
@@ -34,6 +35,8 @@ class EditorState {
         val LAYOUTS = listOf("infinite", "fixed_size", "continuous_vertical", "semi_infinite")
 
         /** Upstream `PatternStyle` values the renderer draws. */
+        val TEXT_ALIGNMENTS = listOf("start", "center", "end")
+
         val PATTERNS = listOf(
             "none",
             "lines",
@@ -89,6 +92,14 @@ class EditorState {
         private set
     var selectorMode: SelectorMode = SelectorMode.RECTANGLE
         private set
+    var textSize: Float = 32f
+        private set
+    var textBold: Boolean = false
+        private set
+    var textItalic: Boolean = false
+        private set
+    var textAlignment: String = "start"
+        private set
     private var selection: Set<Long> = emptySet()
     private var clipboard: List<Pair<String, Any>> = emptyList()
     private var gestureOriginals: LinkedHashMap<Long, Element>? = null
@@ -119,6 +130,67 @@ class EditorState {
 
     fun selectedElements(): List<Element> =
         document.elements.filter { it.id in selection }
+
+    fun setTextSize(size: Float) {
+        textSize = size.coerceIn(1f, 512f)
+        notifyChanged()
+    }
+
+    fun setTextBold(bold: Boolean) {
+        textBold = bold
+        notifyChanged()
+    }
+
+    fun setTextItalic(italic: Boolean) {
+        textItalic = italic
+        notifyChanged()
+    }
+
+    fun setTextAlignment(alignment: String) {
+        if (alignment !in TEXT_ALIGNMENTS) throw RnoteError("Unknown alignment: $alignment")
+        textAlignment = alignment
+        notifyChanged()
+    }
+
+    /** Creates a text stroke at the world position with the current style. */
+    fun addText(text: String, x: Float, y: Float, size: Float = textSize): Element? {
+        if (text.isEmpty()) return null
+        val element = Element(textStroke(text, x, y, size))
+        document.add(element)
+        selection = setOf(element.id)
+        notifyChanged()
+        return element
+    }
+
+    /** Replaces the text of an existing text stroke as one undo step. */
+    fun updateText(element: Element, text: String): Boolean {
+        if (element.kind != "textstroke" || text.isEmpty()) return false
+        document.checkpoint()
+        val updated = element.withText(text)
+        document.replaceAll(mapOf(element to updated))
+        selection = setOf(updated.id)
+        notifyChanged()
+        return true
+    }
+
+    fun textStroke(text: String, x: Float, y: Float, size: Float = textSize): JSONObject {
+        val style = JSONObject()
+            .put("font_family", "sans-serif")
+            .put("font_size", size.toDouble())
+            .put("font_weight", if (textBold) 700 else 400)
+            .put("font_style", if (textItalic) "italic" else "regular")
+            .put("color", colorJson(inkColor))
+            .put("max_width", 600.0)
+            .put("alignment", textAlignment)
+            .put("ranged_text_attributes", JSONArray())
+        return JSONObject().put(
+            "textstroke",
+            JSONObject()
+                .put("text", text)
+                .put("affine", JSONArray().put(1).put(0).put(0).put(1).put(x.toDouble()).put(y.toDouble()))
+                .put("text_style", style),
+        )
+    }
 
     fun setSelectorMode(mode: SelectorMode) {
         selectorMode = mode
@@ -213,6 +285,10 @@ class EditorState {
     }
 
     private fun transformElement(element: Element, ops: JSONArray): Element? {
+        if (element.kind == "textstroke") {
+            val raw = TextTransform.apply(element.raw, ops) ?: return null
+            return Element(raw, element.layer)
+        }
         val text = NativeCore.transform(element.payload(), ops) ?: return null
         return Element(JSONObject(text), element.layer, source = RawJson.parseElement(text))
     }
@@ -574,7 +650,10 @@ class EditorState {
     fun eraseAt(x: Float, y: Float, tolerance: Float): Boolean {
         // Unsupported objects are only preserved; erasing them would delete data
         // that Android cannot show.
-        val hits = document.elements.filter { it.supported && it.hit(x, y, tolerance) }
+        // The desktop eraser ignores text and image strokes.
+        val hits = document.elements.filter {
+            it.supported && it.kind != "textstroke" && it.hit(x, y, tolerance)
+        }
         if (hits.isEmpty()) return false
         if (eraserStyle == EraserStyle.SPLIT_COLLIDING_STROKES) {
             return splitErase(hits, x, y)
@@ -596,7 +675,7 @@ class EditorState {
         for (element in hits) {
             if (element.kind != "brushstroke") {
                 // Upstream trashes colliding shape strokes in both eraser modes.
-                removed.add(element)
+                if (element.kind == "shapestroke") removed.add(element)
                 continue
             }
             val result = StrokeSplit.split(element.raw, bounds, element.strokeWidth) ?: continue

@@ -350,6 +350,69 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun textIsCreatedEditedExportedAndIgnoredByTheEraser() {
+        launchEditor()
+        var result = runCommand(
+            JSONObject().put("type", "text").put("text", "Hello Rnote")
+                .put("x", 100).put("y", 100).put("size", 40),
+        )
+        assertTrue(result.optString("error", "no error"), result.getBoolean("ok"))
+        assertEquals(1, result.getInt("elementCount"))
+        assertEquals(1, result.getInt("selectionCount"))
+        assertEquals(40.0, result.getDouble("textSize"), 0.001)
+
+        fun exportSvg(name: String): String {
+            val file = File(instrumentation.targetContext.filesDir, name)
+            file.delete()
+            runCommand(
+                JSONObject().put("type", "export").put("format", "svg")
+                    .put("path", file.absolutePath),
+            )
+            return file.readText()
+        }
+
+        var svg = exportSvg("text.svg")
+        assertTrue("The SVG must contain text", svg.contains("<text"))
+        assertTrue(svg.contains("Hello Rnote"))
+        assertTrue(
+            "The text affine must be in the SVG: $svg",
+            svg.contains("matrix(1.0000 0.0000 0.0000 1.0000 100.0000 100.0000)"),
+        )
+
+        // Move the text with the selector, then edit it.
+        runCommand(
+            JSONObject().put("type", "select").put("mode", "rectangle").put(
+                "points",
+                JSONArray().put(JSONArray().put(80).put(80))
+                    .put(JSONArray().put(400).put(160)),
+            ),
+        ).let { assertEquals(1, it.getInt("selectionCount")) }
+        runCommand(JSONObject().put("type", "moveSelection").put("dx", 200).put("dy", 0))
+        svg = exportSvg("text-moved.svg")
+        assertTrue(
+            "The moved text keeps its new position: $svg",
+            svg.contains("matrix(1.0000 0.0000 0.0000 1.0000 300.0000 100.0000)"),
+        )
+
+        result = runCommand(
+            JSONObject().put("type", "editText").put("text", "Edited")
+                .put("x", 300).put("y", 100),
+        )
+        assertEquals(1, result.getInt("elementCount"))
+        svg = exportSvg("text-edited.svg")
+        assertTrue(svg.contains("Edited"))
+        assertFalse(svg.contains(">Hello Rnote<"))
+
+        // The desktop eraser ignores text strokes.
+        result = runCommand(JSONObject().put("type", "erase").put("x", 300).put("y", 100))
+        assertEquals("Text must survive the eraser", 1, result.getInt("elementCount"))
+
+        runCommand(JSONObject().put("type", "undo"))
+        svg = exportSvg("text-undo.svg")
+        assertTrue(svg.contains("Hello Rnote"))
+    }
+
+    @Test
     fun selectionMovesScalesCopiesAndDeletes() {
         launchEditor()
         val tool = runCommand(JSONObject().put("type", "tool").put("name", "select"))

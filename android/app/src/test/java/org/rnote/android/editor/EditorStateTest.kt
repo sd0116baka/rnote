@@ -120,6 +120,41 @@ class EditorStateTest {
     )
 
     @Test
+    fun textStrokesAreCreatedAndEditedAsUndoSteps() {
+        val state = EditorState()
+        state.setInkColor(0xFF204080.toInt())
+        val element = state.addText("Hello", 100f, 200f, 40f)!!
+        assertEquals(1, state.document.elements.size)
+        assertEquals("Hello", element.text)
+        assertEquals(40f, element.textFontSize, 0.001f)
+        assertEquals("Text is selected after creation", 1, state.selectionCount)
+        assertTrue(element.supported)
+
+        assertTrue(state.undo())
+        assertEquals(0, state.document.elements.size)
+
+        state.redo()
+        val restored = state.document.elements.single()
+        assertTrue(state.updateText(restored, "Hello world"))
+        assertEquals("Hello world", state.document.elements.single().text)
+        assertTrue(state.undo())
+        assertEquals("Hello", state.document.elements.single().text)
+    }
+
+    @Test
+    fun textStyleIsStoredInTheCreatedStroke() {
+        val state = EditorState()
+        state.setTextBold(true)
+        state.setTextItalic(true)
+        state.setTextAlignment("center")
+        val element = state.addText("Hi", 0f, 0f, 24f)!!
+        assertTrue(element.textBold)
+        assertTrue(element.textItalic)
+        assertEquals("center", element.textAlignment)
+        assertEquals(24f, element.textFontSize, 0.001f)
+    }
+
+    @Test
     fun selectionDeleteAndCopyUseTheSelection() {
         val state = EditorState()
         state.addStroke(points(0f to 0f, 100f to 0f))
@@ -295,27 +330,33 @@ class EditorStateTest {
     }
 
     @Test
-    fun eraserKeepsPreservedUnsupportedObjects() {
+    fun eraserIgnoresTextAndPreservedObjects() {
         val state = EditorState()
-        val text = JSONObject().put(
-            "textstroke",
-            JSONObject()
-                .put("text", "preserved")
-                .put("affine", JSONArray().put(1).put(0).put(0).put(1).put(100).put(40)),
-        )
+        val text = state.textStroke("preserved", 100f, 40f)
         state.document.add(Element(text))
+        val vector = JSONObject().put(
+            "vectorimage",
+            JSONObject().put(
+                "rectangle",
+                JSONObject()
+                    .put("cuboid", JSONObject().put("half_extents", JSONArray().put(50).put(30)))
+                    .put("affine", JSONArray().put(1).put(0).put(0).put(1).put(300).put(200)),
+            ),
+        )
+        state.document.add(Element(vector))
         state.document.add(NoteDocument.brush(points(0f to 0f, 100f to 0f), 0xFF000000.toInt(), 4f))
-        assertFalse(state.document.elements[0].supported)
-        assertEquals(2, state.document.elements.size)
+        assertEquals(3, state.document.elements.size)
+        assertTrue(state.document.elements[0].supported)
+        assertFalse(state.document.elements[1].supported)
 
-        // The text placeholder bounds cover (100,40) to (200,80).
         state.beginEraseGesture()
-        assertFalse("An unsupported object must not be erased", state.eraseAt(150f, 60f, 4f))
-        assertEquals(2, state.document.elements.size)
+        // The desktop eraser ignores text strokes and preserved objects.
+        assertFalse(state.eraseAt(100f, 40f, 4f))
+        assertFalse(state.eraseAt(300f, 200f, 4f))
+        assertEquals(3, state.document.elements.size)
         assertTrue(state.eraseAt(50f, 0f, 4f))
         state.endEraseGesture()
-        assertEquals(1, state.document.elements.size)
-        assertEquals("textstroke", state.document.elements[0].kind)
+        assertEquals(2, state.document.elements.size)
     }
 
     @Test

@@ -53,6 +53,22 @@ class Element(
         private set
     var bounds: Bounds = Bounds(0f, 0f, 100f, 40f)
         private set
+    var text: String = ""
+        private set
+    var textFontSize: Float = 32f
+        private set
+    var textColor: Int = 0xFF000000.toInt()
+        private set
+    var textBold: Boolean = false
+        private set
+    var textItalic: Boolean = false
+        private set
+    var textAlignment: String = "start"
+        private set
+    var textMaxWidth: Float = 600f
+        private set
+    var textAffine: FloatArray = TextTransform.IDENTITY.copyOf()
+        private set
 
     /** Increments whenever geometry or layer changes. Used for render caches. */
     var revision: Long = 0
@@ -90,6 +106,22 @@ class Element(
                 bounds = if (points.isEmpty()) Bounds(0f, 0f, 1f, 1f)
                 else Bounds.ofPoints(points).expanded(maxOf(strokeWidth / 2f, 1f))
             }
+            "textstroke" -> {
+                supported = true
+                text = body.optString("text", "")
+                val style = body.optJSONObject("text_style") ?: JSONObject()
+                textFontSize = style.optDouble("font_size", 32.0).toFloat().coerceIn(1f, 512f)
+                textColor = rgba(style.optJSONObject("color")) ?: 0xFF000000.toInt()
+                val weight = style.optInt("font_weight", 400)
+                textBold = weight >= 600
+                textItalic = style.optString("font_style", "regular").let {
+                    it == "italic" || it == "oblique"
+                }
+                textAlignment = style.optString("alignment", "start")
+                textMaxWidth = style.optDouble("max_width", 600.0).toFloat()
+                textAffine = TextTransform.affineOf(body)
+                bounds = textBounds()
+            }
             else -> {
                 val rect = body.optJSONObject("rectangle")
                 val half = rect?.optJSONObject("cuboid")?.optJSONArray("half_extents")
@@ -113,6 +145,33 @@ class Element(
                 supported = false
             }
         }
+    }
+
+    /** Approximate axis aligned bounds of the text, including the affine. */
+    private fun textBounds(): Bounds {
+        if (text.isEmpty()) return Bounds(0f, 0f, 1f, 1f)
+        val lines = TextLayout.wrap(text, textFontSize, textMaxWidth)
+        val localWidth = TextLayout.localWidth(lines, textFontSize, textMaxWidth)
+        val localHeight = maxOf(1f, lines.size * textFontSize * TextLayout.LINE_HEIGHT)
+        val corners = listOf(
+            TextTransform.applyPoint(textAffine, 0f, 0f),
+            TextTransform.applyPoint(textAffine, localWidth, 0f),
+            TextTransform.applyPoint(textAffine, localWidth, localHeight),
+            TextTransform.applyPoint(textAffine, 0f, localHeight),
+        )
+        return Bounds(
+            corners.minOf { it[0] },
+            corners.minOf { it[1] },
+            corners.maxOf { it[0] },
+            corners.maxOf { it[1] },
+        )
+    }
+
+    /** Copy with a new text, keeping the affine and the text style. */
+    fun withText(value: String): Element {
+        val copy = JSONObject(raw.toString())
+        copy.getJSONObject("textstroke").put("text", value)
+        return Element(copy, layer)
     }
 
     /** Payload for the native core and for saving. */

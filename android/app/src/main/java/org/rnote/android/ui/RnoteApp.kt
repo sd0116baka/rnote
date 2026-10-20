@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -43,6 +44,7 @@ import org.rnote.android.editor.EditorState
 import org.rnote.android.editor.EraserStyle
 import org.rnote.android.editor.InputMode
 import org.rnote.android.editor.SelectorMode
+import org.rnote.android.model.Element
 import org.rnote.android.editor.Tool
 import org.rnote.android.model.rgba
 import java.util.Locale
@@ -78,6 +80,10 @@ private data class EditorSnapshot(
     val shapeFill: Boolean,
     val fillColor: Int,
     val shapeInProgress: Boolean,
+    val textSize: Float,
+    val textBold: Boolean,
+    val textItalic: Boolean,
+    val textAlignment: String,
     val selectorMode: SelectorMode,
     val selectionCount: Int,
     val clipboardCount: Int,
@@ -113,6 +119,7 @@ fun RnoteApp(
     var showNewConfirm by remember { mutableStateOf(false) }
     var showExitConfirm by remember { mutableStateOf(false) }
     val canvas = remember { mutableStateOf<CanvasView?>(null) }
+    var textRequest by remember { mutableStateOf<TextRequest?>(null) }
 
     val snapshot = EditorSnapshot(
         revision = revision,
@@ -128,6 +135,10 @@ fun RnoteApp(
         shapeFill = state.shapeFill,
         fillColor = state.fillColor,
         shapeInProgress = state.shapeInProgress,
+        textSize = state.textSize,
+        textBold = state.textBold,
+        textItalic = state.textItalic,
+        textAlignment = state.textAlignment,
         selectorMode = state.selectorMode,
         selectionCount = state.selectionCount,
         clipboardCount = state.clipboardCount,
@@ -170,9 +181,12 @@ fun RnoteApp(
             Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 AndroidView(
                     factory = { context ->
-                        CanvasView(context, state).also {
-                            canvas.value = it
-                            onCanvasView(it)
+                        CanvasView(context, state).also { view ->
+                            view.onTextTap = { x, y, existing ->
+                                textRequest = TextRequest(x, y, existing)
+                            }
+                            canvas.value = view
+                            onCanvasView(view)
                         }
                     },
                     modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -189,6 +203,10 @@ fun RnoteApp(
                     onShapeFill = state::setShapeFill,
                     onFillColor = state::setFillColor,
                     onSelectorMode = state::setSelectorMode,
+                    onTextSize = state::setTextSize,
+                    onTextBold = state::setTextBold,
+                    onTextItalic = state::setTextItalic,
+                    onTextAlignment = state::setTextAlignment,
                     onDeleteSelection = { state.deleteSelection() },
                     onCopySelection = { state.copySelection() },
                     onPasteClipboard = { state.pasteClipboard() },
@@ -206,6 +224,24 @@ fun RnoteApp(
         }
     }
 
+    textRequest?.let { request ->
+        TextDialog(
+            request = request,
+            initialSize = if (request.element != null) request.element.textFontSize else snapshot.textSize,
+            onConfirm = { text, size ->
+                state.setTextSize(size)
+                val existing = request.element
+                textRequest = null
+                if (existing != null) {
+                    state.updateText(existing, text)
+                } else {
+                    state.addText(text, request.x, request.y, size)
+                }
+                canvas.value?.invalidate()
+            },
+            onCancel = { textRequest = null },
+        )
+    }
     if (showExport) {
         AlertDialog(
             onDismissRequest = { showExport = false },
@@ -323,6 +359,10 @@ private fun ParameterPanel(
     onShapeFill: (Boolean) -> Unit,
     onFillColor: (Int) -> Unit,
     onSelectorMode: (SelectorMode) -> Unit,
+    onTextSize: (Float) -> Unit,
+    onTextBold: (Boolean) -> Unit,
+    onTextItalic: (Boolean) -> Unit,
+    onTextAlignment: (String) -> Unit,
     onDeleteSelection: () -> Unit,
     onCopySelection: () -> Unit,
     onPasteClipboard: () -> Unit,
@@ -333,7 +373,45 @@ private fun ParameterPanel(
             modifier = Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (snapshot.tool == Tool.SELECT) {
+            if (snapshot.tool == Tool.TEXT) {
+                Text("Text", style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    value = snapshot.textSize.coerceIn(8f, 96f),
+                    onValueChange = onTextSize,
+                    valueRange = 8f..96f,
+                )
+                Text(String.format(Locale.US, "%.0f", snapshot.textSize))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = snapshot.textBold,
+                        onClick = { onTextBold(!snapshot.textBold) },
+                        label = { Text("Bold") },
+                    )
+                    FilterChip(
+                        selected = snapshot.textItalic,
+                        onClick = { onTextItalic(!snapshot.textItalic) },
+                        label = { Text("Italic") },
+                    )
+                }
+                Text("Alignment", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (alignment in listOf("start", "center", "end")) {
+                        FilterChip(
+                            selected = snapshot.textAlignment == alignment,
+                            onClick = { onTextAlignment(alignment) },
+                            label = {
+                                Text(
+                                    when (alignment) {
+                                        "start" -> "Left"
+                                        "center" -> "Center"
+                                        else -> "Right"
+                                    },
+                                )
+                            },
+                        )
+                    }
+                }
+            } else if (snapshot.tool == Tool.SELECT) {
                 Text("Selection", style = MaterialTheme.typography.labelLarge)
                 for (mode in SelectorMode.entries) {
                     Row(
@@ -516,6 +594,7 @@ private fun EditorToolbar(
                 Tool.SHAPER,
                 Tool.ERASER,
                 Tool.SELECT,
+                Tool.TEXT,
                 Tool.HAND,
             )) {
                 FilterChip(
@@ -655,6 +734,47 @@ private fun SettingsDialog(
     )
 }
 
+private data class TextRequest(val x: Float, val y: Float, val element: Element?)
+
+@Composable
+private fun TextDialog(
+    request: TextRequest,
+    initialSize: Float,
+    onConfirm: (String, Float) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var value by remember(request) { mutableStateOf(request.element?.text ?: "") }
+    var size by remember(request) { mutableStateOf(initialSize) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(if (request.element != null) "Edit text" else "Add text") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    label = { Text("Text") },
+                    minLines = 2,
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Slider(
+                    value = size.coerceIn(8f, 96f),
+                    onValueChange = { size = it },
+                    valueRange = 8f..96f,
+                )
+                Text(String.format(Locale.US, "Size %.0f", size))
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(value, size) },
+                enabled = value.isNotEmpty(),
+            ) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
+
 private val BackgroundColors = listOf(
     0xFFFFFFFF.toInt(),
     0xFFFDF6E3.toInt(),
@@ -716,6 +836,7 @@ private fun eraserStyleLabel(style: EraserStyle): String = when (style) {
 private fun toolLabel(tool: Tool): String = when (tool) {
     Tool.SHAPER -> "Shaper"
     Tool.SELECT -> "Select"
+    Tool.TEXT -> "Text"
     Tool.PEN -> "Pen"
     Tool.MARKER -> "Marker"
     Tool.ERASER -> "Eraser"

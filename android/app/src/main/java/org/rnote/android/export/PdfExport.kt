@@ -3,6 +3,7 @@ package org.rnote.android.export
 import android.graphics.Canvas
 import android.graphics.pdf.PdfDocument
 import org.rnote.android.canvas.Composition
+import org.rnote.android.canvas.TextRenderer
 import org.rnote.android.model.NoteDocument
 import org.rnote.android.model.rgba
 import java.io.OutputStream
@@ -34,7 +35,11 @@ object PdfExport {
             canvas.scale(POINTS_PER_UNIT, POINTS_PER_UNIT)
             canvas.translate(-bounds.minX, -bounds.minY)
             for (element in elements) {
-                Composition.compose(element)?.draw(canvas)
+                if (element.kind == "textstroke") {
+                    TextRenderer.draw(canvas, element)
+                } else {
+                    Composition.compose(element)?.draw(canvas)
+                }
             }
             canvas.restore()
             pdf.finishPage(page)

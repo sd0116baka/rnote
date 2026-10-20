@@ -5,6 +5,7 @@ import org.json.JSONObject
 import org.rnote.android.core.NativeCore
 import org.rnote.android.model.Bounds
 import org.rnote.android.model.Element
+import org.rnote.android.model.TextLayout
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -69,6 +70,10 @@ object SvgExport {
             )
         }
         for (element in elements) {
+            if (element.kind == "textstroke") {
+                appendText(builder, element)
+                continue
+            }
             val displayList = compose(element.payload()) ?: continue
             appendCommands(builder, displayList)
         }
@@ -138,6 +143,67 @@ object SvgExport {
             )
         }
         builder.append("</pattern></defs>\n")
+    }
+
+    private fun appendText(builder: StringBuilder, element: Element) {
+        if (element.text.isEmpty()) return
+        val lines = TextLayout.wrap(element.text, element.textFontSize, element.textMaxWidth)
+        val width = TextLayout.localWidth(lines, element.textFontSize, element.textMaxWidth)
+        val lineHeight = element.textFontSize * TextLayout.LINE_HEIGHT
+        val affine = element.textAffine
+        val transform = String.format(
+            Locale.US,
+            "matrix(%s %s %s %s %s %s)",
+            fmt(affine[0]),
+            fmt(affine[1]),
+            fmt(affine[2]),
+            fmt(affine[3]),
+            fmt(affine[4]),
+            fmt(affine[5]),
+        )
+        val anchor = when (element.textAlignment) {
+            "center" -> "middle"
+            "end" -> "end"
+            else -> "start"
+        }
+        val x = when (element.textAlignment) {
+            "center" -> width / 2f
+            "end" -> width
+            else -> 0f
+        }
+        for ((index, line) in lines.withIndex()) {
+            val baseline = element.textFontSize + index * lineHeight
+            builder.append(
+                String.format(
+                    Locale.US,
+                    "<text x=\"%s\" y=\"%s\" transform=\"%s\" font-family=\"sans-serif\" " +
+                        "font-size=\"%s\" font-weight=\"%d\" font-style=\"%s\" " +
+                        "text-anchor=\"%s\" fill=\"%s\" fill-opacity=\"%s\">%s</text>\n",
+                    fmt(x),
+                    fmt(baseline),
+                    transform,
+                    fmt(element.textFontSize),
+                    if (element.textBold) 700 else 400,
+                    if (element.textItalic) "italic" else "normal",
+                    anchor,
+                    hexColor(element.textColor),
+                    opacity(element.textColor),
+                    escape(line),
+                ),
+            )
+        }
+    }
+
+    private fun escape(value: String): String = buildString {
+        for (character in value) {
+            when (character) {
+                '&' -> append("&amp;")
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                '"' -> append("&quot;")
+                else -> append(character)
+            }
+        }
     }
 
     private fun appendCommands(builder: StringBuilder, displayList: JSONObject) {

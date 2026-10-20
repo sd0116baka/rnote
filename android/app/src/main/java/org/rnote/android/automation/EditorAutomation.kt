@@ -59,6 +59,36 @@ object EditorAutomation {
             "stroke" -> stroke(state, command)
             "erase" -> erase(state, command)
             "shape" -> shape(activity, state, command)
+            "text" -> {
+                val value = command.optString("text")
+                if (value.isEmpty()) throw RnoteError("Text is required.")
+                val x = command.optDouble("x", Double.NaN).toFloat()
+                val y = command.optDouble("y", Double.NaN).toFloat()
+                if (x.isNaN() || y.isNaN()) throw RnoteError("Text needs x and y.")
+                val size = command.optDouble("size", state.textSize.toDouble()).toFloat()
+                state.setTextSize(size)
+                state.addText(value, x, y, size)
+            }
+            "editText" -> {
+                val value = command.optString("text")
+                if (value.isEmpty()) throw RnoteError("Text is required.")
+                val x = command.optDouble("x", Double.NaN).toFloat()
+                val y = command.optDouble("y", Double.NaN).toFloat()
+                if (x.isNaN() || y.isNaN()) throw RnoteError("Edit text needs x and y.")
+                val tolerance = command.optDouble("tolerance", 8.0).toFloat()
+                val element = state.document.elements.lastOrNull {
+                    it.kind == "textstroke" && it.hit(x, y, tolerance)
+                } ?: throw RnoteError("No text at that position.")
+                state.updateText(element, value)
+            }
+            "setTextStyle" -> {
+                if (command.has("size")) state.setTextSize(command.optDouble("size").toFloat())
+                if (command.has("bold")) state.setTextBold(command.optBoolean("bold"))
+                if (command.has("italic")) state.setTextItalic(command.optBoolean("italic"))
+                if (command.has("alignment")) {
+                    state.setTextAlignment(command.optString("alignment"))
+                }
+            }
             "select" -> select(state, command)
             "clearSelection" -> state.clearSelection()
             "deleteSelection" -> {
@@ -348,6 +378,7 @@ object EditorAutomation {
         "MARKER", "HIGHLIGHTER" -> Tool.MARKER
         "SHAPER", "SHAPE" -> Tool.SHAPER
         "SELECT", "SELECTOR" -> Tool.SELECT
+        "TEXT", "TYPEWRITER" -> Tool.TEXT
         "ERASER" -> Tool.ERASER
         "HAND" -> Tool.HAND
         else -> throw RnoteError("Unknown tool: $name")
@@ -391,6 +422,10 @@ object EditorAutomation {
             .put("pageWidth", state.document.paperBounds().width.toDouble())
             .put("pageHeight", state.document.paperBounds().height.toDouble())
             .put("exportFormats", JSONArray(org.rnote.android.export.ExportService.FORMATS))
+            .put("textSize", state.textSize.toDouble())
+            .put("textBold", state.textBold)
+            .put("textItalic", state.textItalic)
+            .put("textAlignment", state.textAlignment)
             .put("selectorMode", state.selectorMode.key)
             .put("selectionCount", state.selectionCount)
             .put("clipboardCount", state.clipboardCount)

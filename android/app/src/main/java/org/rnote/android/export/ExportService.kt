@@ -1,5 +1,6 @@
 package org.rnote.android.export
 
+import org.rnote.android.canvas.ImageRenderer
 import org.rnote.android.model.NoteDocument
 import org.rnote.android.model.RnoteError
 import org.rnote.android.model.rgba
@@ -31,6 +32,7 @@ object ExportService {
                 ?: 0xFFC9D8E8.toInt(),
             patternSize = background?.optJSONArray("pattern_size")?.optDouble(0, 32.0)
                 ?.toFloat() ?: 32f,
+            imageEncoder = { element -> ImageRenderer.pngBase64(element) },
         )
         return svg.toByteArray(Charsets.UTF_8)
     }

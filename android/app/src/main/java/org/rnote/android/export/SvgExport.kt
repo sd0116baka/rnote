@@ -25,6 +25,7 @@ object SvgExport {
         patternColor: Int,
         patternSize: Float,
         compose: (String) -> JSONObject? = NativeCore::compose,
+        imageEncoder: ((Element) -> String?)? = null,
     ): String {
         val bounds = documentBounds
         val width = max(1f, bounds.width)
@@ -72,6 +73,10 @@ object SvgExport {
         for (element in elements) {
             if (element.kind == "textstroke") {
                 appendText(builder, element)
+                continue
+            }
+            if (element.kind == "bitmapimage") {
+                appendImage(builder, element, imageEncoder)
                 continue
             }
             val displayList = compose(element.payload()) ?: continue
@@ -192,6 +197,43 @@ object SvgExport {
                 ),
             )
         }
+    }
+
+    private fun appendImage(
+        builder: StringBuilder,
+        element: Element,
+        imageEncoder: ((Element) -> String?)?,
+    ) {
+        val encoder = imageEncoder ?: return
+        val png = encoder(element) ?: return
+        if (png.isEmpty()) return
+        val affine = element.imageAffine
+        val halfWidth = element.imageHalfExtents[0]
+        val halfHeight = element.imageHalfExtents[1]
+        val transform = String.format(
+            Locale.US,
+            "matrix(%s %s %s %s %s %s)",
+            fmt(affine[0]),
+            fmt(affine[1]),
+            fmt(affine[2]),
+            fmt(affine[3]),
+            fmt(affine[4]),
+            fmt(affine[5]),
+        )
+        builder.append(
+            String.format(
+                Locale.US,
+                "<image x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\" " +
+                    "transform=\"%s\" preserveAspectRatio=\"none\" " +
+                    "href=\"data:image/png;base64,%s\"/>\n",
+                fmt(-halfWidth),
+                fmt(-halfHeight),
+                fmt(halfWidth * 2f),
+                fmt(halfHeight * 2f),
+                transform,
+                png,
+            ),
+        )
     }
 
     private fun escape(value: String): String = buildString {

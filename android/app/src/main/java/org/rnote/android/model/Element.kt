@@ -69,6 +69,16 @@ class Element(
         private set
     var textAffine: FloatArray = TextTransform.IDENTITY.copyOf()
         private set
+    var imageBase64: String? = null
+        private set
+    var imagePixelWidth: Int = 0
+        private set
+    var imagePixelHeight: Int = 0
+        private set
+    var imageAffine: FloatArray = TextTransform.IDENTITY.copyOf()
+        private set
+    var imageHalfExtents: FloatArray = floatArrayOf(0f, 0f)
+        private set
 
     /** Increments whenever geometry or layer changes. Used for render caches. */
     var revision: Long = 0
@@ -105,6 +115,48 @@ class Element(
                 addShapeExtents(shape, points)
                 bounds = if (points.isEmpty()) Bounds(0f, 0f, 1f, 1f)
                 else Bounds.ofPoints(points).expanded(maxOf(strokeWidth / 2f, 1f))
+            }
+            "bitmapimage" -> {
+                supported = true
+                val image = body.optJSONObject("image") ?: JSONObject()
+                imageBase64 = image.optString("data").takeIf { it.isNotEmpty() }
+                imagePixelWidth = image.optInt("pixel_width", 0)
+                imagePixelHeight = image.optInt("pixel_height", 0)
+                val rectangle = body.optJSONObject("rectangle") ?: JSONObject()
+                imageAffine = TextTransform.affineOf(rectangle)
+                val half = rectangle.optJSONObject("cuboid")?.optJSONArray("half_extents")
+                imageHalfExtents = floatArrayOf(
+                    half?.optDouble(0, 1.0)?.toFloat() ?: 1f,
+                    half?.optDouble(1, 1.0)?.toFloat() ?: 1f,
+                )
+                val corners = listOf(
+                    TextTransform.applyPoint(
+                        imageAffine,
+                        -imageHalfExtents[0],
+                        -imageHalfExtents[1],
+                    ),
+                    TextTransform.applyPoint(
+                        imageAffine,
+                        imageHalfExtents[0],
+                        -imageHalfExtents[1],
+                    ),
+                    TextTransform.applyPoint(
+                        imageAffine,
+                        imageHalfExtents[0],
+                        imageHalfExtents[1],
+                    ),
+                    TextTransform.applyPoint(
+                        imageAffine,
+                        -imageHalfExtents[0],
+                        imageHalfExtents[1],
+                    ),
+                )
+                bounds = Bounds(
+                    corners.minOf { it[0] },
+                    corners.minOf { it[1] },
+                    corners.maxOf { it[0] },
+                    corners.maxOf { it[1] },
+                )
             }
             "textstroke" -> {
                 supported = true

@@ -19,6 +19,8 @@
 - 左侧可折叠侧栏：Workspace（最近文档，Android 用 SAF 持久授权代替桌面文件夹浏览）与 Settings（输入模式、橡皮、文档设置、快捷键）。
 - 硬件键盘快捷键，与桌面版一致：`Ctrl+Z` / `Ctrl+Shift+Z`、`Ctrl+S` / `Ctrl+O`、`Ctrl+T` / `Ctrl+W`、`Ctrl+C` / `Ctrl+X` / `Ctrl+V`、`Ctrl+B` / `Ctrl+I`、`Ctrl+1`–`Ctrl+6` 切换工具、`Ctrl+=` / `Ctrl+-` / `Ctrl+0` 缩放、`Delete` 删除选区、`Esc` 取消。
 - 多标签页：新建、切换、关闭标签。每个标签有独立文档、撤销历史与视图位置；关闭有改动的标签会先询问。
+- PDF 导入：每一页渲染为位图对象，按桌面导入方式纵向排列。
+- 位图对象（bitmapimage）显示、选择与导出；SVG 内嵌为 PNG，PDF 直接绘制。
 - 文本工具：点击画布输入文本。支持字号、粗体、斜体、对齐；文本可被选择、移动、缩放、旋转、删除，并导出到 SVG 与 PDF。
 - 选择工具：矩形、套索、逐个、相交路径四种模式。拖动选区移动，拖动角点缩放，拖动顶部手柄旋转；可删除、复制、粘贴。
 - 导出 SVG 与 PDF（矢量）。SVG 含背景颜色与图案；PDF 为单页、含背景颜色。
@@ -37,7 +39,7 @@
 - 保存时同时写入 `android_title` 与 `ipad_title`；iPad 版可读取同一标题。
 - 保存保留 64 位整数原值（例如笔刷 seed）。上游 `rnote-cli` 能直接打开 Android 保存的文件。
 
-暂不支持：位图 / 矢量图编辑与显示（保留原始 JSON，显示橙色占位）、PDF 导入、文档标签页、笔音效。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。桌面版的标签总览、专注模式、笔音效与工作区文件夹浏览未实现；Workspace 改为最近打开的文档。导出为单页，PDF 不含背景图案。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
+暂不支持：矢量图（vectorimage）编辑与显示（保留原始 JSON，显示橙色占位）、笔音效。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。桌面版的标签总览、专注模式、笔音效与工作区文件夹浏览未实现；Workspace 改为最近打开的文档。导出为单页，PDF 不含背景图案。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
 
 ## 输入模式
 
@@ -124,6 +126,7 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `setFillColor` | `color`: ARGB 整数 | 设置填充色 |
 | `setDocument` | `layout`, `pattern`, `background`, `patternColor`, `showBorders`, `pageWidth`, `pageHeight`, `dpi` | 修改文档设置 |
 | `export` | `format`: `svg` / `pdf`, `path` | 导出到应用目录内的文件 |
+| `importPdf` | `path` | 导入 PDF，逐页生成位图对象 |
 | `text` | `text`, `x`, `y`, 可选 `size` | 创建文本对象 |
 | `editText` | `text`, `x`, `y` | 修改位置处的文本 |
 | `setTextStyle` | `size`, `bold`, `italic`, `alignment` | 设置文本样式 |
@@ -156,10 +159,10 @@ cargo build -p rnote-cli --release
 ## 测试
 
 ```sh
-./gradlew :app:testDebugUnitTest            # 73 项 JVM 单元测试
+./gradlew :app:testDebugUnitTest            # 76 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 34 项
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 35 项
 ```
 
 有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。

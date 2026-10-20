@@ -60,7 +60,8 @@ fun colorJson(color: Int): JSONObject = JSONObject()
 
 /** Vertical stacking rank: document images, highlighter, then numbered user layers. */
 fun layerRank(layer: Any): Int = when (layer) {
-    "document" -> -2
+    "document" -> -3
+    "image" -> -2
     "highlighter" -> -1
     is JSONObject -> layer.optInt("user_layer", 0)
     else -> 0

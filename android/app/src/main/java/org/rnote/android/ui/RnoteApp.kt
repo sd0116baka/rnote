@@ -139,6 +139,7 @@ fun RnoteApp(
     onSaveDocument: () -> Unit,
     onPersistInputMode: (InputMode) -> Unit,
     onExportDocument: (String) -> Unit,
+    onImportPdf: () -> Unit,
     onPersistEraserStyle: (EraserStyle) -> Unit,
     onPersistEraserWidth: (Float) -> Unit,
     onExit: () -> Unit,
@@ -352,6 +353,10 @@ fun RnoteApp(
             onExport = {
                 showAppMenu = false
                 showExport = true
+            },
+            onImportPdf = {
+                showAppMenu = false
+                onImportPdf()
             },
             onSettings = {
                 showAppMenu = false
@@ -1194,6 +1199,7 @@ private fun AppMenuDialog(
     onOpen: () -> Unit,
     onSave: () -> Unit,
     onExport: () -> Unit,
+    onImportPdf: () -> Unit,
     onSettings: () -> Unit,
     onShortcuts: () -> Unit,
     onAbout: () -> Unit,
@@ -1208,6 +1214,7 @@ private fun AppMenuDialog(
                     "Open" to onOpen,
                     "Save" to onSave,
                     "Export" to onExport,
+                    "Import PDF" to onImportPdf,
                     "Settings" to onSettings,
                     "Keyboard shortcuts" to onShortcuts,
                     "About" to onAbout,

@@ -24,6 +24,7 @@ import org.rnote.android.editor.EditorState
 import org.rnote.android.editor.InputMode
 import org.rnote.android.editor.Tool
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -347,6 +348,46 @@ class EditorBehaviorTest {
 
         assertTrue(runCommand(JSONObject().put("type", "undo")).getBoolean("ok"))
         assertEquals(1, elementCount())
+    }
+
+    @Test
+    fun pdfImportAddsImagePagesAndExportsThem() {
+        launchEditor()
+        val pdfFile = File(instrumentation.targetContext.filesDir, "import-test.pdf")
+        pdfFile.delete()
+        val pdf = android.graphics.pdf.PdfDocument()
+        for (index in 1..2) {
+            val info = android.graphics.pdf.PdfDocument.PageInfo.Builder(300, 400, index).create()
+            val page = pdf.startPage(info)
+            page.canvas.drawColor(android.graphics.Color.WHITE)
+            val paint = android.graphics.Paint().apply {
+                color = android.graphics.Color.RED
+            }
+            page.canvas.drawRect(50f, 50f, 250f, 350f, paint)
+            pdf.finishPage(page)
+        }
+        FileOutputStream(pdfFile).use { pdf.writeTo(it) }
+        pdf.close()
+
+        val result = runCommand(
+            JSONObject().put("type", "importPdf").put("path", pdfFile.absolutePath),
+        )
+        assertTrue(result.optString("error", "no error"), result.getBoolean("ok"))
+        assertEquals("Both pages are imported", 2, result.getInt("elementCount"))
+        assertEquals(2, result.getInt("supportedCount"))
+        assertEquals(2, result.getInt("selectionCount"))
+
+        val svg = File(instrumentation.targetContext.filesDir, "import-test.svg")
+        svg.delete()
+        runCommand(
+            JSONObject().put("type", "export").put("format", "svg").put("path", svg.absolutePath),
+        )
+        val text = svg.readText()
+        assertEquals(2, Regex("<image ").findAll(text).count())
+        assertTrue(text.contains("data:image/png;base64,"))
+
+        runCommand(JSONObject().put("type", "undo"))
+        assertEquals(0, elementCount())
     }
 
     @Test

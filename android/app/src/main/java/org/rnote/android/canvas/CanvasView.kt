@@ -386,6 +386,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
             TextRenderer.draw(canvas, element)
             return
         }
+        if (element.kind == "bitmapimage") {
+            ImageRenderer.draw(canvas, element)
+            return
+        }
         val composition = compositionFor(element)
         if (composition != null) composition.draw(canvas) else Composition.drawInk(canvas, element)
     }

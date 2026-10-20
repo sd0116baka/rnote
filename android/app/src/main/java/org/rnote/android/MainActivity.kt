@@ -23,6 +23,7 @@ import org.rnote.android.editor.EditorSettings
 import org.rnote.android.editor.EditorState
 import org.rnote.android.editor.Tool
 import org.rnote.android.model.RnoteError
+import org.rnote.android.pdf.PdfImporter
 import org.rnote.android.ui.RnoteApp
 import org.rnote.android.ui.ShortcutAction
 import org.rnote.android.ui.Shortcuts
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var saveDocumentLauncher: ActivityResultLauncher<String>
     private lateinit var exportSvgLauncher: ActivityResultLauncher<String>
     private lateinit var exportPdfLauncher: ActivityResultLauncher<String>
+    private lateinit var importPdfLauncher: ActivityResultLauncher<Array<String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,6 +103,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+        importPdfLauncher = registerForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri -> uri?.let { importPdf(it) } }
         exportSvgLauncher = registerForActivityResult(
             ActivityResultContracts.CreateDocument("image/svg+xml"),
         ) { uri -> uri?.let { exportTo(it, "svg") } }
@@ -138,6 +143,7 @@ class MainActivity : ComponentActivity() {
                     onSaveDocument = { saveDocumentLauncher.launch(documentName()) },
                     onPersistInputMode = settings::saveInputMode,
                     onExportDocument = ::exportDocument,
+                    onImportPdf = ::choosePdfToImport,
                     onPersistEraserStyle = settings::saveEraserStyle,
                     onPersistEraserWidth = settings::saveEraserWidth,
                     onExit = {
@@ -154,6 +160,39 @@ class MainActivity : ComponentActivity() {
     val tabCount: Int get() = editorModel.tabCount
     fun tabTitles(): List<String> = editorModel.titles()
     val activeTab: Int get() = editorModel.activeIndex
+
+    /** Starts the system picker for a PDF import. */
+    fun choosePdfToImport() {
+        importPdfLauncher.launch(arrayOf("application/pdf"))
+    }
+
+    /** Imports every PDF page as an image object, off the main thread. */
+    fun importPdf(uri: Uri) {
+        Thread {
+            try {
+                val pages = PdfImporter.import(this, uri)
+                runOnUiThread {
+                    val added = state.addImages(pages)
+                    canvasView?.invalidateDocument()
+                    canvasView?.fitContent()
+                    tabsVersion.intValue++
+                    Toast.makeText(this, "Imported $added page(s)", Toast.LENGTH_SHORT).show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread { showError(error) }
+            }
+        }.start()
+    }
+
+    /** Imports a PDF from an app-private file. Used by automation. */
+    fun importPdfFromFile(file: File): Int {
+        val pages = PdfImporter.import(this, Uri.fromFile(file))
+        val added = state.addImages(pages)
+        tabsVersion.intValue++
+        canvasView?.invalidateDocument()
+        canvasView?.fitContent()
+        return added
+    }
 
     /** Opens a document from the Workspace list. */
     fun openRecentDocument(uriString: String) {

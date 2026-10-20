@@ -614,6 +614,16 @@ class EditorState {
         )
     }
 
+    /** Adds imported image objects as one undo step, on the image layer. */
+    fun addImages(images: List<JSONObject>): Int {
+        if (images.isEmpty()) return 0
+        document.checkpoint()
+        document.appendAll(images.map { Element(it, "image") })
+        selection = document.elements.takeLast(images.size).map { it.id }.toSet()
+        notifyChanged()
+        return images.size
+    }
+
     /** Adds every stroke of one finished construction as a single undo step. */
     fun addShapeStrokes(strokes: List<JSONObject>): Int {
         if (strokes.isEmpty()) return 0

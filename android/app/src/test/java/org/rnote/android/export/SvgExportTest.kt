@@ -69,6 +69,51 @@ class SvgExportTest {
     }
 
     @Test
+    fun embedsBitmapImagesThroughTheEncoder() {
+        val image = Element(
+            JSONObject().put(
+                "bitmapimage",
+                JSONObject()
+                    .put(
+                        "image",
+                        JSONObject().put("data", "AAAA").put("pixel_width", 1)
+                            .put("pixel_height", 1),
+                    )
+                    .put(
+                        "rectangle",
+                        JSONObject()
+                            .put(
+                                "cuboid",
+                                JSONObject().put(
+                                    "half_extents",
+                                    JSONArray().put(10).put(20),
+                                ),
+                            )
+                            .put(
+                                "affine",
+                                JSONArray().put(1).put(0).put(0).put(1).put(100).put(200),
+                            ),
+                    ),
+            ),
+        )
+        val svg = SvgExport.render(
+            elements = listOf(image),
+            documentBounds = Bounds(0f, 0f, 300f, 400f),
+            background = 0xFFFFFFFF.toInt(),
+            pattern = "none",
+            patternColor = 0xFFC9D8E8.toInt(),
+            patternSize = 32f,
+            compose = { null },
+            imageEncoder = { "PNG" },
+        )
+        assertTrue(svg.contains("<image"))
+        assertTrue(svg.contains("x=\"-10.0000\""))
+        assertTrue(svg.contains("width=\"20.0000\""))
+        assertTrue(svg.contains("data:image/png;base64,PNG"))
+        assertTrue(svg.contains("matrix(1.0000 0.0000 0.0000 1.0000 100.0000 200.0000)"))
+    }
+
+    @Test
     fun drawsIsometricPatterns() {
         for (pattern in listOf("isometric_grid", "isometric_dots")) {
             val svg = SvgExport.render(

@@ -3,6 +3,7 @@ package org.rnote.android.export
 import android.graphics.Canvas
 import android.graphics.pdf.PdfDocument
 import org.rnote.android.canvas.Composition
+import org.rnote.android.canvas.ImageRenderer
 import org.rnote.android.canvas.TextRenderer
 import org.rnote.android.model.NoteDocument
 import org.rnote.android.model.rgba
@@ -37,6 +38,8 @@ object PdfExport {
             for (element in elements) {
                 if (element.kind == "textstroke") {
                     TextRenderer.draw(canvas, element)
+                } else if (element.kind == "bitmapimage") {
+                    ImageRenderer.draw(canvas, element)
                 } else {
                     Composition.compose(element)?.draw(canvas)
                 }

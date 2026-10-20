@@ -623,9 +623,11 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     private var selectionFixedCorner = floatArrayOf(0f, 0f)
     private var selectionCenter = floatArrayOf(0f, 0f)
     private var selectionStartAngle = 0f
+    private var selectionDragBounds: Bounds? = null
 
     private fun startSelectionDrag(kind: SelectionDrag, bounds: Bounds, event: MotionEvent) {
         selectionDrag = kind
+        selectionDragBounds = bounds
         selectionCenter = floatArrayOf(
             (bounds.minX + bounds.maxX) / 2f,
             (bounds.minY + bounds.maxY) / 2f,
@@ -639,11 +641,20 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         state.beginSelectionTransform()
         val ops = JSONArray()
         when (selectionDrag) {
-            SelectionDrag.MOVE -> ops.put(
-                JSONObject().put("type", "translate")
-                    .put("dx", (world[0] - selectionStartWorld[0]).toDouble())
-                    .put("dy", (world[1] - selectionStartWorld[1]).toDouble()),
-            )
+            SelectionDrag.MOVE -> {
+                var dx = world[0] - selectionStartWorld[0]
+                var dy = world[1] - selectionStartWorld[1]
+                selectionDragBounds?.let { bounds ->
+                    val snapped = state.snapSelectionOffset(bounds, dx, dy)
+                    dx = snapped[0]
+                    dy = snapped[1]
+                }
+                ops.put(
+                    JSONObject().put("type", "translate")
+                        .put("dx", dx.toDouble())
+                        .put("dy", dy.toDouble()),
+                )
+            }
             SelectionDrag.SCALE -> {
                 val startX = selectionCorner[0] - selectionFixedCorner[0]
                 val startY = selectionCorner[1] - selectionFixedCorner[1]

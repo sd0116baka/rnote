@@ -16,11 +16,12 @@
 - Shaper：13 种构造器（直线、箭头、矩形、椭圆、双焦点椭圆、网格、2D/3D 坐标系、象限、二次/三次贝塞尔、折线、多边形），带实时预览。折线与多边形用工具栏的 `Finish shape` 结束。
 - Shaper 支持填充开关与填充色。
 - 界面按桌面版布局重建：顶栏（侧栏开关、新建标签、标题、保存、画布菜单、应用菜单）、标签栏、画布；画布上叠加顶部取色器、右侧当前笔的参数面板、底部笔选择器（Brush / Shaper / Typewriter / Eraser / Selector / Tools 与撤销/重做）。
-- Canvas 菜单：缩放、适配页面、`Draw with touch`、笔音效、`Block pinch zoom`、`Respect borders`（粘贴保持在页面内）与清空文档。
+- Canvas 菜单：缩放、适配页面、`Draw with touch`、`Snap positions`、笔音效、`Block pinch zoom`、`Respect borders`（粘贴保持在页面内）与清空文档。
 - 专注模式：隐藏标签栏、侧栏与全部浮动面板，只保留画布；顶栏按钮再次点击退出。
 - 左侧可折叠侧栏：Workspace（选择 SAF 文件夹浏览其中的 `.rnote` 文件，并列出最近文档）与 Settings（输入模式、橡皮、文档设置、笔音效、快捷键）。
 - 硬件键盘快捷键，与桌面版一致：`Ctrl+Z` / `Ctrl+Shift+Z`、`Ctrl+S` / `Ctrl+O`、`Ctrl+T` / `Ctrl+W`、`Ctrl+C` / `Ctrl+X` / `Ctrl+V`、`Ctrl+B` / `Ctrl+I`、`Ctrl+1`–`Ctrl+6` 切换工具、`Ctrl+=` / `Ctrl+-` / `Ctrl+0` 缩放、`Delete` 删除选区、`Esc` 取消。
 - 多标签页：新建、切换、关闭标签；顶栏 `Tabs` 打开标签总览，可切换、关闭或新建。每个标签有独立文档、撤销历史与视图位置；关闭有改动的标签会先询问。
+- Snap positions：形状起点与选择拖动可按页面网格、线条/点阵/等距图案吸附（与桌面 `snap_position` 规则一致），可在 Canvas 菜单与 Settings 开关。
 - 笔音效：复用上游 Rnote 音频素材（brush 循环与 15 个 marker 样本），默认关闭；可在 Settings 或 Canvas 菜单开启并调音量；静音模式下不播放。素材许可见 [docs/SOUND_LICENSES.md](docs/SOUND_LICENSES.md)。
 - SVG 导入：作为矢量图对象插入并保留原始数据。画布与 PDF 通过 Rust 核心把 SVG 转成矢量路径绘制（渐变/滤镜等回退为 resvg 光栅化）；SVG 导出内嵌原始矢量。
 - PDF 导入：每一页渲染为位图对象，按桌面导入方式纵向排列。
@@ -135,7 +136,7 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `importPdf` | `path` | 导入 PDF，逐页生成位图对象 |
 | `importSvg` | `path` | 导入 SVG，生成矢量图对象 |
 | `setPenSounds` | `enabled`, 可选 `volume`: 0–1 | 开关笔音效并保存 |
-| `setCanvasOptions` | `blockPinchZoom`, `respectBorders` | 画布选项，和界面开关一样保存 |
+| `setCanvasOptions` | `blockPinchZoom`, `respectBorders`, `snapPositions` | 画布选项，和界面开关一样保存 |
 | `text` | `text`, `x`, `y`, 可选 `size` | 创建文本对象 |
 | `editText` | `text`, `x`, `y` | 修改位置处的文本 |
 | `setTextStyle` | `size`, `bold`, `italic`, `alignment` | 设置文本样式 |
@@ -148,7 +149,7 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 
 `new` 与 `open` 和界面按钮一样，会清理绘制缓存并重新适配视图。
 
-结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`、`selectorMode`、`selectionCount`、`clipboardCount`、`textSize`、`penSounds`、`penSoundVolume`、`blockPinchZoom`、`respectBorders`、`textBold`、`textItalic`、`textAlignment`、`tabCount`、`activeTab`、`tabTitles`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
+结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`、`selectorMode`、`selectionCount`、`clipboardCount`、`textSize`、`penSounds`、`penSoundVolume`、`blockPinchZoom`、`respectBorders`、`snapPositions`、`textBold`、`textItalic`、`textAlignment`、`tabCount`、`activeTab`、`tabTitles`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
 
 限制：应用必须在前台。进程被杀后，先执行 `am start` 再发命令；系统会阻止后台启动界面。打开较大的文件需要等待解析完成，再读取状态文件。
 
@@ -168,10 +169,10 @@ cargo build -p rnote-cli --release
 ## 测试
 
 ```sh
-./gradlew :app:testDebugUnitTest            # 80 项 JVM 单元测试
+./gradlew :app:testDebugUnitTest            # 82 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 47 项
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 48 项
 ```
 
 有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。

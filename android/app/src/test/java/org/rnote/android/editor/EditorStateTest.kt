@@ -330,6 +330,43 @@ class EditorStateTest {
     }
 
     @Test
+    fun snapPositionsFollowsThePatternAndDocumentGrids() {
+        val state = EditorState()
+        state.setBackgroundPattern("dots")
+        state.setPatternSize(10f, 10f)
+        state.setLayout("infinite")
+        val snapped = state.snapPosition(13f, 17f)
+        assertEquals(10f, snapped[0], 0.001f)
+        assertEquals(20f, snapped[1], 0.001f)
+
+        state.setBackgroundPattern("lines")
+        val line = state.snapPosition(13f, 17f)
+        assertEquals(13f, line[0], 0.001f)
+        assertEquals(20f, line[1], 0.001f)
+
+        state.setBackgroundPattern("grid")
+        state.setLayout("fixed_size")
+        state.setPageFormat(100f, 200f)
+        // Close to the page edge: snap to the document grid instead.
+        val edge = state.snapPosition(94f, 40f)
+        assertEquals(100f, edge[0], 0.001f)
+        assertEquals(40f, edge[1], 0.001f)
+    }
+
+    @Test
+    fun snapPositionsLeavesIsometricPointsOnTheLattice() {
+        val state = EditorState()
+        state.setBackgroundPattern("isometric_grid")
+        state.setPatternSize(20f, 20f)
+        val snapped = state.snapPosition(9f, 4f)
+        val columnWidth = 20f * 1.7320508f
+        val q = snapped[0] / columnWidth + snapped[1] / 20f
+        val r = snapped[0] / columnWidth - snapped[1] / 20f
+        assertEquals("q must be a lattice integer", q, kotlin.math.round(q), 0.001f)
+        assertEquals("r must be a lattice integer", r, kotlin.math.round(r), 0.001f)
+    }
+
+    @Test
     fun eraserIgnoresTextAndPreservedObjects() {
         val state = EditorState()
         val text = state.textStroke("preserved", 100f, 40f)

@@ -14,8 +14,12 @@ import org.rnote.android.model.RnoteError
 import org.rnote.android.model.colorJson
 import org.rnote.android.model.StrokeSplit
 import java.io.File
+import kotlin.math.abs
+import kotlin.math.round
 import java.io.InputStream
 import java.io.OutputStream
+
+private const val DOCUMENT_SNAP_DISTANCE = 10f
 
 /**
  * Editor state shared by the Compose shell, the canvas and the automation
@@ -106,6 +110,8 @@ class EditorState {
         private set
     var respectBordersWhenPasting: Boolean = false
         private set
+    var snapPositions: Boolean = false
+        private set
     var penSoundVolume: Float = 0.5f
         private set
     private var selection: Set<Long> = emptySet()
@@ -142,6 +148,84 @@ class EditorState {
     fun setBlockPinchZoom(block: Boolean) {
         blockPinchZoom = block
         notifyChanged()
+    }
+
+    fun setSnapPositions(snap: Boolean) {
+        snapPositions = snap
+        notifyChanged()
+    }
+
+    /** Snaps a world position to the page and background pattern grids. */
+    fun snapPosition(x: Float, y: Float): FloatArray {
+        val format = document.config.optJSONObject("format")
+        val documentWidth = format?.optDouble("width", 793.7)?.toFloat() ?: 793.7f
+        val documentHeight = format?.optDouble("height", 1123.0)?.toFloat() ?: 1123f
+        val background = document.config.optJSONObject("background")
+        val pattern = background?.optString("pattern") ?: "dots"
+        val patternSize = background?.optJSONArray("pattern_size")
+        val spacingX = patternSize?.optDouble(0, 32.0)?.toFloat() ?: 32f
+        val spacingY = patternSize?.optDouble(1, 32.0)?.toFloat() ?: 32f
+
+        val documentX = round(x / documentWidth) * documentWidth
+        val documentY = round(y / documentHeight) * documentHeight
+        val snappedX: Float
+        val snappedY: Float
+        when (pattern) {
+            "none" -> {
+                snappedX = x
+                snappedY = y
+            }
+            "lines" -> {
+                snappedX = x
+                snappedY = (round(y / spacingY) * spacingY)
+            }
+            "grid", "dots" -> {
+                snappedX = round(x / spacingX) * spacingX
+                snappedY = round(y / spacingY) * spacingY
+            }
+            "isometric_grid", "isometric_dots" -> {
+                val isometric = snapIsometric(x, y, spacingY)
+                snappedX = isometric[0]
+                snappedY = isometric[1]
+            }
+            else -> {
+                snappedX = x
+                snappedY = y
+            }
+        }
+        val resultX = if (abs(documentX - x) < DOCUMENT_SNAP_DISTANCE) documentX else snappedX
+        val resultY = if (abs(documentY - y) < DOCUMENT_SNAP_DISTANCE) documentY else snappedY
+        return floatArrayOf(resultX, resultY)
+    }
+
+    /** Snaps a selection drag offset using the selection corner. */
+    fun snapSelectionOffset(bounds: Bounds, dx: Float, dy: Float): FloatArray {
+        if (!snapPositions) return floatArrayOf(dx, dy)
+        val snapped = snapPosition(bounds.minX + dx, bounds.minY + dy)
+        return floatArrayOf(snapped[0] - bounds.minX, snapped[1] - bounds.minY)
+    }
+
+    private fun snapIsometric(x: Float, y: Float, spacing: Float): FloatArray {
+        val columnWidth = spacing * 1.7320508075688772f
+        val rowHeight = spacing * 0.5f
+        val q = x / columnWidth + y / spacing
+        val r = x / columnWidth - y / spacing
+        val s = -q - r
+        var roundedQ = round(q)
+        var roundedR = round(r)
+        val roundedS = round(s)
+        val qDiff = abs(roundedQ - q)
+        val rDiff = abs(roundedR - r)
+        val sDiff = abs(roundedS - s)
+        if (qDiff > rDiff && qDiff > sDiff) {
+            roundedQ = -roundedR - roundedS
+        } else if (rDiff > sDiff) {
+            roundedR = -roundedQ - roundedS
+        }
+        return floatArrayOf(
+            (roundedQ + roundedR) * columnWidth * 0.5f,
+            (roundedQ - roundedR) * rowHeight,
+        )
     }
 
     fun setRespectBordersWhenPasting(respect: Boolean) {
@@ -579,6 +663,19 @@ class EditorState {
         notifyChanged()
     }
 
+    fun setPatternSize(width: Float, height: Float) {
+        if (width < 4f || height < 4f) throw RnoteError("The pattern is too small.")
+        document.updateConfig { config ->
+            val background = config.optJSONObject("background")
+                ?: JSONObject().also { config.put("background", it) }
+            background.put(
+                "pattern_size",
+                JSONArray().put(width.toDouble()).put(height.toDouble()),
+            )
+        }
+        notifyChanged()
+    }
+
     fun setShowBorders(show: Boolean) {
         document.updateConfig { config ->
             val format = config.optJSONObject("format")
@@ -649,14 +746,33 @@ class EditorState {
      * holds the live preview `commands` and, when finished, the `strokes`.
      */
     fun buildShape(events: List<JSONObject>, zoom: Float): JSONObject? {
-        if (events.isEmpty()) return null
+        val effectiveEvents = if (snapPositions) {
+            events.map { event ->
+                val phase = event.optString("phase")
+                if (phase == "down" || phase == "up") {
+                    val position = event.optJSONArray("pos")
+                    val x = position?.optDouble(0, 0.0)?.toFloat() ?: 0f
+                    val y = position?.optDouble(1, 0.0)?.toFloat() ?: 0f
+                    val snapped = snapPosition(x, y)
+                    JSONObject()
+                        .put("phase", phase)
+                        .put("pos", JSONArray().put(snapped[0].toDouble()).put(snapped[1].toDouble()))
+                        .put("pressure", event.optDouble("pressure", 1.0))
+                } else {
+                    event
+                }
+            }
+        } else {
+            events
+        }
+        if (effectiveEvents.isEmpty()) return null
         return NativeCore.buildShape(
             JSONObject()
                 .put("kind", shapeKind)
                 .put("style", shapeStyleJson())
                 .put("zoom", zoom.toDouble())
                 .put("constraints", JSONObject().put("enabled", false))
-                .put("events", JSONArray(events)),
+                .put("events", JSONArray(effectiveEvents)),
         )
     }
 

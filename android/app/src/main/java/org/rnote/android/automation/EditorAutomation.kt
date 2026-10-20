@@ -98,6 +98,11 @@ object EditorAutomation {
                     state.setBlockPinchZoom(block)
                     EditorSettings(activity).saveBlockPinchZoom(block)
                 }
+                if (command.has("snapPositions")) {
+                    val snap = command.optBoolean("snapPositions")
+                    state.setSnapPositions(snap)
+                    EditorSettings(activity).saveSnapPositions(snap)
+                }
                 if (command.has("respectBorders")) {
                     val respect = command.optBoolean("respectBorders")
                     state.setRespectBordersWhenPasting(respect)
@@ -169,6 +174,12 @@ object EditorAutomation {
             "setDocument" -> {
                 command.optString("layout").takeIf { it.isNotBlank() }?.let(state::setLayout)
                 command.optString("pattern").takeIf { it.isNotBlank() }?.let(state::setBackgroundPattern)
+                if (command.has("patternSize")) {
+                    state.setPatternSize(
+                        command.optDouble("patternSize", 32.0).toFloat(),
+                        command.optDouble("patternSize", 32.0).toFloat(),
+                    )
+                }
                 if (command.has("background")) {
                     state.setBackgroundColor(command.optLong("background").toInt())
                 }
@@ -478,6 +489,7 @@ object EditorAutomation {
             .put("exportFormats", JSONArray(org.rnote.android.export.ExportService.FORMATS))
             .put("penSounds", state.penSoundsEnabled)
             .put("blockPinchZoom", state.blockPinchZoom)
+            .put("snapPositions", state.snapPositions)
             .put("respectBorders", state.respectBordersWhenPasting)
             .put("penSoundVolume", state.penSoundVolume.toDouble())
             .put("textSize", state.textSize.toDouble())

@@ -764,6 +764,46 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun snapPositionsSnapTheShaper() {
+        launchEditor()
+        runCommand(
+            JSONObject().put("type", "setDocument").put("layout", "infinite")
+                .put("pattern", "dots").put("patternSize", 10.0),
+        )
+        runCommand(
+            JSONObject().put("type", "setCanvasOptions").put("snapPositions", true),
+        )
+        runCommand(
+            JSONObject().put("type", "shape").put("kind", "line").put(
+                "points",
+                JSONArray().put(JSONArray().put(13).put(17))
+                    .put(JSONArray().put(47).put(52)),
+            ),
+        )
+        var bounds: org.rnote.android.model.Bounds? = null
+        scenario.onActivity { bounds = it.state.document.elements.last().bounds }
+        val snapped = bounds!!
+        assertTrue("minX ${snapped.minX}", snapped.minX in 5f..15f)
+        assertTrue("minY ${snapped.minY}", snapped.minY in 15f..25f)
+        assertTrue("maxX ${snapped.maxX}", snapped.maxX in 45f..55f)
+        assertTrue("maxY ${snapped.maxY}", snapped.maxY in 42f..58f)
+
+        runCommand(
+            JSONObject().put("type", "setCanvasOptions").put("snapPositions", false),
+        )
+        runCommand(
+            JSONObject().put("type", "shape").put("kind", "line").put(
+                "points",
+                JSONArray().put(JSONArray().put(213).put(217))
+                    .put(JSONArray().put(247).put(252)),
+            ),
+        )
+        scenario.onActivity { bounds = it.state.document.elements.last().bounds }
+        val unsnapped = bounds!!
+        assertTrue("minX ${unsnapped.minX}", unsnapped.minX in 205f..225f)
+    }
+
+    @Test
     fun svgPagesExportWritesOneFilePerPage() {
         launchEditor()
         runCommand(

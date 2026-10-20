@@ -118,6 +118,7 @@ private data class EditorSnapshot(
     val penSoundVolume: Float,
     val blockPinchZoom: Boolean,
     val respectBorders: Boolean,
+    val snapPositions: Boolean,
     val canUndo: Boolean,
     val canRedo: Boolean,
 )
@@ -157,6 +158,7 @@ fun RnoteApp(
     onPersistPenSoundVolume: (Float) -> Unit,
     onPersistBlockPinchZoom: (Boolean) -> Unit,
     onPersistRespectBorders: (Boolean) -> Unit,
+    onPersistSnapPositions: (Boolean) -> Unit,
     onExit: () -> Unit,
 ) {
     var revision by remember(state) { mutableLongStateOf(state.revision) }
@@ -214,6 +216,7 @@ fun RnoteApp(
         penSoundVolume = state.penSoundVolume,
         blockPinchZoom = state.blockPinchZoom,
         respectBorders = state.respectBordersWhenPasting,
+        snapPositions = state.snapPositions,
         canUndo = state.canUndo,
         canRedo = state.canRedo,
     )
@@ -284,6 +287,11 @@ fun RnoteApp(
                             val respect = !state.respectBordersWhenPasting
                             state.setRespectBordersWhenPasting(respect)
                             onPersistRespectBorders(respect)
+                        },
+                        onToggleSnapPositions = {
+                            val snap = !state.snapPositions
+                            state.setSnapPositions(snap)
+                            onPersistSnapPositions(snap)
                         },
                         onToggle = { sidebarVisible = false },
                     )
@@ -497,6 +505,11 @@ fun RnoteApp(
                 val respect = !state.respectBordersWhenPasting
                 state.setRespectBordersWhenPasting(respect)
                 onPersistRespectBorders(respect)
+            },
+            onToggleSnapPositions = {
+                val snap = !state.snapPositions
+                state.setSnapPositions(snap)
+                onPersistSnapPositions(snap)
             },
         )
     }
@@ -1102,6 +1115,7 @@ private fun Sidebar(
     onPenSoundVolume: (Float) -> Unit,
     onToggleBlockPinchZoom: () -> Unit,
     onToggleRespectBorders: () -> Unit,
+    onToggleSnapPositions: () -> Unit,
     onToggle: () -> Unit,
 ) {
     Surface(
@@ -1154,6 +1168,7 @@ private fun Sidebar(
                     onPenSoundVolume = onPenSoundVolume,
                     onToggleBlockPinchZoom = onToggleBlockPinchZoom,
                     onToggleRespectBorders = onToggleRespectBorders,
+                    onToggleSnapPositions = onToggleSnapPositions,
                 )
             }
         }
@@ -1239,6 +1254,7 @@ private fun SettingsPage(
     onPenSoundVolume: (Float) -> Unit,
     onToggleBlockPinchZoom: () -> Unit,
     onToggleRespectBorders: () -> Unit,
+    onToggleSnapPositions: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -1320,6 +1336,11 @@ private fun SettingsPage(
             selected = snapshot.respectBorders,
             onClick = onToggleRespectBorders,
             label = { Text("Respect borders when pasting") },
+        )
+        FilterChip(
+            selected = snapshot.snapPositions,
+            onClick = onToggleSnapPositions,
+            label = { Text("Snap positions") },
         )
         Text("Pen sounds", style = MaterialTheme.typography.labelLarge)
         FilterChip(
@@ -1481,6 +1502,7 @@ private fun CanvasMenuDialog(
     onTogglePenSounds: () -> Unit,
     onToggleBlockPinchZoom: () -> Unit,
     onToggleRespectBorders: () -> Unit,
+    onToggleSnapPositions: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1511,6 +1533,11 @@ private fun CanvasMenuDialog(
                     selected = snapshot.respectBorders,
                     onClick = onToggleRespectBorders,
                     label = { Text("Respect borders") },
+                )
+                FilterChip(
+                    selected = snapshot.snapPositions,
+                    onClick = onToggleSnapPositions,
+                    label = { Text("Snap positions") },
                 )
                 TextButton(onClick = onClear) { Text("Clear document") }
             }

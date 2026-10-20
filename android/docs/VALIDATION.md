@@ -26,7 +26,7 @@
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
 - 大小：27,031,107 字节
-- SHA-256：`0afd8c02df6ce721d4da590cb667791663c70936789c638fc55774179dbeaa09`
+- SHA-256：`846017f0514c7ed864e6eaf86cdd764b762d8a5d4b012eb412c970a525766a86`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -37,7 +37,7 @@ cd android
 ```
 
 - `BUILD SUCCESSFUL`。
-- JVM 单元测试 80 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开、分割橡皮几何与状态、Shaper 状态与样式、文档设置与保存、SVG 导出（路径、颜色、变换、背景与等距图案）、64 位整数保存保真；选择几何（矩形/套索/相交路径/单个/点在多边形）、文本解析/排版/变换、键盘快捷键映射、位图对象解析与图层顺序、旧格式升级与大整数保真、矢量图解析与内嵌导出、Camera 与 InputPolicy。
+- JVM 单元测试 82 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开、分割橡皮几何与状态、Shaper 状态与样式、文档设置与保存、SVG 导出（路径、颜色、变换、背景与等距图案）、64 位整数保存保真；选择几何（矩形/套索/相交路径/单个/点在多边形）、文本解析/排版/变换、键盘快捷键映射、位图对象解析与图层顺序、旧格式升级与大整数保真、矢量图解析与内嵌导出、吸附规则、Camera 与 InputPolicy。
 
 ## 设备测试
 
@@ -116,6 +116,8 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 多页 SVG（设备测试） | `svgPagesExportWritesOneFilePerPage` | 连续布局写出 ≥2 个带裁剪的 SVG；无限布局写出 1 个 |
 | 矢量 PDF | 导入纯色 SVG 后导出 PDF | 设备测试 `vectorImagesExportAsVectorPdf`：PDF 不含 `/Subtype /Image`，含内容流 |
 | SVG 路径转换 | `rnote_svg_paths` Rust 测试与设备测试 | 纯色 SVG 生成 fill 命令；渐变 SVG 返回 `fallback=true` |
+| Snap positions（单元） | `snapPositionsFollowsThePatternAndDocumentGrids` 等 | 点阵/线条/页面边距吸附正确；等距吸附点落回六边形晶格 |
+| Snap positions（设备测试） | `snapPositionsSnapTheShaper` | 开启后线起点吸附到 (10,20) 附近，关闭后保持 213 附近 |
 | 画布选项（设备测试） | `blockPinchZoomKeepsTheCameraFixed`、`respectBordersPastingStaysInsideThePage` | 阻止时捏合不改变缩放，关闭后生效；5000 单位偏移粘贴后内容仍在 595×842 页面内 |
 | 多页 PDF | 连续纵向、页高 400，在 y=900 画一笔后导出 PDF | 设备测试 `continuousLayoutExportsMultiplePdfPages`：页数 ≥ 2 |
 | 工作区文件夹 | 侧栏 → Choose folder → 选 `Documents/rnote-workspace` → 允许 | 显示 `Folder: rnote-workspace` 与两个 `.rnote` 文件；打开后 414 个对象 |

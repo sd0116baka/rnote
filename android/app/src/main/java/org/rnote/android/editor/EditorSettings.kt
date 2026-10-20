@@ -18,6 +18,7 @@ class EditorSettings(context: Context) {
             state.setEraserWidth(preferences.getFloat(KEY_ERASER_WIDTH, EditorState.ERASER_WIDTH_DEFAULT))
         }
         state.setBlockPinchZoom(preferences.getBoolean(KEY_BLOCK_PINCH_ZOOM, false))
+        state.setSnapPositions(preferences.getBoolean(KEY_SNAP_POSITIONS, false))
         state.setRespectBordersWhenPasting(preferences.getBoolean(KEY_RESPECT_BORDERS, false))
         if (preferences.contains(KEY_PEN_SOUNDS)) {
             state.setPenSoundsEnabled(preferences.getBoolean(KEY_PEN_SOUNDS, false))
@@ -49,6 +50,10 @@ class EditorSettings(context: Context) {
         val uri = preferences.getString(KEY_WORKSPACE_URI, null) ?: return null
         val name = preferences.getString(KEY_WORKSPACE_NAME, null) ?: uri
         return uri to name
+    }
+
+    fun saveSnapPositions(snap: Boolean) {
+        preferences.edit().putBoolean(KEY_SNAP_POSITIONS, snap).apply()
     }
 
     fun saveBlockPinchZoom(block: Boolean) {
@@ -113,6 +118,7 @@ class EditorSettings(context: Context) {
         const val KEY_WORKSPACE_NAME = "workspace_tree_name"
         const val KEY_PEN_SOUNDS = "pen_sounds"
         const val KEY_BLOCK_PINCH_ZOOM = "block_pinch_zoom"
+        const val KEY_SNAP_POSITIONS = "snap_positions"
         const val KEY_RESPECT_BORDERS = "respect_borders_when_pasting"
         const val KEY_PEN_SOUND_VOLUME = "pen_sound_volume"
         const val MAX_RECENT = 8

@@ -170,6 +170,7 @@ class MainActivity : ComponentActivity() {
                     onPersistPenSoundVolume = settings::savePenSoundVolume,
                     onPersistBlockPinchZoom = settings::saveBlockPinchZoom,
                     onPersistRespectBorders = settings::saveRespectBordersWhenPasting,
+                    onPersistSnapPositions = settings::saveSnapPositions,
                     onExit = {
                         state.discardRecovery()
                         finish()

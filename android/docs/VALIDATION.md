@@ -26,7 +26,7 @@
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
 - 大小：23,297,683 字节
-- SHA-256：`0208667a8fc907b8fae9c880ad3ce4a8003458c21e2c5f4483998586ae86ac59`
+- SHA-256：`9a3b4352c3d1b732c6bb8203162018f98e643f09f9f6e69654214036d8dd0780`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -37,7 +37,7 @@ cd android
 ```
 
 - `BUILD SUCCESSFUL`。
-- JVM 单元测试 76 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开、分割橡皮几何与状态、Shaper 状态与样式、文档设置与保存、SVG 导出（路径、颜色、变换、背景与等距图案）、64 位整数保存保真；选择几何（矩形/套索/相交路径/单个/点在多边形）、文本解析/排版/变换、键盘快捷键映射、位图对象解析与图层顺序、Camera 与 InputPolicy。
+- JVM 单元测试 78 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开、分割橡皮几何与状态、Shaper 状态与样式、文档设置与保存、SVG 导出（路径、颜色、变换、背景与等距图案）、64 位整数保存保真；选择几何（矩形/套索/相交路径/单个/点在多边形）、文本解析/排版/变换、键盘快捷键映射、位图对象解析与图层顺序、旧格式升级与大整数保真、Camera 与 InputPolicy。
 
 ## 设备测试
 
@@ -109,6 +109,8 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | PDF 导入（界面） | App 菜单 → Import PDF → 选择 2 页测试 PDF | 对象数 2、可绘制 2、选中 2；截图红色内容像素 270,912 |
 | PDF 导入（设备测试） | `pdfImportAddsImagePagesAndExportsThem` | 2 页导入；SVG 含 2 个 `<image>` 与 PNG data URI；撤销后回到 0 |
 | 位图互操作 | 导入后保存，交给上游 `rnote-cli test` | 通过（14,363 字节，2 个位图页） |
+| 旧格式 0.14.2 往返 | 打开 fixture 后保存，`rnote-cli test` | 通过（修复前因 u64 seed 变浮点而失败） |
+| 旧格式 0.5.13 往返 | 打开 fixture 后保存，`rnote-cli test` 并比较 SVG | test 通过；导出 SVG 与原始 fixture 大小一致（4,019,078 / 114,814 字节） |
 | Shaper 设备测试 | `shaperCommitsOneConstructionAndUndoRemovesIt`、`polygonWaitsForFinishBeforeItIsCommitted` | 一次撤销删除整个构造；多边形先等待 `finish` |
 | 界面重建保留文档 | 设备测试 `ActivityScenario.recreate()` | 文档、对象数与修订号不变；`canUndo=true` |
 | 新建确认 | 画 1 笔后点击 `New` | 显示 `Discard changes?`；`Cancel` 保留 1 笔；`Discard` 清空 |

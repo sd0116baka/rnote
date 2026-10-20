@@ -37,7 +37,7 @@
 - 打开官方 0.15 测试文件：414 个对象，410 个可绘制，4 个保留但不编辑。
 - 打开旧版文件（0.5 至 0.15），读取时自动升级格式。
 - 保存时同时写入 `android_title` 与 `ipad_title`；iPad 版可读取同一标题。
-- 保存保留 64 位整数原值（例如笔刷 seed）。上游 `rnote-cli` 能直接打开 Android 保存的文件。
+- 保存保留 64 位整数原值（例如笔刷 seed），包括 0.5–0.14 旧文件升级后的值。上游 `rnote-cli` 能直接打开 Android 保存的文件。
 
 暂不支持：矢量图（vectorimage）编辑与显示（保留原始 JSON，显示橙色占位）、笔音效。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。桌面版的标签总览、专注模式、笔音效与工作区文件夹浏览未实现；Workspace 改为最近打开的文档。导出为单页，PDF 不含背景图案。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
 
@@ -159,7 +159,7 @@ cargo build -p rnote-cli --release
 ## 测试
 
 ```sh
-./gradlew :app:testDebugUnitTest            # 76 项 JVM 单元测试
+./gradlew :app:testDebugUnitTest            # 78 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 35 项

@@ -279,13 +279,12 @@ class NoteDocument {
         if (parts[1] < 13) upgradeDocumentConfig(store)
 
         val chronology = store.optJSONArray("chrono_components") ?: JSONArray()
-        // Only current-format values are reused as-is. Older ones are upgraded
-        // below, so they are written back from the upgraded JSON.
-        val losslessComponents = if (parts[1] >= 15) {
-            losslessStore?.get("stroke_components")?.takeIf { it.isJsonArray }?.asJsonArray
-        } else {
-            null
-        }
+        // Values from the lossless tree keep every number exact. Older files
+        // are upgraded on that tree, so 64 bit values survive the rewrite.
+        val losslessComponents = losslessStore
+            ?.get("stroke_components")
+            ?.takeIf { it.isJsonArray }
+            ?.asJsonArray
         val indexed = mutableListOf<Pair<Int, Element>>()
         for (index in 0 until strokes.length()) {
             val entry = strokes.optJSONObject(index) ?: continue
@@ -295,15 +294,28 @@ class NoteDocument {
             } else {
                 JSONObject()
             }
-            val normalized = if (parts[1] < 15) upgraded(JSONObject(raw.toString())) as JSONObject
-            else JSONObject(raw.toString())
-            val source = losslessComponents
+            val losslessValue = losslessComponents
                 ?.takeIf { index < it.size() }
                 ?.get(index)
                 ?.takeIf { it.isJsonObject }
                 ?.asJsonObject
                 ?.get("value")
                 ?.takeIf { !it.isJsonNull }
+            val normalized = if (parts[1] < 15) {
+                val upgradedValue = LegacyUpgrade.upgrade(losslessValue)
+                if (upgradedValue != null) {
+                    JSONObject(upgradedValue.toString())
+                } else {
+                    upgraded(JSONObject(raw.toString())) as JSONObject
+                }
+            } else {
+                JSONObject(raw.toString())
+            }
+            val source = if (parts[1] < 15) {
+                LegacyUpgrade.upgrade(losslessValue)
+            } else {
+                losslessValue
+            }
             val layer = chronology(chrono)
             indexed.add(chrono.optInt("t", index) to Element(normalized, layer, source = source))
         }

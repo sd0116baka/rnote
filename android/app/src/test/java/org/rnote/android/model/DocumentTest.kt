@@ -98,6 +98,39 @@ class DocumentTest {
     }
 
     @Test
+    fun oldFixturesKeepTheirLargeSeedsWhenResaved() {
+        val directory = fixtureDirectory()
+        val names = listOf(
+            "v0-5-13-test.rnote",
+            "v0-6-0-test.rnote",
+            "v0-9-0-test.rnote",
+            "v0-14-2-test.rnote",
+            "v0-15-0-test.rnote",
+        )
+        for (name in names) {
+            val document = NoteDocument()
+            document.load(File(directory, name))
+            assertTrue("$name has no elements", document.elements.isNotEmpty())
+            val saved = String(org.rnote.android.model.RnoteFile.decompress(document.encode()))
+            assertTrue(
+                "$name lost its u64 seed: ${saved.take(200)}",
+                saved.contains("12126857806287394736"),
+            )
+            assertFalse("$name wrote a float seed", saved.contains("e+19") || saved.contains("E19"))
+        }
+    }
+
+    @Test
+    fun oldPenPathSegmentsAreUpgraded() {
+        val document = NoteDocument()
+        document.load(File(fixtureDirectory(), "v0-5-13-test.rnote"))
+        val saved = String(org.rnote.android.model.RnoteFile.decompress(document.encode()))
+        assertTrue("Old path segments must become lineto", saved.contains("\"lineto\""))
+        assertFalse("The old line key must be gone", saved.contains("\"line\":{"))
+        assertTrue("The transform matrix must become affine", saved.contains("\"affine\""))
+    }
+
+    @Test
     fun officialFixtureKeepsItsLargeSeedLiteral() {
         val directory = fixtureDirectory()
         val file = File(directory, "v0-15-0-test.rnote")

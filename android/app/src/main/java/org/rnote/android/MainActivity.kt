@@ -100,6 +100,8 @@ class MainActivity : ComponentActivity() {
                     },
                     onSaveDocument = { saveDocumentLauncher.launch(documentName()) },
                     onPersistInputMode = settings::saveInputMode,
+                    onPersistEraserStyle = settings::saveEraserStyle,
+                    onPersistEraserWidth = settings::saveEraserWidth,
                     onExit = {
                         state.discardRecovery()
                         finish()

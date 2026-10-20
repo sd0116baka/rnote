@@ -55,6 +55,33 @@ class NoteDocument {
         notifyChanged()
     }
 
+    /**
+     * Applies one eraser step: [leading] replaces elements in place, [removed]
+     * elements disappear and [additions] are appended. It takes no checkpoint;
+     * the caller owns the single checkpoint for the whole gesture.
+     */
+    fun applyErase(
+        leading: Map<Element, Element>,
+        removed: Collection<Element>,
+        additions: Collection<Element>,
+    ) {
+        if (leading.isEmpty() && removed.isEmpty() && additions.isEmpty()) return
+        val removedSet = removed.toHashSet()
+        val next = ArrayList<Element>(elementList.size + additions.size)
+        for (element in elementList) {
+            val replacement = leading[element]
+            when {
+                replacement != null -> next.add(replacement)
+                element in removedSet -> Unit
+                else -> next.add(element)
+            }
+        }
+        next.addAll(additions)
+        elementList.clear()
+        elementList.addAll(next)
+        notifyChanged()
+    }
+
     fun undo(): Boolean {
         val state = undoStates.removeLastOrNull() ?: return false
         redoStates.addLast(historySnapshot())

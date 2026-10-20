@@ -105,6 +105,79 @@ class EditorStateTest {
     }
 
     @Test
+    fun splitEraserKeepsTheRemainingPartsAndUsesOneCheckpoint() {
+        val state = EditorState()
+        state.setEraserStyle(EraserStyle.SPLIT_COLLIDING_STROKES)
+        state.addStroke(points(0f to 0f, 25f to 0f, 50f to 0f, 75f to 0f, 100f to 0f, 125f to 0f))
+        assertEquals(1, state.document.elements.size)
+
+        state.beginEraseGesture()
+        assertTrue(state.eraseAt(50f, 0f, state.eraserTolerance()))
+        state.endEraseGesture()
+
+        assertEquals("The covered part must split the stroke", 2, state.document.elements.size)
+        val bounds = state.document.elements.map { it.bounds }.sortedBy { it.minX }
+        assertEquals("Nothing stays inside the covered part", 25f, bounds[0].maxX, 1f)
+        assertEquals(75f, bounds[1].minX, 1f)
+        assertTrue("Split strokes stay editable", state.document.elements.all { it.supported })
+
+        // One undo restores the single stroke, not one piece.
+        assertTrue(state.undo())
+        assertEquals(1, state.document.elements.size)
+    }
+
+    @Test
+    fun splitEraserStillTrashesShapesAndKeepsPreservedObjects() {
+        val state = EditorState()
+        state.setEraserStyle(EraserStyle.SPLIT_COLLIDING_STROKES)
+        val shape = JSONObject().put(
+            "shapestroke",
+            JSONObject()
+                .put(
+                    "shape",
+                    JSONObject().put(
+                        "rect",
+                        JSONObject()
+                            .put("cuboid", JSONObject().put("half_extents", JSONArray().put(50).put(30)))
+                            .put("affine", JSONArray().put(1).put(0).put(0).put(1).put(200).put(200)),
+                    ),
+                )
+                .put("style", JSONObject().put("smooth", JSONObject().put("stroke_width", 3))),
+        )
+        state.document.add(Element(shape))
+        state.document.add(
+            Element(
+                JSONObject().put(
+                    "textstroke",
+                    JSONObject().put("text", "preserved")
+                        .put("affine", JSONArray().put(1).put(0).put(0).put(1).put(400).put(400)),
+                ),
+            ),
+        )
+        assertEquals(2, state.document.elements.size)
+
+        state.beginEraseGesture()
+        assertTrue("A shape is trashed in split mode too", state.eraseAt(200f, 200f, 6f))
+        assertFalse("Preserved objects are never erased", state.eraseAt(450f, 420f, 6f))
+        state.endEraseGesture()
+
+        assertEquals(1, state.document.elements.size)
+        assertEquals("textstroke", state.document.elements[0].kind)
+    }
+
+    @Test
+    fun eraserWidthIsClampedAndDrivesTheTolerance() {
+        val state = EditorState()
+        assertEquals(EditorState.ERASER_WIDTH_DEFAULT, state.eraserWidth, 0.001f)
+        assertEquals(EditorState.ERASER_WIDTH_DEFAULT / 2f, state.eraserTolerance(), 0.001f)
+
+        state.setEraserWidth(0f)
+        assertEquals(EditorState.ERASER_WIDTH_MIN, state.eraserWidth, 0.001f)
+        state.setEraserWidth(1000f)
+        assertEquals(EditorState.ERASER_WIDTH_MAX, state.eraserWidth, 0.001f)
+    }
+
+    @Test
     fun eraserKeepsPreservedUnsupportedObjects() {
         val state = EditorState()
         val text = JSONObject().put(

@@ -7,6 +7,7 @@ import org.rnote.android.MainActivity
 import org.rnote.android.core.NativeCore
 import org.rnote.android.editor.EditorSettings
 import org.rnote.android.editor.EditorState
+import org.rnote.android.editor.EraserStyle
 import org.rnote.android.editor.InputMode
 import org.rnote.android.editor.Tool
 import org.rnote.android.model.InkPoint
@@ -84,6 +85,12 @@ object EditorAutomation {
             }
             "state" -> Unit
             "tool" -> state.setTool(tool(command.optString("name")))
+            "setEraserStyle" -> state.setEraserStyle(eraserStyle(command.optString("name")))
+            "setEraserWidth" -> {
+                val width = command.optDouble("width", Double.NaN).toFloat()
+                if (width.isNaN()) throw RnoteError("The eraser width is required.")
+                state.setEraserWidth(width)
+            }
             "setInputMode" -> {
                 val mode = inputMode(command.optString("mode"))
                 state.setInputMode(mode)
@@ -133,7 +140,11 @@ object EditorAutomation {
         val x = command.optDouble("x", Double.NaN).toFloat()
         val y = command.optDouble("y", Double.NaN).toFloat()
         if (x.isNaN() || y.isNaN()) throw RnoteError("Erase needs x and y.")
-        val tolerance = command.optDouble("tolerance", 6.0).toFloat()
+        val tolerance = if (command.has("tolerance")) {
+            command.optDouble("tolerance", 6.0).toFloat()
+        } else {
+            state.eraserTolerance()
+        }
         state.beginEraseGesture()
         try {
             state.eraseAt(x, y, tolerance)
@@ -164,6 +175,9 @@ object EditorAutomation {
         else -> throw RnoteError("Unknown tool: $name")
     }
 
+    private fun eraserStyle(name: String): EraserStyle =
+        EraserStyle.fromKey(name) ?: throw RnoteError("Unknown eraser style: $name")
+
     private fun inputMode(name: String): InputMode {
         val key = name.filter(Char::isLetterOrDigit).uppercase()
         return when (key) {
@@ -187,6 +201,8 @@ object EditorAutomation {
             .put("zoom", (zoom ?: 1f).toDouble())
             .put("documentRevision", state.document.revision)
             .put("dirty", state.document.dirty)
+            .put("eraserStyle", state.eraserStyle.key)
+            .put("eraserWidth", state.eraserWidth.toDouble())
             .put("nativeCoreAvailable", NativeCore.isAvailable())
             .put("nativeCoreVersion", NativeCore.version())
     }

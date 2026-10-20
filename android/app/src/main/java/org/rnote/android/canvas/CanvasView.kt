@@ -43,7 +43,9 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     private val placeholderFillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val placeholderStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val placeholderTextPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val eraserCursorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    private var eraserTip: FloatArray? = null
     private var gesture = Gesture.NONE
     private var activePointerId = -1
     private var activeKind = PointerKind.OTHER
@@ -71,6 +73,9 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         placeholderStrokePaint.style = Paint.Style.STROKE
         placeholderStrokePaint.color = 0xFFFFA500.toInt()
         placeholderTextPaint.color = 0xFFE07B00.toInt()
+        eraserCursorPaint.style = Paint.Style.STROKE
+        eraserCursorPaint.strokeWidth = 2f
+        eraserCursorPaint.color = 0x99000000.toInt()
     }
 
     // ---------------------------------------------------------------- lifecycle
@@ -166,6 +171,15 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         val visible = visibleWorldBounds()
         drawPage(canvas, document, visible)
         drawElements(canvas, document, visible)
+        drawEraserCursor(canvas)
+    }
+
+    /** Desktop-style eraser tip outline at the pointer. */
+    private fun drawEraserCursor(canvas: Canvas) {
+        val tip = eraserTip ?: return
+        if (state.tool != Tool.ERASER) return
+        val radius = max(1f, state.eraserWidth / 2f) * camera.zoom * camera.density
+        canvas.drawCircle(tip[0], tip[1], radius, eraserCursorPaint)
     }
 
     private fun drawPage(canvas: Canvas, document: NoteDocument, visible: Bounds) {
@@ -305,6 +319,15 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
+            MotionEvent.ACTION_HOVER_MOVE -> {
+                eraserTip = if (state.tool == Tool.ERASER) {
+                    floatArrayOf(event.x, event.y)
+                } else {
+                    null
+                }
+                invalidate()
+                return true
+            }
             MotionEvent.ACTION_DOWN -> startGesture(event)
             MotionEvent.ACTION_POINTER_DOWN -> pointerDown(event)
             MotionEvent.ACTION_MOVE -> moveGesture(event)
@@ -352,6 +375,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
 
     private fun beginErase(event: MotionEvent, index: Int) {
         gesture = Gesture.ERASE
+        eraserTip = floatArrayOf(event.getX(index), event.getY(index))
         state.beginEraseGesture()
         eraseAt(event.getX(index), event.getY(index))
     }
@@ -388,7 +412,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
             }
             Gesture.ERASE -> {
                 val index = event.findPointerIndex(activePointerId)
-                if (index >= 0) eraseAt(event.getX(index), event.getY(index))
+                if (index >= 0) {
+                    eraserTip = floatArrayOf(event.getX(index), event.getY(index))
+                    eraseAt(event.getX(index), event.getY(index))
+                }
             }
             Gesture.NAVIGATE -> {
                 val center = navigationCenter(event)
@@ -501,7 +528,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
 
     private fun eraseAt(xPx: Float, yPx: Float) {
         val world = camera.screenToWorld(xPx, yPx)
-        state.eraseAt(world[0], world[1], max(state.inkWidth / 2f, ERASER_MIN_TOLERANCE))
+        state.eraseAt(world[0], world[1], state.eraserTolerance())
     }
 
     private fun rebaseNavigation(event: MotionEvent) {
@@ -568,7 +595,6 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         private const val FIT_MARGIN_DP = 50f
         private const val MIN_SAMPLE_DISTANCE = 0.15f
         private const val FINGER_PRESSURE = 0.5f
-        private const val ERASER_MIN_TOLERANCE = 4f
         private const val DOT_RADIUS = 0.8f
     }
 }

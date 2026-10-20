@@ -339,6 +339,45 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun splitEraserCutsTheStrokeAndOneUndoRestoresIt() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 150f to 100f, 200f to 100f, 250f to 100f, 300f to 100f, 350f to 100f))
+        assertEquals(1, elementCount())
+
+        val style = runCommand(
+            JSONObject().put("type", "setEraserStyle").put("name", "split"),
+        )
+        assertEquals("split_colliding_strokes", style.getString("eraserStyle"))
+
+        val erased = runCommand(
+            JSONObject().put("type", "erase").put("x", 225).put("y", 100),
+        )
+        assertTrue(erased.optString("error", "no error"), erased.getBoolean("ok"))
+        assertEquals("The covered part must split the stroke", 2, elementCount())
+
+        runCommand(JSONObject().put("type", "undo"))
+        assertEquals("One undo must restore the whole stroke", 1, elementCount())
+    }
+
+    @Test
+    fun eraserStyleAndWidthSurviveRecreation() {
+        launchEditor()
+        val defaults = runCommand(JSONObject().put("type", "state"))
+        assertEquals("trash_colliding_strokes", defaults.getString("eraserStyle"))
+        assertEquals(12.0, defaults.getDouble("eraserWidth"), 0.001)
+
+        runCommand(JSONObject().put("type", "setEraserStyle").put("name", "split"))
+        runCommand(JSONObject().put("type", "setEraserWidth").put("width", 30))
+
+        scenario.recreate()
+        refreshEditor()
+
+        val after = runCommand(JSONObject().put("type", "state"))
+        assertEquals("split_colliding_strokes", after.getString("eraserStyle"))
+        assertEquals(30.0, after.getDouble("eraserWidth"), 0.001)
+    }
+
+    @Test
     fun eraserRemovesStrokesAndUndoRestoresThem() {
         launchEditor()
         runCommand(strokeCommand(100f to 100f, 300f to 100f))

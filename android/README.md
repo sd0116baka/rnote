@@ -11,7 +11,9 @@
 ## 功能
 
 - 新建、打开、保存 `.rnote` 文件，使用系统文件选择器（SAF）。
-- 笔、标记笔、橡皮；橡皮按整笔删除。橡皮只删除可绘制的笔迹和形状；暂不支持的对象不会被误删。
+- 笔、标记笔、橡皮。橡皮有整笔删除（默认）和分割（Split strokes）两种模式，与桌面版一致；分割只去掉被覆盖的部分并保留其余笔迹。
+- 橡皮有独立宽度，默认 12，与桌面版 `EraserConfig` 默认值一致。选中橡皮时在右侧面板调整。
+- 形状笔迹在两种橡皮模式下都整笔删除；暂不支持的对象不会被误删。
 - 撤销、重做，最多 99 步；平移、缩放和切换工具不写入历史。
 - 旋转、分屏和窗口尺寸变化时保留当前文档、视图位置与撤销历史。
 - 有未保存改动时按返回键先询问；确认后才离开应用。
@@ -93,7 +95,7 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | --- | --- | --- |
 | `new` | — | 新建空文档 |
 | `stroke` | `points`: `[[x,y],...]`，可选 `pressure` | 追加一条世界坐标笔迹 |
-| `erase` | `x`, `y`，可选 `tolerance` | 删除触点下的整条笔迹 |
+| `erase` | `x`, `y`，可选 `tolerance` | 按当前橡皮模式擦除；省略 `tolerance` 时使用橡皮宽度的一半 |
 | `undo` / `redo` | — | 撤销 / 重做 |
 | `pan` | `dx`, `dy`（屏幕像素） | 平移视图 |
 | `zoom` | `factor`，可选 `x`, `y` | 以指定屏幕点缩放 |
@@ -102,20 +104,22 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `state` | — | 只返回状态 |
 | `tool` | `name`: `pen` / `marker` / `eraser` / `hand` | 切换工具 |
 | `setInputMode` | `mode`: `finger_pan` / `finger_and_pencil` | 切换输入模式并保存 |
+| `setEraserStyle` | `name`: `trash` / `split` | 切换橡皮模式 |
+| `setEraserWidth` | `width`: 1–500 | 设置橡皮宽度 |
 
 `new` 与 `open` 和界面按钮一样，会清理绘制缓存并重新适配视图。
 
-结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`tool`、`inputMode`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
+结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
 
 限制：应用必须在前台。进程被杀后，先执行 `am start` 再发命令；系统会阻止后台启动界面。打开较大的文件需要等待解析完成，再读取状态文件。
 
 ## 测试
 
 ```sh
-./gradlew :app:testDebugUnitTest            # 30 项 JVM 单元测试
+./gradlew :app:testDebugUnitTest            # 38 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 19 项
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 21 项
 ```
 
 有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。

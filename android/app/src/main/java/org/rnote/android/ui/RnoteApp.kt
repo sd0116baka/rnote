@@ -40,6 +40,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.compose.BackHandler
 import org.rnote.android.canvas.CanvasView
 import org.rnote.android.editor.EditorState
+import org.rnote.android.editor.EraserStyle
 import org.rnote.android.editor.InputMode
 import org.rnote.android.editor.Tool
 import java.util.Locale
@@ -57,6 +58,9 @@ private val InkColors = listOf(
 
 private val WidthPresets = listOf(2f, 8f, 16f)
 
+/** Slider range for the eraser width. The state still allows up to 500. */
+private const val ERASER_SLIDER_MAX = 100f
+
 /** Immutable view of the editor that changes when [EditorState.revision] changes. */
 private data class EditorSnapshot(
     val revision: Long,
@@ -66,6 +70,8 @@ private data class EditorSnapshot(
     val inkColor: Int,
     val inkWidth: Float,
     val inputMode: InputMode,
+    val eraserStyle: EraserStyle,
+    val eraserWidth: Float,
     val canUndo: Boolean,
     val canRedo: Boolean,
 )
@@ -77,6 +83,8 @@ fun RnoteApp(
     onOpenDocument: () -> Unit,
     onSaveDocument: () -> Unit,
     onPersistInputMode: (InputMode) -> Unit,
+    onPersistEraserStyle: (EraserStyle) -> Unit,
+    onPersistEraserWidth: (Float) -> Unit,
     onExit: () -> Unit,
 ) {
     var revision by remember(state) { mutableLongStateOf(state.revision) }
@@ -99,6 +107,8 @@ fun RnoteApp(
         inkColor = state.inkColor,
         inkWidth = state.inkWidth,
         inputMode = state.inputMode,
+        eraserStyle = state.eraserStyle,
+        eraserWidth = state.eraserWidth,
         canUndo = state.canUndo,
         canRedo = state.canRedo,
     )
@@ -143,6 +153,10 @@ fun RnoteApp(
                     snapshot = snapshot,
                     onWidth = state::setInkWidth,
                     onColor = state::setInkColor,
+                    onEraserWidth = { width ->
+                        state.setEraserWidth(width)
+                        onPersistEraserWidth(width)
+                    },
                     modifier = Modifier.width(168.dp).fillMaxHeight(),
                 )
             }
@@ -159,9 +173,14 @@ fun RnoteApp(
     if (showSettings) {
         SettingsDialog(
             inputMode = snapshot.inputMode,
-            onSelect = { mode ->
+            eraserStyle = snapshot.eraserStyle,
+            onSelectInputMode = { mode ->
                 state.setInputMode(mode)
                 onPersistInputMode(mode)
+            },
+            onSelectEraserStyle = { style ->
+                state.setEraserStyle(style)
+                onPersistEraserStyle(style)
             },
             onClose = { showSettings = false },
         )
@@ -237,6 +256,7 @@ private fun ParameterPanel(
     snapshot: EditorSnapshot,
     onWidth: (Float) -> Unit,
     onColor: (Int) -> Unit,
+    onEraserWidth: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -244,6 +264,19 @@ private fun ParameterPanel(
             modifier = Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (snapshot.tool == Tool.ERASER) {
+                // The desktop eraser has its own width, separate from the pen.
+                Text("Eraser width", style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    value = snapshot.eraserWidth.coerceIn(
+                        EditorState.ERASER_WIDTH_MIN,
+                        ERASER_SLIDER_MAX,
+                    ),
+                    onValueChange = onEraserWidth,
+                    valueRange = EditorState.ERASER_WIDTH_MIN..ERASER_SLIDER_MAX,
+                )
+                Text(String.format(Locale.US, "%.0f", snapshot.eraserWidth))
+            } else {
             Text("Width", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (width in WidthPresets) {
@@ -295,6 +328,7 @@ private fun ParameterPanel(
                     }
                 }
             }
+            }
             Spacer(modifier = Modifier.weight(1f))
         }
     }
@@ -333,30 +367,58 @@ private fun EditorToolbar(
 @Composable
 private fun SettingsDialog(
     inputMode: InputMode,
-    onSelect: (InputMode) -> Unit,
+    eraserStyle: EraserStyle,
+    onSelectInputMode: (InputMode) -> Unit,
+    onSelectEraserStyle: (EraserStyle) -> Unit,
     onClose: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Input") },
+        title = { Text("Settings") },
         text = {
             Column {
+                Text("Input", style = MaterialTheme.typography.labelLarge)
                 for (mode in InputMode.entries) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelect(mode) }
+                            .clickable { onSelectInputMode(mode) }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = inputMode == mode, onClick = { onSelect(mode) })
+                        RadioButton(
+                            selected = inputMode == mode,
+                            onClick = { onSelectInputMode(mode) },
+                        )
                         Text(inputModeLabel(mode))
+                    }
+                }
+                Spacer(modifier = Modifier.size(12.dp))
+                Text("Eraser", style = MaterialTheme.typography.labelLarge)
+                for (style in EraserStyle.entries) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectEraserStyle(style) }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = eraserStyle == style,
+                            onClick = { onSelectEraserStyle(style) },
+                        )
+                        Text(eraserStyleLabel(style))
                     }
                 }
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
     )
+}
+
+private fun eraserStyleLabel(style: EraserStyle): String = when (style) {
+    EraserStyle.TRASH_COLLIDING_STROKES -> "Trash strokes"
+    EraserStyle.SPLIT_COLLIDING_STROKES -> "Split strokes"
 }
 
 private fun toolLabel(tool: Tool): String = when (tool) {

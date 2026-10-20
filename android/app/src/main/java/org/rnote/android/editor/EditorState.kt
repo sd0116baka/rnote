@@ -5,8 +5,10 @@ import org.json.JSONObject
 import org.rnote.android.core.NativeCore
 import org.rnote.android.model.Element
 import org.rnote.android.model.InkPoint
+import org.rnote.android.model.Bounds
 import org.rnote.android.model.NoteDocument
 import org.rnote.android.model.RnoteFile
+import org.rnote.android.model.StrokeSplit
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -19,6 +21,11 @@ import java.io.OutputStream
 class EditorState {
     companion object {
         const val AUTOSAVE_FILE_NAME = "autosave.rnote"
+        const val ERASER_WIDTH_MIN = 1f
+        const val ERASER_WIDTH_MAX = 500f
+
+        /** Upstream `EraserConfig::WIDTH_DEFAULT`. */
+        const val ERASER_WIDTH_DEFAULT = 12f
     }
 
     var document: NoteDocument = NoteDocument()
@@ -44,6 +51,10 @@ class EditorState {
     var pressureCurve: String = "linear"
         private set
     var inputMode: InputMode = InputMode.FINGER_PAN_PENCIL_DRAW
+        private set
+    var eraserStyle: EraserStyle = EraserStyle.TRASH_COLLIDING_STROKES
+        private set
+    var eraserWidth: Float = ERASER_WIDTH_DEFAULT
         private set
     var revision: Long = 0
         private set
@@ -248,21 +259,74 @@ class EditorState {
         return element
     }
 
+    fun setEraserStyle(style: EraserStyle) {
+        eraserStyle = style
+        notifyChanged()
+    }
+
+    fun setEraserWidth(width: Float) {
+        eraserWidth = width.coerceIn(ERASER_WIDTH_MIN, ERASER_WIDTH_MAX)
+        notifyChanged()
+    }
+
+    /** Half width of the eraser tip, the distance the hit test uses. */
+    fun eraserTolerance(): Float = maxOf(eraserWidth, ERASER_WIDTH_MIN) / 2f
+
     fun beginEraseGesture() {
         eraseCheckpointed = false
     }
 
-    /** Removes every stroke under the pointer. One checkpoint per gesture. */
+    /**
+     * Erases under the pointer. One checkpoint per gesture.
+     *
+     * `TRASH_COLLIDING_STROKES` removes whole strokes. `SPLIT_COLLIDING_STROKES`
+     * removes only the covered parts of brush strokes and keeps the rest, like
+     * the desktop app. Shape strokes are trashed in both modes, and preserved
+     * object kinds are never touched.
+     */
     fun eraseAt(x: Float, y: Float, tolerance: Float): Boolean {
         // Unsupported objects are only preserved; erasing them would delete data
         // that Android cannot show.
         val hits = document.elements.filter { it.supported && it.hit(x, y, tolerance) }
         if (hits.isEmpty()) return false
+        if (eraserStyle == EraserStyle.SPLIT_COLLIDING_STROKES) {
+            return splitErase(hits, x, y)
+        }
         if (!eraseCheckpointed) {
             document.checkpoint()
             eraseCheckpointed = true
         }
         document.removeAll(hits, checkpoint = false)
+        return true
+    }
+
+    private fun splitErase(hits: List<Element>, x: Float, y: Float): Boolean {
+        val half = eraserTolerance()
+        val bounds = Bounds(x - half, y - half, x + half, y + half)
+        val leading = mutableMapOf<Element, Element>()
+        val removed = mutableListOf<Element>()
+        val additions = mutableListOf<Element>()
+        for (element in hits) {
+            if (element.kind != "brushstroke") {
+                // Upstream trashes colliding shape strokes in both eraser modes.
+                removed.add(element)
+                continue
+            }
+            val result = StrokeSplit.split(element.raw, bounds, element.strokeWidth) ?: continue
+            val next = result.leading
+            if (next != null) {
+                leading[element] = Element(next, element.layer)
+            } else {
+                removed.add(element)
+            }
+            for (piece in result.pieces) additions.add(Element(piece, element.layer))
+        }
+        if (leading.isEmpty() && removed.isEmpty() && additions.isEmpty()) return false
+        if (!eraseCheckpointed) {
+            document.checkpoint()
+            eraseCheckpointed = true
+        }
+        document.applyErase(leading, removed, additions)
         return true
     }
 

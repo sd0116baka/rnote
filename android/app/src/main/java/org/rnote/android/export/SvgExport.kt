@@ -27,6 +27,7 @@ object SvgExport {
         compose: (String) -> JSONObject? = NativeCore::compose,
         imageEncoder: ((Element) -> String?)? = null,
         vectorEncoder: ((Element) -> String?)? = null,
+        clipToBounds: Boolean = false,
     ): String {
         val bounds = documentBounds
         val width = max(1f, bounds.width)
@@ -71,6 +72,20 @@ object SvgExport {
                 ),
             )
         }
+        if (clipToBounds) {
+            builder.append(
+                String.format(
+                    Locale.US,
+                    "<clipPath id=\"rnote-page-clip\"><rect x=\"%.4f\" y=\"%.4f\" " +
+                        "width=\"%.4f\" height=\"%.4f\"/></clipPath>\n" +
+                        "<g clip-path=\"url(#rnote-page-clip)\">\n",
+                    bounds.minX,
+                    bounds.minY,
+                    width,
+                    height,
+                ),
+            )
+        }
         for (element in elements) {
             if (element.kind == "textstroke") {
                 appendText(builder, element)
@@ -87,6 +102,7 @@ object SvgExport {
             val displayList = compose(element.payload()) ?: continue
             appendCommands(builder, displayList)
         }
+        if (clipToBounds) builder.append("</g>\n")
         builder.append("</svg>\n")
         return builder.toString()
     }

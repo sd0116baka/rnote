@@ -220,6 +220,10 @@ object EditorAutomation {
                 if (!file.isFile) throw RnoteError("The PDF does not exist.")
                 activity.importPdfFromFile(file)
             }
+            "exportSvgPages" -> {
+                val directory = allowedFile(activity, command.optString("path"))
+                activity.exportSvgPagesToDirectory(directory)
+            }
             "export" -> {
                 val file = allowedFile(activity, command.optString("path"))
                 val format = command.optString("format").ifBlank { "svg" }

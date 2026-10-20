@@ -27,7 +27,7 @@
 - 位图对象（bitmapimage）显示、选择与导出；SVG 内嵌为 PNG，PDF 直接绘制。
 - 文本工具：点击画布输入文本。支持字号、粗体、斜体、对齐；文本可被选择、移动、缩放、旋转、删除，并导出到 SVG 与 PDF。
 - 选择工具：矩形、套索、逐个、相交路径四种模式。拖动选区移动，拖动角点缩放，拖动顶部手柄旋转；可删除、复制、粘贴。
-- 导出 SVG 与 PDF（矢量）。SVG 单页，含背景颜色与图案；PDF 含背景颜色，连续纵向布局按页高拆分为多页。
+- 导出 SVG 与 PDF（矢量）。SVG 含背景颜色与图案，可用 `Export SVG pages` 按页写入文件夹；PDF 含背景颜色，连续纵向布局按页高拆分为多页。
 - 文档设置：布局（无限 / 固定尺寸 / 连续纵向 / 半无限）、背景颜色、图案（无 / 横线 / 网格 / 点阵 / 等距网格 / 等距点阵）、页面边框与页面尺寸。改动随文件保存。
 - 形状笔迹在两种橡皮模式下都整笔删除；暂不支持的对象不会被误删。
 - 撤销、重做，最多 99 步；平移、缩放和切换工具不写入历史。
@@ -44,7 +44,7 @@
 - 上游 `rnote-compose` 与 `resvg` 在 Android 侧以 Rust 静态库构建；SVG 光栅化不经过 Java 解析器。
 - 保存保留 64 位整数原值（例如笔刷 seed），包括 0.5–0.14 旧文件升级后的值。上游 `rnote-cli` 能直接打开 Android 保存的文件。
 
-暂不支持：文字与矢量图的原生编辑（文本可编辑，矢量图仅显示/变换/删除）。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。SVG 导出为单页，PDF 不含背景图案；含渐变或滤镜的 SVG 在 PDF 中回退为位图。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
+暂不支持：文字与矢量图的原生编辑（文本可编辑，矢量图仅显示/变换/删除）。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。PDF 不含背景图案；含渐变或滤镜的 SVG 在 PDF 中回退为位图。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
 
 ## 输入模式
 
@@ -131,6 +131,7 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `setFillColor` | `color`: ARGB 整数 | 设置填充色 |
 | `setDocument` | `layout`, `pattern`, `background`, `patternColor`, `showBorders`, `pageWidth`, `pageHeight`, `dpi` | 修改文档设置 |
 | `export` | `format`: `svg` / `pdf`, `path` | 导出到应用目录内的文件 |
+| `exportSvgPages` | `path` | 按页导出 SVG 到应用目录内的文件夹 |
 | `importPdf` | `path` | 导入 PDF，逐页生成位图对象 |
 | `importSvg` | `path` | 导入 SVG，生成矢量图对象 |
 | `setPenSounds` | `enabled`, 可选 `volume`: 0–1 | 开关笔音效并保存 |
@@ -170,7 +171,7 @@ cargo build -p rnote-cli --release
 ./gradlew :app:testDebugUnitTest            # 80 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 42 项
+adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 45 项
 ```
 
 有真机同时连接时，不要直接运行 `connectedDebugAndroidTest`，它会安装到所有设备。本文档使用上面的 `am instrument` 方式指定模拟器。

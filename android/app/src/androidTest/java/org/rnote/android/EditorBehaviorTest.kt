@@ -762,6 +762,41 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun svgPagesExportWritesOneFilePerPage() {
+        launchEditor()
+        runCommand(
+            JSONObject().put("type", "setDocument").put("layout", "continuous_vertical")
+                .put("pageWidth", 595.0).put("pageHeight", 400.0),
+        )
+        runCommand(strokeCommand(100f to 900f, 300f to 950f))
+        val directory = File(instrumentation.targetContext.filesDir, "svg-pages")
+        directory.deleteRecursively()
+        val result = runCommand(
+            JSONObject().put("type", "exportSvgPages").put("path", directory.absolutePath),
+        )
+        assertTrue(result.optString("error", "no error"), result.getBoolean("ok"))
+        val pages = directory.listFiles { file -> file.extension == "svg" }?.sortedBy { it.name }
+            ?: emptyList()
+        assertTrue("One SVG per page, got ${pages.size}", pages.size >= 2)
+        for (page in pages) {
+            val text = page.readText()
+            assertTrue(text.startsWith("<?xml"))
+            assertTrue(text.contains("<svg"))
+            assertTrue("The page content is clipped", text.contains("rnote-page-clip"))
+        }
+
+        runCommand(JSONObject().put("type", "setDocument").put("layout", "infinite"))
+        val singleDirectory = File(instrumentation.targetContext.filesDir, "svg-single")
+        singleDirectory.deleteRecursively()
+        runCommand(
+            JSONObject().put("type", "exportSvgPages")
+                .put("path", singleDirectory.absolutePath),
+        )
+        val single = singleDirectory.listFiles { file -> file.extension == "svg" } ?: emptyArray()
+        assertEquals(1, single.size)
+    }
+
+    @Test
     fun vectorImagesExportAsVectorPdf() {
         launchEditor()
         val svgFile = File(instrumentation.targetContext.filesDir, "vector-pdf.svg")

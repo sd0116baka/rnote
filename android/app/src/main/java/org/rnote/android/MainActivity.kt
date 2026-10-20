@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var importPdfLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var importSvgLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var workspaceFolderLauncher: ActivityResultLauncher<Uri?>
+    private lateinit var exportSvgPagesLauncher: ActivityResultLauncher<Uri?>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -107,6 +108,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+        exportSvgPagesLauncher = registerForActivityResult(
+            ActivityResultContracts.OpenDocumentTree(),
+        ) { uri -> uri?.let { exportSvgPagesToTree(it) } }
         workspaceFolderLauncher = registerForActivityResult(
             ActivityResultContracts.OpenDocumentTree(),
         ) { uri -> uri?.let { saveWorkspaceFolder(it) } }
@@ -157,6 +161,7 @@ class MainActivity : ComponentActivity() {
                     onSaveDocument = { saveDocumentLauncher.launch(documentName()) },
                     onPersistInputMode = settings::saveInputMode,
                     onExportDocument = ::exportDocument,
+                    onExportSvgPages = ::chooseSvgPagesExport,
                     onImportPdf = ::choosePdfToImport,
                     onImportSvg = ::chooseSvgToImport,
                     onPersistEraserStyle = settings::saveEraserStyle,
@@ -179,6 +184,54 @@ class MainActivity : ComponentActivity() {
     val tabCount: Int get() = editorModel.tabCount
     fun tabTitles(): List<String> = editorModel.titles()
     val activeTab: Int get() = editorModel.activeIndex
+
+    /** Lets the user choose a folder for the multi-page SVG export. */
+    fun chooseSvgPagesExport() {
+        exportSvgPagesLauncher.launch(null)
+    }
+
+    /** Writes one SVG per page into a directory the caller owns. */
+    fun exportSvgPagesToDirectory(directory: File): Int {
+        val copy = org.rnote.android.model.NoteDocument()
+        copy.decode(state.document.encode())
+        val pages = ExportService.svgPages(copy)
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw RnoteError("Could not create the export folder.")
+        }
+        for ((name, bytes) in pages) {
+            File(directory, name).writeBytes(bytes)
+        }
+        return pages.size
+    }
+
+    private fun exportSvgPagesToTree(treeUri: Uri) {
+        val snapshot = state.document.encode()
+        Thread {
+            try {
+                val copy = org.rnote.android.model.NoteDocument()
+                copy.decode(snapshot)
+                val pages = ExportService.svgPages(copy)
+                val treeId = DocumentsContract.getTreeDocumentId(treeUri)
+                val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeId)
+                for ((name, bytes) in pages) {
+                    val documentUri = DocumentsContract.createDocument(
+                        contentResolver,
+                        parent,
+                        "image/svg+xml",
+                        name,
+                    ) ?: throw RnoteError("Could not create $name.")
+                    contentResolver.openOutputStream(documentUri)?.use { it.write(bytes) }
+                        ?: throw RnoteError("Could not write $name.")
+                }
+                runOnUiThread {
+                    Toast.makeText(this, "Exported ${pages.size} SVG page(s)", Toast.LENGTH_SHORT)
+                        .show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread { showError(error) }
+            }
+        }.start()
+    }
 
     /** Lets the user choose the workspace folder for the file browser. */
     fun chooseWorkspaceFolder() {

@@ -26,7 +26,7 @@
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
 - 大小：23,297,683 字节
-- SHA-256：`13f0e9fd167fe24b9e2bd4cb6b8af775239ce5b2d0e4388b0b4a96b79a46318e`
+- SHA-256：`08b2c205c261f5ce09e627e40efcfe8e27d2b153b7426a127ec309ed63024e39`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -102,6 +102,10 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 标签页设备测试 | `tabsKeepIndependentDocuments` | 新建/切换/关闭后各标签对象数保持独立 |
 | 键盘（注入） | `input keycombination 113 54` 发送 Ctrl+Z；Ctrl+T、Ctrl+4、Ctrl+B | 对象数 1→0；新建标签 2；工具切到 ERASER；`textBold=true` |
 | 键盘映射（单元） | `ShortcutsTest` | Ctrl 组合键与 Delete/Esc 映射正确 |
+| 桌面布局 | uiautomator 层级与截图 | 顶栏 `Save`；标签栏；顶部 `Ink` / `Fill` 取色条；右侧 Brush 页（Width 2/8/16）；底部六个笔按钮与 Undo/Redo |
+| 左侧侧栏 | 点顶栏菜单按钮 | Workspace/Settings 两个页签；Workspace 显示 `Open`、`New tab`、`Recent documents` |
+| 设置页 | 切到 Settings | 显示 `Input`、`Eraser`（Trash/Split）、`Document`（Infinite/Fixed size）、`Background`、`Pattern` 等 |
+| 叠加层下绘制 | 关闭侧栏后手指画一笔 | 对象数 1；画布中部为空、笔迹像素存在 |
 | Shaper 设备测试 | `shaperCommitsOneConstructionAndUndoRemovesIt`、`polygonWaitsForFinishBeforeItIsCommitted` | 一次撤销删除整个构造；多边形先等待 `finish` |
 | 界面重建保留文档 | 设备测试 `ActivityScenario.recreate()` | 文档、对象数与修订号不变；`canUndo=true` |
 | 新建确认 | 画 1 笔后点击 `New` | 显示 `Discard changes?`；`Cancel` 保留 1 笔；`Discard` 清空 |

@@ -75,6 +75,14 @@ class MainActivity : ComponentActivity() {
                     val stream = contentResolver.openInputStream(uri)
                         ?: throw RnoteError("Could not open the document.")
                     stream.use { state.open(it, displayName(uri)) }
+                    runCatching {
+                        contentResolver.takePersistableUriPermission(
+                            uri,
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                    }
+                    displayName(uri)?.let { settings.saveRecent(uri.toString(), it) }
+                    tabsVersion.intValue++
                     canvasView?.fitContent()
                 } catch (error: Exception) {
                     showError(error)
@@ -109,6 +117,8 @@ class MainActivity : ComponentActivity() {
                     state = state,
                     tabStates = editorModel.states(),
                     activeTab = editorModel.activeIndex,
+                    recentDocuments = settings.recentDocuments(),
+                    onOpenRecent = ::openRecentDocument,
                     onNewTab = ::openNewTab,
                     onSelectTab = ::selectTab,
                     onCloseTab = ::closeTab,
@@ -144,6 +154,21 @@ class MainActivity : ComponentActivity() {
     val tabCount: Int get() = editorModel.tabCount
     fun tabTitles(): List<String> = editorModel.titles()
     val activeTab: Int get() = editorModel.activeIndex
+
+    /** Opens a document from the Workspace list. */
+    fun openRecentDocument(uriString: String) {
+        try {
+            val uri = Uri.parse(uriString)
+            val stream = contentResolver.openInputStream(uri)
+                ?: throw RnoteError("Could not open the document.")
+            val name = displayName(uri)
+            stream.use { state.open(it, name) }
+            tabsVersion.intValue++
+            canvasView?.fitContent()
+        } catch (error: Exception) {
+            showError(error)
+        }
+    }
 
     fun openNewTab() {
         val tab = editorModel.newTab()

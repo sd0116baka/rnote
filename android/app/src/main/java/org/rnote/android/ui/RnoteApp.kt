@@ -1,5 +1,6 @@
 package org.rnote.android.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,16 +12,27 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,14 +53,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.activity.compose.BackHandler
 import org.rnote.android.canvas.CanvasView
 import org.rnote.android.editor.EditorState
 import org.rnote.android.editor.EraserStyle
 import org.rnote.android.editor.InputMode
 import org.rnote.android.editor.SelectorMode
-import org.rnote.android.model.Element
 import org.rnote.android.editor.Tool
+import org.rnote.android.model.Element
 import org.rnote.android.model.rgba
 import java.util.Locale
 
@@ -60,6 +72,14 @@ private val InkColors = listOf(
     0xFF1E88E5.toInt(),
     0xFF8E24AA.toInt(),
     0xFFFFFFFF.toInt(),
+)
+
+private val BackgroundColors = listOf(
+    0xFFFFFFFF.toInt(),
+    0xFFFDF6E3.toInt(),
+    0xFFF0F0F0.toInt(),
+    0xFF3C3C3C.toInt(),
+    0xFF1B1B1F.toInt(),
 )
 
 private val WidthPresets = listOf(2f, 8f, 16f)
@@ -97,15 +117,23 @@ private data class EditorSnapshot(
     val canRedo: Boolean,
 )
 
+private data class TextRequest(val x: Float, val y: Float, val element: Element?)
+
+/**
+ * Desktop-like shell: header and tab bar on top, canvas in the middle with
+ * floating pickers, and an optional left sidebar with Workspace and Settings.
+ */
 @Composable
 fun RnoteApp(
     state: EditorState,
     tabRevision: Int,
     tabStates: List<EditorState>,
     activeTab: Int,
+    recentDocuments: List<Pair<String, String>>,
     onNewTab: () -> Unit,
     onSelectTab: (Int) -> Unit,
     onCloseTab: (Int) -> Unit,
+    onOpenRecent: (String) -> Unit,
     onCanvasView: (CanvasView) -> Unit,
     onOpenDocument: () -> Unit,
     onSaveDocument: () -> Unit,
@@ -124,11 +152,17 @@ fun RnoteApp(
 
     val tabs = tabStates.map { it.document.file?.name ?: "${it.document.title}.rnote" }
     val dirtyTabs = tabStates.map { it.document.dirty }
-    var showSettings by remember { mutableStateOf(false) }
-    var pendingCloseTab by remember { mutableStateOf<Int?>(null) }
+    var sidebarVisible by remember { mutableStateOf(false) }
+    var sidebarPage by remember { mutableIntStateOf(0) }
+    var showAppMenu by remember { mutableStateOf(false) }
+    var showCanvasMenu by remember { mutableStateOf(false) }
+    var showShortcuts by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
     var showNewConfirm by remember { mutableStateOf(false) }
     var showExitConfirm by remember { mutableStateOf(false) }
+    var pendingCloseTab by remember { mutableStateOf<Int?>(null) }
+    var pendingClear by remember { mutableStateOf(false) }
     val canvas = remember { mutableStateOf<CanvasView?>(null) }
     var textRequest by remember { mutableStateOf<TextRequest?>(null) }
 
@@ -162,6 +196,12 @@ fun RnoteApp(
         canRedo = state.canRedo,
     )
 
+    fun newDocument() {
+        state.newDocument()
+        canvas.value?.invalidateDocument()
+        canvas.value?.fitContent()
+    }
+
     // Read the live document state: composition can lag one frame behind a stroke.
     BackHandler {
         if (state.document.dirty) {
@@ -173,86 +213,228 @@ fun RnoteApp(
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         key(tabRevision) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            TabStrip(
-                tabs = tabs,
-                activeTab = activeTab,
-                dirtyTabs = dirtyTabs,
-                onSelect = onSelectTab,
-                onNew = onNewTab,
-                onClose = { index ->
-                    if (dirtyTabs.getOrElse(index) { false }) {
-                        pendingCloseTab = index
-                    } else {
-                        onCloseTab(index)
-                    }
-                },
-            )
-            EditorHeader(
-                snapshot = snapshot,
-                onNew = {
-                    if (snapshot.dirty) {
-                        showNewConfirm = true
-                    } else {
-                        state.newDocument()
-                        canvas.value?.invalidateDocument()
-                        canvas.value?.fitContent()
-                    }
-                },
-                onOpen = onOpenDocument,
-                onSave = onSaveDocument,
-                onSettings = { showSettings = true },
-                onExport = { showExport = true },
-            )
-            Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                key(state) {
-                AndroidView(
-                    factory = { context ->
-                        CanvasView(context, state).also { view ->
-                            view.onTextTap = { x, y, existing ->
-                                textRequest = TextRequest(x, y, existing)
-                            }
-                            canvas.value = view
-                            onCanvasView(view)
-                        }
-                    },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
+            Row(modifier = Modifier.fillMaxSize()) {
+                if (sidebarVisible) {
+                    Sidebar(
+                        page = sidebarPage,
+                        onPage = { sidebarPage = it },
+                        snapshot = snapshot,
+                        recentDocuments = recentDocuments,
+                        onOpenRecent = onOpenRecent,
+                        onOpenDocument = onOpenDocument,
+                        onNewTab = onNewTab,
+                        onInputMode = { mode ->
+                            state.setInputMode(mode)
+                            onPersistInputMode(mode)
+                        },
+                        onEraserStyle = { style ->
+                            state.setEraserStyle(style)
+                            onPersistEraserStyle(style)
+                        },
+                        onEraserWidth = { width ->
+                            state.setEraserWidth(width)
+                            onPersistEraserWidth(width)
+                        },
+                        onLayout = state::setLayout,
+                        onBackground = state::setBackgroundColor,
+                        onPattern = state::setBackgroundPattern,
+                        onShowBorders = state::setShowBorders,
+                        onPageFormat = state::setPageFormat,
+                        onShortcuts = { showShortcuts = true },
+                        onToggle = { sidebarVisible = false },
+                    )
                 }
-                ParameterPanel(
-                    snapshot = snapshot,
-                    onWidth = state::setInkWidth,
-                    onColor = state::setInkColor,
-                    onEraserWidth = { width ->
-                        state.setEraserWidth(width)
-                        onPersistEraserWidth(width)
-                    },
-                    onShapeKind = state::setShapeKind,
-                    onShapeFill = state::setShapeFill,
-                    onFillColor = state::setFillColor,
-                    onSelectorMode = state::setSelectorMode,
-                    onTextSize = state::setTextSize,
-                    onTextBold = state::setTextBold,
-                    onTextItalic = state::setTextItalic,
-                    onTextAlignment = state::setTextAlignment,
-                    onDeleteSelection = { state.deleteSelection() },
-                    onCopySelection = { state.copySelection() },
-                    onPasteClipboard = { state.pasteClipboard() },
-                    modifier = Modifier.width(168.dp).fillMaxHeight(),
-                )
+                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    EditorHeader(
+                        snapshot = snapshot,
+                        onToggleSidebar = { sidebarVisible = !sidebarVisible },
+                        onNewTab = onNewTab,
+                        onSave = onSaveDocument,
+                        onCanvasMenu = { showCanvasMenu = true },
+                        onAppMenu = { showAppMenu = true },
+                    )
+                    TabBar(
+                        tabs = tabs,
+                        activeTab = activeTab,
+                        dirtyTabs = dirtyTabs,
+                        onSelect = onSelectTab,
+                        onNew = onNewTab,
+                        onClose = { index ->
+                            if (dirtyTabs.getOrElse(index) { false }) {
+                                pendingCloseTab = index
+                            } else {
+                                onCloseTab(index)
+                            }
+                        },
+                    )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        key(state) {
+                            AndroidView(
+                                factory = { context ->
+                                    CanvasView(context, state).also { view ->
+                                        view.onTextTap = { x, y, existing ->
+                                            textRequest = TextRequest(x, y, existing)
+                                        }
+                                        canvas.value = view
+                                        onCanvasView(view)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        ColorBar(
+                            snapshot = snapshot,
+                            onInkColor = state::setInkColor,
+                            onFillColor = state::setFillColor,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 10.dp),
+                        )
+                        PensPanel(
+                            snapshot = snapshot,
+                            onWidth = state::setInkWidth,
+                            onEraserWidth = { width ->
+                                state.setEraserWidth(width)
+                                onPersistEraserWidth(width)
+                            },
+                            onEraserStyle = { style ->
+                                state.setEraserStyle(style)
+                                onPersistEraserStyle(style)
+                            },
+                            onShapeKind = state::setShapeKind,
+                            onShapeFill = state::setShapeFill,
+                            onSelectorMode = state::setSelectorMode,
+                            onTextSize = state::setTextSize,
+                            onTextBold = state::setTextBold,
+                            onTextItalic = state::setTextItalic,
+                            onTextAlignment = state::setTextAlignment,
+                            onDeleteSelection = { state.deleteSelection() },
+                            onCopySelection = { state.copySelection() },
+                            onPasteClipboard = { state.pasteClipboard() },
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 10.dp),
+                        )
+                        PenPicker(
+                            tool = snapshot.tool,
+                            canUndo = snapshot.canUndo,
+                            canRedo = snapshot.canRedo,
+                            canFinishShape = snapshot.shapeInProgress,
+                            onTool = state::setTool,
+                            onUndo = { state.undo() },
+                            onRedo = { state.redo() },
+                            onFinishShape = { canvas.value?.finishShape() },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 14.dp),
+                        )
+                    }
+                }
             }
-            EditorToolbar(
-                snapshot = snapshot,
-                onTool = state::setTool,
-                onUndo = { state.undo() },
-                onRedo = { state.redo() },
-                onFit = { canvas.value?.fitContent() },
-                onFinishShape = { canvas.value?.finishShape() },
-            )
-        }
         }
     }
 
+    if (showAppMenu) {
+        AppMenuDialog(
+            onDismiss = { showAppMenu = false },
+            onNewTab = {
+                showAppMenu = false
+                onNewTab()
+            },
+            onOpen = {
+                showAppMenu = false
+                onOpenDocument()
+            },
+            onSave = {
+                showAppMenu = false
+                onSaveDocument()
+            },
+            onExport = {
+                showAppMenu = false
+                showExport = true
+            },
+            onSettings = {
+                showAppMenu = false
+                sidebarVisible = true
+                sidebarPage = 1
+            },
+            onShortcuts = {
+                showAppMenu = false
+                showShortcuts = true
+            },
+            onAbout = {
+                showAppMenu = false
+                showAbout = true
+            },
+        )
+    }
+    if (showCanvasMenu) {
+        CanvasMenuDialog(
+            snapshot = snapshot,
+            onDismiss = { showCanvasMenu = false },
+            onZoomOut = {
+                canvas.value?.let { it.zoomBy(0.8f, it.width / 2f, it.height / 2f) }
+            },
+            onZoomIn = {
+                canvas.value?.let { it.zoomBy(1.25f, it.width / 2f, it.height / 2f) }
+            },
+            onZoomReset = { canvas.value?.fitContent() },
+            onToggleTouchDrawing = {
+                val mode = if (snapshot.inputMode == InputMode.FINGER_AND_PENCIL_DRAW) {
+                    InputMode.FINGER_PAN_PENCIL_DRAW
+                } else {
+                    InputMode.FINGER_AND_PENCIL_DRAW
+                }
+                state.setInputMode(mode)
+                onPersistInputMode(mode)
+            },
+            onClear = {
+                showCanvasMenu = false
+                pendingClear = true
+            },
+        )
+    }
+    if (showExport) {
+        AlertDialog(
+            onDismissRequest = { showExport = false },
+            title = { Text("Export") },
+            text = {
+                Column {
+                    for (format in listOf("svg", "pdf")) {
+                        TextButton(
+                            onClick = {
+                                showExport = false
+                                onExportDocument(format)
+                            },
+                        ) { Text(format.uppercase(Locale.US)) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showExport = false }) { Text("Cancel") } },
+        )
+    }
+    if (showShortcuts) {
+        AlertDialog(
+            onDismissRequest = { showShortcuts = false },
+            title = { Text("Keyboard shortcuts") },
+            text = {
+                Column {
+                    for (line in ShortcutLines) {
+                        Text(line, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showShortcuts = false }) { Text("Close") } },
+        )
+    }
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            title = { Text("About") },
+            text = { Text("Rnote for Android 0.2.3\nReuses the upstream drawing core.") },
+            confirmButton = { TextButton(onClick = { showAbout = false }) { Text("Close") } },
+        )
+    }
     pendingCloseTab?.let { index ->
         AlertDialog(
             onDismissRequest = { pendingCloseTab = null },
@@ -270,61 +452,38 @@ fun RnoteApp(
             },
         )
     }
-    textRequest?.let { request ->
-        TextDialog(
-            request = request,
-            initialSize = if (request.element != null) request.element.textFontSize else snapshot.textSize,
-            onConfirm = { text, size ->
-                state.setTextSize(size)
-                val existing = request.element
-                textRequest = null
-                if (existing != null) {
-                    state.updateText(existing, text)
-                } else {
-                    state.addText(text, request.x, request.y, size)
-                }
-                canvas.value?.invalidate()
-            },
-            onCancel = { textRequest = null },
-        )
-    }
-    if (showExport) {
+    if (pendingClear) {
         AlertDialog(
-            onDismissRequest = { showExport = false },
-            title = { Text("Export") },
-            text = {
-                Column {
-                    for (format in listOf("svg", "pdf")) {
-                        TextButton(
-                            onClick = {
-                                showExport = false
-                                onExportDocument(format)
-                            },
-                        ) { Text(format.uppercase(java.util.Locale.US)) }
-                    }
-                }
+            onDismissRequest = { pendingClear = false },
+            title = { Text("Clear document?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingClear = false
+                        newDocument()
+                    },
+                ) { Text("Clear") }
             },
-            confirmButton = { TextButton(onClick = { showExport = false }) { Text("Cancel") } },
+            dismissButton = {
+                TextButton(onClick = { pendingClear = false }) { Text("Cancel") }
+            },
         )
     }
-    if (showSettings) {
-        SettingsDialog(
-            snapshot = snapshot,
-            onLayout = state::setLayout,
-            onPattern = state::setBackgroundPattern,
-            onBackground = state::setBackgroundColor,
-            onShowBorders = state::setShowBorders,
-            inputMode = snapshot.inputMode,
-            eraserStyle = snapshot.eraserStyle,
-            onSelectInputMode = { mode ->
-                state.setInputMode(mode)
-                onPersistInputMode(mode)
+    if (showNewConfirm) {
+        AlertDialog(
+            onDismissRequest = { showNewConfirm = false },
+            title = { Text("Discard changes?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showNewConfirm = false
+                        newDocument()
+                    },
+                ) { Text("Discard") }
             },
-            onSelectEraserStyle = { style ->
-                state.setEraserStyle(style)
-                onPersistEraserStyle(style)
+            dismissButton = {
+                TextButton(onClick = { showNewConfirm = false }) { Text("Cancel") }
             },
-            onClose = { showSettings = false },
         )
     }
     if (showExitConfirm) {
@@ -344,29 +503,79 @@ fun RnoteApp(
             },
         )
     }
-    if (showNewConfirm) {
-        AlertDialog(
-            onDismissRequest = { showNewConfirm = false },
-            title = { Text("Discard changes?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showNewConfirm = false
-                        state.newDocument()
-                        canvas.value?.invalidateDocument()
-                        canvas.value?.fitContent()
-                    },
-                ) { Text("Discard") }
+    textRequest?.let { request ->
+        TextDialog(
+            request = request,
+            initialSize = request.element?.textFontSize ?: snapshot.textSize,
+            onConfirm = { text, size ->
+                state.setTextSize(size)
+                val existing = request.element
+                textRequest = null
+                if (existing != null) {
+                    state.updateText(existing, text)
+                } else {
+                    state.addText(text, request.x, request.y, size)
+                }
+                canvas.value?.invalidate()
             },
-            dismissButton = {
-                TextButton(onClick = { showNewConfirm = false }) { Text("Cancel") }
-            },
+            onCancel = { textRequest = null },
         )
     }
 }
 
+private val ShortcutLines = listOf(
+    "Ctrl+Z / Ctrl+Shift+Z       Undo / Redo",
+    "Ctrl+S / Ctrl+O             Save / Open",
+    "Ctrl+T / Ctrl+W             New / close tab",
+    "Ctrl+C / Ctrl+X / Ctrl+V    Copy / Cut / Paste",
+    "Ctrl+B / Ctrl+I             Bold / Italic",
+    "Ctrl+1..6                   Pen styles",
+    "Ctrl+= / Ctrl+- / Ctrl+0    Zoom",
+    "Delete                      Delete selection",
+    "Esc                         Cancel",
+)
+
 @Composable
-private fun TabStrip(
+private fun EditorHeader(
+    snapshot: EditorSnapshot,
+    onToggleSidebar: () -> Unit,
+    onNewTab: () -> Unit,
+    onSave: () -> Unit,
+    onCanvasMenu: () -> Unit,
+    onAppMenu: () -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onToggleSidebar) {
+                Icon(Icons.Default.Menu, contentDescription = "Show or hide sidebar")
+            }
+            IconButton(onClick = onNewTab) {
+                Icon(Icons.Default.Add, contentDescription = "New tab")
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (snapshot.dirty) "${snapshot.name} •" else snapshot.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onSave) { Text("Save") }
+            IconButton(onClick = onCanvasMenu) {
+                Icon(Icons.Default.Settings, contentDescription = "Canvas menu")
+            }
+            IconButton(onClick = onAppMenu) {
+                Icon(Icons.Default.MoreVert, contentDescription = "App menu")
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabBar(
     tabs: List<String>,
     activeTab: Int,
     dirtyTabs: List<Boolean>,
@@ -376,15 +585,23 @@ private fun TabStrip(
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for ((index, title) in tabs.withIndex()) {
                 val selected = index == activeTab
                 Row(
                     modifier = Modifier
+                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                        .background(
+                            if (selected) {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            } else {
+                                Color.Transparent
+                            },
+                        )
                         .clickable { onSelect(index) }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -394,7 +611,7 @@ private fun TabStrip(
                         else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 180.dp),
+                        modifier = Modifier.widthIn(max = 200.dp),
                     )
                     if (tabs.size > 1) {
                         Text(
@@ -404,9 +621,7 @@ private fun TabStrip(
                         )
                     }
                 }
-                if (index < tabs.lastIndex) {
-                    Text("|", color = MaterialTheme.colorScheme.outline)
-                }
+                Spacer(modifier = Modifier.width(4.dp))
             }
             TextButton(onClick = onNew) { Text("+") }
         }
@@ -414,44 +629,69 @@ private fun TabStrip(
 }
 
 @Composable
-private fun EditorHeader(
+private fun ColorBar(
     snapshot: EditorSnapshot,
-    onNew: () -> Unit,
-    onOpen: () -> Unit,
-    onSave: () -> Unit,
-    onSettings: () -> Unit,
-    onExport: () -> Unit,
+    onInkColor: (Int) -> Unit,
+    onFillColor: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+        tonalElevation = 3.dp,
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = if (snapshot.dirty) "${snapshot.name} •" else snapshot.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onNew) { Text("New") }
-            TextButton(onClick = onOpen) { Text("Open") }
-            TextButton(onClick = onSave) { Text("Save") }
-            TextButton(onClick = onExport) { Text("Export") }
-            TextButton(onClick = onSettings) { Text("Settings") }
+            Text("Ink", style = MaterialTheme.typography.labelSmall)
+            for (color in InkColors) {
+                Swatch(
+                    color = color,
+                    selected = snapshot.inkColor == color,
+                    onClick = { onInkColor(color) },
+                )
+            }
+            Text("Fill", style = MaterialTheme.typography.labelSmall)
+            for (color in InkColors) {
+                val fill = fillSwatch(color)
+                Swatch(
+                    color = fill,
+                    selected = snapshot.fillColor == fill,
+                    onClick = { onFillColor(fill) },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun ParameterPanel(
+private fun Swatch(color: Int, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(24.dp)
+            .clip(CircleShape)
+            .background(Color(color))
+            .border(
+                width = if (selected) 3.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outline,
+                shape = CircleShape,
+            )
+            .clickable { onClick() },
+    )
+}
+
+@Composable
+private fun PensPanel(
     snapshot: EditorSnapshot,
     onWidth: (Float) -> Unit,
-    onColor: (Int) -> Unit,
     onEraserWidth: (Float) -> Unit,
+    onEraserStyle: (EraserStyle) -> Unit,
     onShapeKind: (String) -> Unit,
     onShapeFill: (Boolean) -> Unit,
-    onFillColor: (Int) -> Unit,
     onSelectorMode: (SelectorMode) -> Unit,
     onTextSize: (Float) -> Unit,
     onTextBold: (Boolean) -> Unit,
@@ -462,373 +702,555 @@ private fun ParameterPanel(
     onPasteClipboard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier = modifier, color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(
+        modifier = modifier.width(214.dp).heightIn(max = 560.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+        tonalElevation = 3.dp,
+    ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (snapshot.tool == Tool.TEXT) {
-                Text("Text", style = MaterialTheme.typography.labelLarge)
-                Slider(
-                    value = snapshot.textSize.coerceIn(8f, 96f),
-                    onValueChange = onTextSize,
-                    valueRange = 8f..96f,
+            Text(toolLabel(snapshot.tool), style = MaterialTheme.typography.titleSmall)
+            when (snapshot.tool) {
+                Tool.PEN, Tool.MARKER -> BrushPage(snapshot = snapshot, onWidth = onWidth)
+                Tool.SHAPER -> ShaperPage(
+                    snapshot = snapshot,
+                    onShapeKind = onShapeKind,
+                    onShapeFill = onShapeFill,
                 )
-                Text(String.format(Locale.US, "%.0f", snapshot.textSize))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = snapshot.textBold,
-                        onClick = { onTextBold(!snapshot.textBold) },
-                        label = { Text("Bold") },
-                    )
-                    FilterChip(
-                        selected = snapshot.textItalic,
-                        onClick = { onTextItalic(!snapshot.textItalic) },
-                        label = { Text("Italic") },
-                    )
-                }
-                Text("Alignment", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (alignment in listOf("start", "center", "end")) {
-                        FilterChip(
-                            selected = snapshot.textAlignment == alignment,
-                            onClick = { onTextAlignment(alignment) },
-                            label = {
-                                Text(
-                                    when (alignment) {
-                                        "start" -> "Left"
-                                        "center" -> "Center"
-                                        else -> "Right"
-                                    },
-                                )
-                            },
-                        )
-                    }
-                }
-            } else if (snapshot.tool == Tool.SELECT) {
-                Text("Selection", style = MaterialTheme.typography.labelLarge)
-                for (mode in SelectorMode.entries) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectorMode(mode) }
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = snapshot.selectorMode == mode,
-                            onClick = { onSelectorMode(mode) },
-                        )
-                        Text(selectorModeLabel(mode))
-                    }
-                }
-                Text(
-                    "Selected: ${snapshot.selectionCount}",
-                    style = MaterialTheme.typography.bodySmall,
+                Tool.TEXT -> TypewriterPage(
+                    snapshot = snapshot,
+                    onTextSize = onTextSize,
+                    onTextBold = onTextBold,
+                    onTextItalic = onTextItalic,
+                    onTextAlignment = onTextAlignment,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(onClick = onDeleteSelection, enabled = snapshot.selectionCount > 0) {
-                        Text("Delete")
-                    }
-                    TextButton(onClick = onCopySelection, enabled = snapshot.selectionCount > 0) {
-                        Text("Copy")
-                    }
-                    TextButton(onClick = onPasteClipboard, enabled = snapshot.clipboardCount > 0) {
-                        Text("Paste")
-                    }
-                }
-            } else if (snapshot.tool == Tool.SHAPER) {
-                Text("Shape", style = MaterialTheme.typography.labelLarge)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (row in EditorState.SHAPE_KINDS.chunked(2)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (kind in row) {
-                                val selected = snapshot.shapeKind == kind
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .border(
-                                            width = if (selected) 2.dp else 1.dp,
-                                            color = if (selected) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.outline,
-                                            shape = MaterialTheme.shapes.small,
-                                        )
-                                        .clickable { onShapeKind(kind) }
-                                        .padding(vertical = 6.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        shapeKindLabel(kind),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                FilterChip(
-                    selected = snapshot.shapeFill,
-                    onClick = { onShapeFill(!snapshot.shapeFill) },
-                    label = { Text("Fill") },
+                Tool.ERASER -> EraserPage(
+                    snapshot = snapshot,
+                    onEraserWidth = onEraserWidth,
+                    onEraserStyle = onEraserStyle,
                 )
-                if (snapshot.shapeFill) {
-                    Text("Fill color", style = MaterialTheme.typography.labelLarge)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (row in InkColors.chunked(4)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                for (color in row) {
-                                    val fill = fillSwatch(color)
-                                    val selected = snapshot.fillColor == fill
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(fill))
-                                            .border(
-                                                width = if (selected) 3.dp else 1.dp,
-                                                color = if (selected) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.outline,
-                                                shape = CircleShape,
-                                            )
-                                            .clickable { onFillColor(fill) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            } else if (snapshot.tool == Tool.ERASER) {
-                // The desktop eraser has its own width, separate from the pen.
-                Text("Eraser width", style = MaterialTheme.typography.labelLarge)
-                Slider(
-                    value = snapshot.eraserWidth.coerceIn(
-                        EditorState.ERASER_WIDTH_MIN,
-                        ERASER_SLIDER_MAX,
-                    ),
-                    onValueChange = onEraserWidth,
-                    valueRange = EditorState.ERASER_WIDTH_MIN..ERASER_SLIDER_MAX,
+                Tool.SELECT -> SelectorPage(
+                    snapshot = snapshot,
+                    onSelectorMode = onSelectorMode,
+                    onDeleteSelection = onDeleteSelection,
+                    onCopySelection = onCopySelection,
+                    onPasteClipboard = onPasteClipboard,
                 )
-                Text(String.format(Locale.US, "%.0f", snapshot.eraserWidth))
-            } else {
-            Text("Width", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (width in WidthPresets) {
-                    val selected = snapshot.inkWidth == width
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .border(
-                                width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outline,
-                                shape = MaterialTheme.shapes.small,
-                            )
-                            .clickable { onWidth(width) }
-                            .padding(vertical = 6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(width.toInt().toString())
-                    }
-                }
+                Tool.HAND -> ToolsPage()
             }
-            Slider(
-                value = snapshot.inkWidth,
-                onValueChange = onWidth,
-                valueRange = 0.1f..32f,
+        }
+    }
+}
+
+@Composable
+private fun BrushPage(snapshot: EditorSnapshot, onWidth: (Float) -> Unit) {
+    Text("Width", style = MaterialTheme.typography.labelLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (width in WidthPresets) {
+            FilterChip(
+                selected = snapshot.inkWidth == width,
+                onClick = { onWidth(width) },
+                label = { Text(width.toInt().toString()) },
+                modifier = Modifier.weight(1f),
             )
-            Text(String.format(Locale.US, "%.1f", snapshot.inkWidth))
-
-            Text("Color", style = MaterialTheme.typography.labelLarge)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (row in InkColors.chunked(4)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (color in row) {
-                            val selected = snapshot.inkColor == color
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(color))
-                                    .border(
-                                        width = if (selected) 3.dp else 1.dp,
-                                        color = if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outline,
-                                        shape = CircleShape,
-                                    )
-                                    .clickable { onColor(color) },
-                            )
-                        }
-                    }
-                }
-            }
-            }
-            Spacer(modifier = Modifier.weight(1f))
         }
     }
-}
-
-@Composable
-private fun EditorToolbar(
-    snapshot: EditorSnapshot,
-    onTool: (Tool) -> Unit,
-    onUndo: () -> Unit,
-    onRedo: () -> Unit,
-    onFit: () -> Unit,
-    onFinishShape: () -> Unit,
-) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            for (tool in listOf(
-                Tool.PEN,
-                Tool.MARKER,
-                Tool.SHAPER,
-                Tool.ERASER,
-                Tool.SELECT,
-                Tool.TEXT,
-                Tool.HAND,
-            )) {
-                FilterChip(
-                    selected = snapshot.tool == tool,
-                    onClick = { onTool(tool) },
-                    label = { Text(toolLabel(tool)) },
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            if (snapshot.shapeInProgress) {
-                TextButton(onClick = onFinishShape) { Text("Finish shape") }
-                Spacer(modifier = Modifier.width(6.dp))
-            }
-            TextButton(onClick = onUndo, enabled = snapshot.canUndo) { Text("Undo") }
-            TextButton(onClick = onRedo, enabled = snapshot.canRedo) { Text("Redo") }
-            Spacer(modifier = Modifier.weight(1f))
-            TextButton(onClick = onFit) { Text("Fit canvas") }
-        }
-    }
-}
-
-@Composable
-private fun SettingsDialog(
-    snapshot: EditorSnapshot,
-    onLayout: (String) -> Unit,
-    onPattern: (String) -> Unit,
-    onBackground: (Int) -> Unit,
-    onShowBorders: (Boolean) -> Unit,
-    inputMode: InputMode,
-    eraserStyle: EraserStyle,
-    onSelectInputMode: (InputMode) -> Unit,
-    onSelectEraserStyle: (EraserStyle) -> Unit,
-    onClose: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Settings") },
-        text = {
-            Column {
-                Text("Input", style = MaterialTheme.typography.labelLarge)
-                for (mode in InputMode.entries) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectInputMode(mode) }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = inputMode == mode,
-                            onClick = { onSelectInputMode(mode) },
-                        )
-                        Text(inputModeLabel(mode))
-                    }
-                }
-                Spacer(modifier = Modifier.size(12.dp))
-                Text("Document", style = MaterialTheme.typography.labelLarge)
-                for (layout in EditorState.LAYOUTS) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onLayout(layout) }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = snapshot.layout == layout,
-                            onClick = { onLayout(layout) },
-                        )
-                        Text(layoutLabel(layout))
-                    }
-                }
-                Text("Background", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (color in BackgroundColors) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(Color(color))
-                                .border(
-                                    width = if (snapshot.backgroundColor == color) 3.dp else 1.dp,
-                                    color = if (snapshot.backgroundColor == color) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.outline
-                                    },
-                                    shape = CircleShape,
-                                )
-                                .clickable { onBackground(color) },
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.size(8.dp))
-                Text("Pattern", style = MaterialTheme.typography.labelLarge)
-                for (pattern in EditorState.PATTERNS) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onPattern(pattern) }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = snapshot.backgroundPattern == pattern,
-                            onClick = { onPattern(pattern) },
-                        )
-                        Text(patternLabel(pattern))
-                    }
-                }
-                FilterChip(
-                    selected = snapshot.showBorders,
-                    onClick = { onShowBorders(!snapshot.showBorders) },
-                    label = { Text("Page borders") },
-                )
-                Spacer(modifier = Modifier.size(12.dp))
-                Text("Eraser", style = MaterialTheme.typography.labelLarge)
-                for (style in EraserStyle.entries) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectEraserStyle(style) }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = eraserStyle == style,
-                            onClick = { onSelectEraserStyle(style) },
-                        )
-                        Text(eraserStyleLabel(style))
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+    Slider(value = snapshot.inkWidth, onValueChange = onWidth, valueRange = 0.1f..32f)
+    Text(String.format(Locale.US, "%.1f", snapshot.inkWidth))
+    Text("Style", style = MaterialTheme.typography.labelLarge)
+    Text(
+        "Solid stroke with the upstream pen path builder.",
+        style = MaterialTheme.typography.bodySmall,
     )
 }
 
-private data class TextRequest(val x: Float, val y: Float, val element: Element?)
+@Composable
+private fun ShaperPage(
+    snapshot: EditorSnapshot,
+    onShapeKind: (String) -> Unit,
+    onShapeFill: (Boolean) -> Unit,
+) {
+    Text("Shape", style = MaterialTheme.typography.labelLarge)
+    for (row in EditorState.SHAPE_KINDS.chunked(2)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (kind in row) {
+                FilterChip(
+                    selected = snapshot.shapeKind == kind,
+                    onClick = { onShapeKind(kind) },
+                    label = {
+                        Text(
+                            shapeKindLabel(kind),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+    FilterChip(
+        selected = snapshot.shapeFill,
+        onClick = { onShapeFill(!snapshot.shapeFill) },
+        label = { Text("Fill") },
+    )
+}
+
+@Composable
+private fun TypewriterPage(
+    snapshot: EditorSnapshot,
+    onTextSize: (Float) -> Unit,
+    onTextBold: (Boolean) -> Unit,
+    onTextItalic: (Boolean) -> Unit,
+    onTextAlignment: (String) -> Unit,
+) {
+    Text("Size", style = MaterialTheme.typography.labelLarge)
+    Slider(
+        value = snapshot.textSize.coerceIn(8f, 96f),
+        onValueChange = onTextSize,
+        valueRange = 8f..96f,
+    )
+    Text(String.format(Locale.US, "%.0f", snapshot.textSize))
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilterChip(
+            selected = snapshot.textBold,
+            onClick = { onTextBold(!snapshot.textBold) },
+            label = { Text("Bold") },
+        )
+        FilterChip(
+            selected = snapshot.textItalic,
+            onClick = { onTextItalic(!snapshot.textItalic) },
+            label = { Text("Italic") },
+        )
+    }
+    Text("Alignment", style = MaterialTheme.typography.labelLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (alignment in listOf("start", "center", "end")) {
+            FilterChip(
+                selected = snapshot.textAlignment == alignment,
+                onClick = { onTextAlignment(alignment) },
+                label = {
+                    Text(
+                        when (alignment) {
+                            "start" -> "Left"
+                            "center" -> "Center"
+                            else -> "Right"
+                        },
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun EraserPage(
+    snapshot: EditorSnapshot,
+    onEraserWidth: (Float) -> Unit,
+    onEraserStyle: (EraserStyle) -> Unit,
+) {
+    Text("Style", style = MaterialTheme.typography.labelLarge)
+    for (style in EraserStyle.entries) {
+        FilterChip(
+            selected = snapshot.eraserStyle == style,
+            onClick = { onEraserStyle(style) },
+            label = { Text(eraserStyleLabel(style)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    Text("Width", style = MaterialTheme.typography.labelLarge)
+    Slider(
+        value = snapshot.eraserWidth.coerceIn(EditorState.ERASER_WIDTH_MIN, ERASER_SLIDER_MAX),
+        onValueChange = onEraserWidth,
+        valueRange = EditorState.ERASER_WIDTH_MIN..ERASER_SLIDER_MAX,
+    )
+    Text(String.format(Locale.US, "%.0f", snapshot.eraserWidth))
+}
+
+@Composable
+private fun SelectorPage(
+    snapshot: EditorSnapshot,
+    onSelectorMode: (SelectorMode) -> Unit,
+    onDeleteSelection: () -> Unit,
+    onCopySelection: () -> Unit,
+    onPasteClipboard: () -> Unit,
+) {
+    Text("Mode", style = MaterialTheme.typography.labelLarge)
+    for (mode in SelectorMode.entries) {
+        FilterChip(
+            selected = snapshot.selectorMode == mode,
+            onClick = { onSelectorMode(mode) },
+            label = { Text(selectorModeLabel(mode)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    Text("Selected: ${snapshot.selectionCount}", style = MaterialTheme.typography.bodySmall)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        TextButton(onClick = onDeleteSelection, enabled = snapshot.selectionCount > 0) {
+            Text("Delete")
+        }
+        TextButton(onClick = onCopySelection, enabled = snapshot.selectionCount > 0) {
+            Text("Copy")
+        }
+        TextButton(onClick = onPasteClipboard, enabled = snapshot.clipboardCount > 0) {
+            Text("Paste")
+        }
+    }
+}
+
+@Composable
+private fun ToolsPage() {
+    Text("Tools", style = MaterialTheme.typography.labelLarge)
+    Text(
+        "Hand: drag to move the canvas, pinch to zoom.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+@Composable
+private fun PenPicker(
+    tool: Tool,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    canFinishShape: Boolean,
+    onTool: (Tool) -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onFinishShape: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+        tonalElevation = 4.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val styles = listOf(
+                Tool.PEN,
+                Tool.SHAPER,
+                Tool.TEXT,
+                Tool.ERASER,
+                Tool.SELECT,
+                Tool.HAND,
+            )
+            for (style in styles) {
+                FilterChip(
+                    selected = tool == style,
+                    onClick = { onTool(style) },
+                    label = { Text(penStyleLabel(style)) },
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            if (canFinishShape) {
+                TextButton(onClick = onFinishShape) { Text("Finish") }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            TextButton(onClick = onUndo, enabled = canUndo) { Text("Undo") }
+            TextButton(onClick = onRedo, enabled = canRedo) { Text("Redo") }
+        }
+    }
+}
+
+@Composable
+private fun Sidebar(
+    page: Int,
+    onPage: (Int) -> Unit,
+    snapshot: EditorSnapshot,
+    recentDocuments: List<Pair<String, String>>,
+    onOpenRecent: (String) -> Unit,
+    onOpenDocument: () -> Unit,
+    onNewTab: () -> Unit,
+    onInputMode: (InputMode) -> Unit,
+    onEraserStyle: (EraserStyle) -> Unit,
+    onEraserWidth: (Float) -> Unit,
+    onLayout: (String) -> Unit,
+    onBackground: (Int) -> Unit,
+    onPattern: (String) -> Unit,
+    onShowBorders: (Boolean) -> Unit,
+    onPageFormat: (Float, Float) -> Unit,
+    onShortcuts: () -> Unit,
+    onToggle: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.width(340.dp).fillMaxHeight(),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterChip(
+                    selected = page == 0,
+                    onClick = { onPage(0) },
+                    label = { Text("Workspace") },
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                FilterChip(
+                    selected = page == 1,
+                    onClick = { onPage(1) },
+                    label = { Text("Settings") },
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                TextButton(onClick = onToggle) { Text("Hide") }
+            }
+            if (page == 0) {
+                WorkspacePage(
+                    recentDocuments = recentDocuments,
+                    onOpenRecent = onOpenRecent,
+                    onOpenDocument = onOpenDocument,
+                    onNewTab = onNewTab,
+                )
+            } else {
+                SettingsPage(
+                    snapshot = snapshot,
+                    onInputMode = onInputMode,
+                    onEraserStyle = onEraserStyle,
+                    onEraserWidth = onEraserWidth,
+                    onLayout = onLayout,
+                    onBackground = onBackground,
+                    onPattern = onPattern,
+                    onShowBorders = onShowBorders,
+                    onPageFormat = onPageFormat,
+                    onShortcuts = onShortcuts,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkspacePage(
+    recentDocuments: List<Pair<String, String>>,
+    onOpenRecent: (String) -> Unit,
+    onOpenDocument: () -> Unit,
+    onNewTab: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton(onClick = onOpenDocument) { Text("Open") }
+            TextButton(onClick = onNewTab) { Text("New tab") }
+        }
+        Text("Recent documents", style = MaterialTheme.typography.labelLarge)
+        if (recentDocuments.isEmpty()) {
+            Text("No recent documents.", style = MaterialTheme.typography.bodySmall)
+        }
+        for ((uri, name) in recentDocuments) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { onOpenRecent(uri) },
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPage(
+    snapshot: EditorSnapshot,
+    onInputMode: (InputMode) -> Unit,
+    onEraserStyle: (EraserStyle) -> Unit,
+    onEraserWidth: (Float) -> Unit,
+    onLayout: (String) -> Unit,
+    onBackground: (Int) -> Unit,
+    onPattern: (String) -> Unit,
+    onShowBorders: (Boolean) -> Unit,
+    onPageFormat: (Float, Float) -> Unit,
+    onShortcuts: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("Input", style = MaterialTheme.typography.labelLarge)
+        for (mode in InputMode.entries) {
+            RadioRow(
+                label = inputModeLabel(mode),
+                selected = snapshot.inputMode == mode,
+                onClick = { onInputMode(mode) },
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text("Eraser", style = MaterialTheme.typography.labelLarge)
+        for (style in EraserStyle.entries) {
+            RadioRow(
+                label = eraserStyleLabel(style),
+                selected = snapshot.eraserStyle == style,
+                onClick = { onEraserStyle(style) },
+            )
+        }
+        Slider(
+            value = snapshot.eraserWidth.coerceIn(EditorState.ERASER_WIDTH_MIN, ERASER_SLIDER_MAX),
+            onValueChange = onEraserWidth,
+            valueRange = EditorState.ERASER_WIDTH_MIN..ERASER_SLIDER_MAX,
+        )
+        Text(String.format(Locale.US, "Eraser width %.0f", snapshot.eraserWidth))
+        Spacer(modifier = Modifier.height(6.dp))
+        Text("Document", style = MaterialTheme.typography.labelLarge)
+        for (layout in EditorState.LAYOUTS) {
+            RadioRow(
+                label = layoutLabel(layout),
+                selected = snapshot.layout == layout,
+                onClick = { onLayout(layout) },
+            )
+        }
+        Text("Background", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (color in BackgroundColors) {
+                Swatch(
+                    color = color,
+                    selected = snapshot.backgroundColor == color,
+                    onClick = { onBackground(color) },
+                )
+            }
+        }
+        Text("Pattern", style = MaterialTheme.typography.labelLarge)
+        for (pattern in EditorState.PATTERNS) {
+            RadioRow(
+                label = patternLabel(pattern),
+                selected = snapshot.backgroundPattern == pattern,
+                onClick = { onPattern(pattern) },
+            )
+        }
+        FilterChip(
+            selected = snapshot.showBorders,
+            onClick = { onShowBorders(!snapshot.showBorders) },
+            label = { Text("Page borders") },
+        )
+        Text("Page size", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((label, size) in PagePresets) {
+                TextButton(onClick = { onPageFormat(size.first, size.second) }) {
+                    Text(label)
+                }
+            }
+        }
+        TextButton(onClick = onShortcuts) { Text("Keyboard shortcuts") }
+    }
+}
+
+private val PagePresets = listOf(
+    "A4" to (793.7f to 1122.5f),
+    "A5" to (559.4f to 793.7f),
+    "Letter" to (816f to 1056f),
+)
+
+@Composable
+private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(16.dp)
+                .clip(CircleShape)
+                .border(
+                    width = 2.dp,
+                    color = if (selected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outline,
+                    shape = CircleShape,
+                )
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                ),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun AppMenuDialog(
+    onDismiss: () -> Unit,
+    onNewTab: () -> Unit,
+    onOpen: () -> Unit,
+    onSave: () -> Unit,
+    onExport: () -> Unit,
+    onSettings: () -> Unit,
+    onShortcuts: () -> Unit,
+    onAbout: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rnote") },
+        text = {
+            Column {
+                for ((label, action) in listOf(
+                    "New tab" to onNewTab,
+                    "Open" to onOpen,
+                    "Save" to onSave,
+                    "Export" to onExport,
+                    "Settings" to onSettings,
+                    "Keyboard shortcuts" to onShortcuts,
+                    "About" to onAbout,
+                )) {
+                    TextButton(onClick = action) { Text(label) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
+}
+
+@Composable
+private fun CanvasMenuDialog(
+    snapshot: EditorSnapshot,
+    onDismiss: () -> Unit,
+    onZoomOut: () -> Unit,
+    onZoomIn: () -> Unit,
+    onZoomReset: () -> Unit,
+    onToggleTouchDrawing: () -> Unit,
+    onClear: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Canvas") },
+        text = {
+            Column {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = onZoomOut) { Text("Zoom out") }
+                    TextButton(onClick = onZoomReset) { Text("Fit page") }
+                    TextButton(onClick = onZoomIn) { Text("Zoom in") }
+                }
+                FilterChip(
+                    selected = snapshot.inputMode == InputMode.FINGER_AND_PENCIL_DRAW,
+                    onClick = onToggleTouchDrawing,
+                    label = { Text("Draw with touch") },
+                )
+                TextButton(onClick = onClear) { Text("Clear document") }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
+}
 
 @Composable
 private fun TextDialog(
@@ -869,13 +1291,25 @@ private fun TextDialog(
     )
 }
 
-private val BackgroundColors = listOf(
-    0xFFFFFFFF.toInt(),
-    0xFFFDF6E3.toInt(),
-    0xFFF0F0F0.toInt(),
-    0xFF3C3C3C.toInt(),
-    0xFF1B1B1F.toInt(),
-)
+private fun penStyleLabel(tool: Tool): String = when (tool) {
+    Tool.PEN -> "Brush"
+    Tool.MARKER -> "Marker"
+    Tool.SHAPER -> "Shaper"
+    Tool.TEXT -> "Typewriter"
+    Tool.ERASER -> "Eraser"
+    Tool.SELECT -> "Selector"
+    Tool.HAND -> "Tools"
+}
+
+private fun toolLabel(tool: Tool): String = when (tool) {
+    Tool.PEN -> "Brush"
+    Tool.MARKER -> "Marker"
+    Tool.SHAPER -> "Shaper"
+    Tool.TEXT -> "Typewriter"
+    Tool.ERASER -> "Eraser"
+    Tool.SELECT -> "Selector"
+    Tool.HAND -> "Tools"
+}
 
 private fun selectorModeLabel(mode: SelectorMode): String = when (mode) {
     SelectorMode.RECTANGLE -> "Rectangle"
@@ -902,7 +1336,6 @@ private fun patternLabel(pattern: String): String = when (pattern) {
     else -> pattern
 }
 
-/** Half-transparent fill variants of the ink swatches. */
 private fun fillSwatch(color: Int): Int = (color and 0x00FFFFFF) or 0x55000000
 
 private fun shapeKindLabel(kind: String): String = when (kind) {
@@ -925,16 +1358,6 @@ private fun shapeKindLabel(kind: String): String = when (kind) {
 private fun eraserStyleLabel(style: EraserStyle): String = when (style) {
     EraserStyle.TRASH_COLLIDING_STROKES -> "Trash strokes"
     EraserStyle.SPLIT_COLLIDING_STROKES -> "Split strokes"
-}
-
-private fun toolLabel(tool: Tool): String = when (tool) {
-    Tool.SHAPER -> "Shaper"
-    Tool.SELECT -> "Select"
-    Tool.TEXT -> "Text"
-    Tool.PEN -> "Pen"
-    Tool.MARKER -> "Marker"
-    Tool.ERASER -> "Eraser"
-    Tool.HAND -> "Hand"
 }
 
 private fun inputModeLabel(mode: InputMode): String = when (mode) {

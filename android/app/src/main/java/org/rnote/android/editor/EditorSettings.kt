@@ -29,6 +29,26 @@ class EditorSettings(context: Context) {
         preferences.edit().putString(KEY_INPUT_MODE, mode.name).apply()
     }
 
+    fun saveWorkspaceFolder(uri: String, name: String) {
+        preferences.edit()
+            .putString(KEY_WORKSPACE_URI, uri)
+            .putString(KEY_WORKSPACE_NAME, name)
+            .apply()
+    }
+
+    fun clearWorkspaceFolder() {
+        preferences.edit()
+            .remove(KEY_WORKSPACE_URI)
+            .remove(KEY_WORKSPACE_NAME)
+            .apply()
+    }
+
+    fun workspaceFolder(): Pair<String, String>? {
+        val uri = preferences.getString(KEY_WORKSPACE_URI, null) ?: return null
+        val name = preferences.getString(KEY_WORKSPACE_NAME, null) ?: uri
+        return uri to name
+    }
+
     fun savePenSounds(enabled: Boolean) {
         preferences.edit().putBoolean(KEY_PEN_SOUNDS, enabled).apply()
     }
@@ -79,6 +99,8 @@ class EditorSettings(context: Context) {
         const val KEY_ERASER_STYLE = "eraser_style"
         const val KEY_ERASER_WIDTH = "eraser_width"
         const val KEY_RECENT = "recent_documents"
+        const val KEY_WORKSPACE_URI = "workspace_tree_uri"
+        const val KEY_WORKSPACE_NAME = "workspace_tree_name"
         const val KEY_PEN_SOUNDS = "pen_sounds"
         const val KEY_PEN_SOUND_VOLUME = "pen_sound_volume"
         const val MAX_RECENT = 8

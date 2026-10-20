@@ -133,6 +133,10 @@ fun RnoteApp(
     tabStates: List<EditorState>,
     activeTab: Int,
     recentDocuments: List<Pair<String, String>>,
+    workspaceFolderName: String?,
+    workspaceFiles: List<Pair<String, String>>,
+    onChooseWorkspace: () -> Unit,
+    onOpenWorkspaceFile: (String) -> Unit,
     onNewTab: () -> Unit,
     onSelectTab: (Int) -> Unit,
     onCloseTab: (Int) -> Unit,
@@ -231,6 +235,10 @@ fun RnoteApp(
                         onPage = { sidebarPage = it },
                         snapshot = snapshot,
                         recentDocuments = recentDocuments,
+                        workspaceFolderName = workspaceFolderName,
+                        workspaceFiles = workspaceFiles,
+                        onChooseWorkspace = onChooseWorkspace,
+                        onOpenWorkspaceFile = onOpenWorkspaceFile,
                         onOpenRecent = onOpenRecent,
                         onOpenDocument = onOpenDocument,
                         onNewTab = onNewTab,
@@ -1043,6 +1051,10 @@ private fun Sidebar(
     onPage: (Int) -> Unit,
     snapshot: EditorSnapshot,
     recentDocuments: List<Pair<String, String>>,
+    workspaceFolderName: String?,
+    workspaceFiles: List<Pair<String, String>>,
+    onChooseWorkspace: () -> Unit,
+    onOpenWorkspaceFile: (String) -> Unit,
     onOpenRecent: (String) -> Unit,
     onOpenDocument: () -> Unit,
     onNewTab: () -> Unit,
@@ -1085,6 +1097,10 @@ private fun Sidebar(
             if (page == 0) {
                 WorkspacePage(
                     recentDocuments = recentDocuments,
+                    workspaceFolderName = workspaceFolderName,
+                    workspaceFiles = workspaceFiles,
+                    onChooseWorkspace = onChooseWorkspace,
+                    onOpenWorkspaceFile = onOpenWorkspaceFile,
                     onOpenRecent = onOpenRecent,
                     onOpenDocument = onOpenDocument,
                     onNewTab = onNewTab,
@@ -1112,6 +1128,10 @@ private fun Sidebar(
 @Composable
 private fun WorkspacePage(
     recentDocuments: List<Pair<String, String>>,
+    workspaceFolderName: String?,
+    workspaceFiles: List<Pair<String, String>>,
+    onChooseWorkspace: () -> Unit,
+    onOpenWorkspaceFile: (String) -> Unit,
     onOpenRecent: (String) -> Unit,
     onOpenDocument: () -> Unit,
     onNewTab: () -> Unit,
@@ -1123,6 +1143,28 @@ private fun WorkspacePage(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(onClick = onOpenDocument) { Text("Open") }
             TextButton(onClick = onNewTab) { Text("New tab") }
+        }
+        Text(
+            workspaceFolderName?.let { "Folder: $it" } ?: "No workspace folder",
+            style = MaterialTheme.typography.labelLarge,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton(onClick = onChooseWorkspace) { Text("Choose folder") }
+        }
+        for ((uri, name) in workspaceFiles) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { onOpenWorkspaceFile(uri) },
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                )
+            }
         }
         Text("Recent documents", style = MaterialTheme.typography.labelLarge)
         if (recentDocuments.isEmpty()) {

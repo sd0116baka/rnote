@@ -17,7 +17,7 @@
 - Shaper 支持填充开关与填充色。
 - 界面按桌面版布局重建：顶栏（侧栏开关、新建标签、标题、保存、画布菜单、应用菜单）、标签栏、画布；画布上叠加顶部取色器、右侧当前笔的参数面板、底部笔选择器（Brush / Shaper / Typewriter / Eraser / Selector / Tools 与撤销/重做）。
 - 专注模式：隐藏标签栏、侧栏与全部浮动面板，只保留画布；顶栏按钮再次点击退出。
-- 左侧可折叠侧栏：Workspace（最近文档，Android 用 SAF 持久授权代替桌面文件夹浏览）与 Settings（输入模式、橡皮、文档设置、快捷键）。
+- 左侧可折叠侧栏：Workspace（选择 SAF 文件夹浏览其中的 `.rnote` 文件，并列出最近文档）与 Settings（输入模式、橡皮、文档设置、笔音效、快捷键）。
 - 硬件键盘快捷键，与桌面版一致：`Ctrl+Z` / `Ctrl+Shift+Z`、`Ctrl+S` / `Ctrl+O`、`Ctrl+T` / `Ctrl+W`、`Ctrl+C` / `Ctrl+X` / `Ctrl+V`、`Ctrl+B` / `Ctrl+I`、`Ctrl+1`–`Ctrl+6` 切换工具、`Ctrl+=` / `Ctrl+-` / `Ctrl+0` 缩放、`Delete` 删除选区、`Esc` 取消。
 - 多标签页：新建、切换、关闭标签；顶栏 `Tabs` 打开标签总览，可切换、关闭或新建。每个标签有独立文档、撤销历史与视图位置；关闭有改动的标签会先询问。
 - 笔音效：复用上游 Rnote 音频素材（brush 循环与 15 个 marker 样本），默认关闭；可在 Settings 或 Canvas 菜单开启并调音量；静音模式下不播放。素材许可见 [docs/SOUND_LICENSES.md](docs/SOUND_LICENSES.md)。
@@ -43,7 +43,7 @@
 - 上游 `rnote-compose` 与 `resvg` 在 Android 侧以 Rust 静态库构建；SVG 光栅化不经过 Java 解析器。
 - 保存保留 64 位整数原值（例如笔刷 seed），包括 0.5–0.14 旧文件升级后的值。上游 `rnote-cli` 能直接打开 Android 保存的文件。
 
-暂不支持：文字与矢量图的原生编辑（文本可编辑，矢量图仅显示/变换/删除）。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。桌面版的标签总览、专注模式、笔音效与工作区文件夹浏览未实现；Workspace 改为最近打开的文档。导出为单页，PDF 不含背景图案。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
+暂不支持：文字与矢量图的原生编辑（文本可编辑，矢量图仅显示/变换/删除）。文本排版使用近似字宽，未实现上游 cosmic-text 的完整 shaping 与 ranged 属性。标签页只在内存中保留，进程被回收时仅恢复当前标签的未保存内容。导出为单页，PDF 不含背景图案。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
 
 ## 输入模式
 

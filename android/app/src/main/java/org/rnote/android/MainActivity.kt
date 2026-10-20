@@ -5,6 +5,7 @@ import android.view.KeyEvent as KeyboardEvent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var exportPdfLauncher: ActivityResultLauncher<String>
     private lateinit var importPdfLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var importSvgLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var workspaceFolderLauncher: ActivityResultLauncher<Uri?>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,6 +107,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+        workspaceFolderLauncher = registerForActivityResult(
+            ActivityResultContracts.OpenDocumentTree(),
+        ) { uri -> uri?.let { saveWorkspaceFolder(it) } }
         importSvgLauncher = registerForActivityResult(
             ActivityResultContracts.OpenDocument(),
         ) { uri -> uri?.let { importSvg(it) } }
@@ -128,6 +133,10 @@ class MainActivity : ComponentActivity() {
                     tabStates = editorModel.states(),
                     activeTab = editorModel.activeIndex,
                     recentDocuments = settings.recentDocuments(),
+                    workspaceFolderName = settings.workspaceFolder()?.second,
+                    workspaceFiles = workspaceFiles(),
+                    onChooseWorkspace = ::chooseWorkspaceFolder,
+                    onOpenWorkspaceFile = ::openRecentDocument,
                     onOpenRecent = ::openRecentDocument,
                     onNewTab = ::openNewTab,
                     onSelectTab = ::selectTab,
@@ -168,6 +177,70 @@ class MainActivity : ComponentActivity() {
     val tabCount: Int get() = editorModel.tabCount
     fun tabTitles(): List<String> = editorModel.titles()
     val activeTab: Int get() = editorModel.activeIndex
+
+    /** Lets the user choose the workspace folder for the file browser. */
+    fun chooseWorkspaceFolder() {
+        workspaceFolderLauncher.launch(null)
+    }
+
+    private fun saveWorkspaceFolder(uri: Uri) {
+        runCatching {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+        val name = runCatching { displayName(uri) }.getOrNull()
+            ?: runCatching {
+                android.provider.DocumentsContract.getTreeDocumentId(uri)
+                    .substringAfterLast(':')
+                    .substringAfterLast('/')
+                    .ifBlank { "Workspace" }
+            }.getOrNull()
+            ?: "Workspace"
+        settings.saveWorkspaceFolder(uri.toString(), name)
+        tabsVersion.intValue++
+    }
+
+    fun workspaceFolder(): Pair<String, String>? = settings.workspaceFolder()
+
+    /** Documents in the chosen workspace folder, filtered to .rnote files. */
+    fun workspaceFiles(): List<Pair<String, String>> {
+        val treeUri = workspaceFolder()?.first?.let(Uri::parse) ?: return emptyList()
+        val treeId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+            ?: return emptyList()
+        val childrenUri =
+            DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeId)
+        val files = mutableListOf<Pair<String, String>>()
+        runCatching {
+            contentResolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                ),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val documentId = cursor.getString(0) ?: continue
+                    val name = cursor.getString(1) ?: continue
+                    val mime = cursor.getString(2) ?: ""
+                    if (!name.endsWith(".rnote", ignoreCase = true) &&
+                        mime != "application/x-rnote"
+                    ) {
+                        continue
+                    }
+                    val documentUri =
+                        DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+                    files.add(documentUri.toString() to name)
+                }
+            }
+        }
+        return files.sortedBy { it.second.lowercase() }
+    }
 
     /** Starts the system picker for an SVG import. */
     fun chooseSvgToImport() {
@@ -391,18 +464,17 @@ class MainActivity : ComponentActivity() {
     private fun documentName(): String =
         state.document.file?.name ?: "${state.document.title}.rnote"
 
-    private fun displayName(uri: Uri): String? {
-        val cursor = contentResolver.query(
+    private fun displayName(uri: Uri): String? = runCatching {
+        contentResolver.query(
             uri,
             arrayOf(OpenableColumns.DISPLAY_NAME),
             null,
             null,
             null,
-        ) ?: return null
-        return cursor.use {
-            if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null
+        )?.use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
         }
-    }
+    }.getOrNull()
 
     private fun showError(error: Exception) {
         val message = (error as? RnoteError)?.message

@@ -14,6 +14,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -348,6 +349,21 @@ class EditorBehaviorTest {
 
         assertTrue(runCommand(JSONObject().put("type", "undo")).getBoolean("ok"))
         assertEquals(1, elementCount())
+    }
+
+    @Test
+    fun workspaceFolderSettingIsStored() {
+        launchEditor()
+        val settings = org.rnote.android.editor.EditorSettings(instrumentation.targetContext)
+        settings.clearWorkspaceFolder()
+        assertNull("No folder is chosen by default", settings.workspaceFolder())
+        settings.saveWorkspaceFolder("content://test/tree/Downloads", "Downloads")
+        val folder = settings.workspaceFolder()
+        assertNotNull(folder)
+        assertEquals("content://test/tree/Downloads", folder!!.first)
+        assertEquals("Downloads", folder.second)
+        // Do not leak the fake URI into later app runs.
+        settings.clearWorkspaceFolder()
     }
 
     @Test

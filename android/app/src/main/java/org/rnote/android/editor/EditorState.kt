@@ -403,13 +403,13 @@ class EditorState {
                 continue
             }
             val result = StrokeSplit.split(element.raw, bounds, element.strokeWidth) ?: continue
-            val next = result.leading
+            val next = result.leadingPath
             if (next != null) {
-                leading[element] = Element(next, element.layer)
+                leading[element] = element.withBrushPath(next)
             } else {
                 removed.add(element)
             }
-            for (piece in result.pieces) additions.add(Element(piece, element.layer))
+            for (piece in result.piecePaths) additions.add(element.withBrushPath(piece))
         }
         if (leading.isEmpty() && removed.isEmpty() && additions.isEmpty()) return false
         if (!eraseCheckpointed) {

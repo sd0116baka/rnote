@@ -33,13 +33,31 @@ class StrokeSplitTest {
         )
     }
 
-    private fun pathOf(raw: JSONObject): JSONObject =
-        raw.getJSONObject("brushstroke").getJSONObject("path")
+    private fun segmentCount(path: JSONObject): Int = path.getJSONArray("segments").length()
 
-    private fun segmentCount(raw: JSONObject): Int = pathOf(raw).getJSONArray("segments").length()
+    private fun startX(path: JSONObject): Double =
+        path.getJSONObject("start").getJSONArray("pos").getDouble(0)
 
-    private fun startX(raw: JSONObject): Double =
-        pathOf(raw).getJSONObject("start").getJSONArray("pos").getDouble(0)
+    @Test
+    fun splittingKeepsTheStyleOfTheOriginalStroke() {
+        val seed = "12126857806287394736"
+        val raw = JSONObject(
+            """{"brushstroke":{"path":{"start":{"pos":[0,0],"pressure":0.5},""" +
+                """"segments":[{"lineto":{"end":{"pos":[25,0],"pressure":0.5}}},{"lineto":{"end":{"pos":[50,0],"pressure":0.5}}},{"lineto":{"end":{"pos":[75,0],"pressure":0.5}}},{"lineto":{"end":{"pos":[100,0],"pressure":0.5}}}]},""" +
+                """"style":{"rough":{"stroke_width":4.0,"seed":$seed}}}}""",
+        )
+        val element = Element(raw)
+        val result = StrokeSplit.split(element.raw, Bounds(44f, -6f, 56f, 6f), 4f)!!
+        assertNotNull(result.leadingPath)
+        assertEquals(1, result.piecePaths.size)
+
+        val piece = element.withBrushPath(result.piecePaths[0])
+        assertTrue(
+            "The exact u64 seed must survive the split",
+            piece.payload().contains(seed),
+        )
+        assertTrue(piece.payload().contains("rough"))
+    }
 
     @Test
     fun splitsTheStrokeWhereTheEraserCoversIt() {
@@ -48,20 +66,14 @@ class StrokeSplitTest {
         assertNotNull("The covered stroke must split", result)
 
         // Segments 1 and 2 are covered: the original keeps segment 0 only.
-        assertNotNull(result!!.leading)
-        assertEquals(1, segmentCount(result.leading!!))
-        assertEquals(0.0, startX(result.leading!!), 0.001)
+        assertNotNull(result!!.leadingPath)
+        assertEquals(1, segmentCount(result.leadingPath!!))
+        assertEquals(0.0, startX(result.leadingPath!!), 0.001)
 
         // One piece remains, starting at the end of the last covered segment.
-        assertEquals(1, result.pieces.size)
-        assertEquals(75.0, startX(result.pieces[0]), 0.001)
-        assertEquals(2, segmentCount(result.pieces[0]))
-
-        // Style and pressure data survive the split.
-        val style = result.pieces[0].getJSONObject("brushstroke")
-            .getJSONObject("style").getJSONObject("smooth")
-        assertEquals(2.0, style.getDouble("stroke_width"), 0.001)
-        assertEquals(0x11 / 255.0, style.getJSONObject("stroke_color").getDouble("r"), 0.01)
+        assertEquals(1, result.piecePaths.size)
+        assertEquals(75.0, startX(result.piecePaths[0]), 0.001)
+        assertEquals(2, segmentCount(result.piecePaths[0]))
     }
 
     @Test
@@ -74,9 +86,9 @@ class StrokeSplitTest {
     fun erasingTheStartKeepsTheRest() {
         val raw = lineStroke(listOf(0f, 25f, 50f, 75f, 100f, 125f))
         val result = StrokeSplit.split(raw, Bounds(-6f, -6f, 6f, 6f), 2f)!!
-        assertNull("Nothing stays before the first covered segment", result.leading)
-        assertEquals(1, result.pieces.size)
-        assertEquals(25.0, startX(result.pieces[0]), 0.001)
+        assertNull("Nothing stays before the first covered segment", result.leadingPath)
+        assertEquals(1, result.piecePaths.size)
+        assertEquals(25.0, startX(result.piecePaths[0]), 0.001)
     }
 
     @Test
@@ -84,8 +96,8 @@ class StrokeSplitTest {
         // Upstream needs at least one segment before the split point.
         val raw = lineStroke(listOf(0f, 100f))
         val result = StrokeSplit.split(raw, Bounds(44f, -6f, 56f, 6f), 2f)!!
-        assertNull(result.leading)
-        assertTrue("A one-segment stroke cannot be split", result.pieces.isEmpty())
+        assertNull(result.leadingPath)
+        assertTrue("A one-segment stroke cannot be split", result.piecePaths.isEmpty())
     }
 
     @Test
@@ -120,8 +132,8 @@ class StrokeSplitTest {
         // The curve passes through (25, 20); the eraser covers that part only.
         val result = StrokeSplit.split(raw, Bounds(20f, 15f, 30f, 25f), 2f)
         assertNotNull("The curve must be hit", result)
-        assertNull(result!!.leading)
-        assertEquals(1, result.pieces.size)
-        assertEquals(50.0, startX(result.pieces[0]), 0.001)
+        assertNull(result!!.leadingPath)
+        assertEquals(1, result.piecePaths.size)
+        assertEquals(50.0, startX(result.piecePaths[0]), 0.001)
     }
 }

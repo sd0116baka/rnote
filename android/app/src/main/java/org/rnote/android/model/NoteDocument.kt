@@ -1,5 +1,9 @@
 package org.rnote.android.model
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonElement
+import com.google.gson.JsonNull
+import com.google.gson.JsonObject
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -26,6 +30,12 @@ class NoteDocument {
     var onChanged: (() -> Unit)? = null
 
     private class HistoryState(val metadata: JSONObject, val elements: List<Element>)
+
+    /**
+     * The engine snapshot exactly as read from the file. Saving starts from it,
+     * so untouched fields keep their original numbers.
+     */
+    private var sourceSnapshot: JsonObject? = null
 
     private val undoStates = ArrayDeque<HistoryState>()
     private val redoStates = ArrayDeque<HistoryState>()
@@ -142,35 +152,52 @@ class NoteDocument {
         get() = snapshot.optJSONObject("document")?.optJSONObject("config") ?: JSONObject()
 
     fun encode(): ByteArray {
-        val store = JSONObject(snapshot.toString())
-        // Both keys are app-level metadata. The iPad app reads "ipad_title".
-        store.put("android_title", title)
-        store.put("ipad_title", title)
-        val document = store.optJSONObject("document")?.let { JSONObject(it.toString()) } ?: JSONObject()
-        val bounds = paperBounds()
-        document.put("x", bounds.minX.toDouble())
-        document.put("y", bounds.minY.toDouble())
-        document.put("width", bounds.width.toDouble())
-        document.put("height", bounds.height.toDouble())
-        store.put("document", document)
+        // Start from the original snapshot so untouched fields, including large
+        // integers, are written back exactly.
+        val store = sourceSnapshot?.deepCopy() ?: RawJson.parseObject(snapshot.toString())
+        store.addProperty("android_title", title)
+        store.addProperty("ipad_title", title)
 
-        val strokes = JSONArray().put(JSONObject().put("value", JSONObject.NULL).put("version", 0))
-        val chrono = JSONArray().put(JSONObject().put("value", JSONObject.NULL).put("version", 0))
+        val document = store.getAsJsonObject("document") ?: JsonObject()
+        val bounds = paperBounds()
+        document.addProperty("x", bounds.minX)
+        document.addProperty("y", bounds.minY)
+        document.addProperty("width", bounds.width)
+        document.addProperty("height", bounds.height)
+        store.add("document", document)
+
+        val strokes = JsonArray().apply { add(emptySlot()) }
+        val chrono = JsonArray().apply { add(emptySlot()) }
         elementList.forEachIndexed { index, element ->
-            strokes.put(JSONObject().put("value", element.raw).put("version", 1))
-            chrono.put(
-                JSONObject()
-                    .put("value", JSONObject().put("t", index + 1).put("layer", element.layer))
-                    .put("version", 1),
+            strokes.add(slot(element.source ?: RawJson.parseElement(element.raw.toString()), 1))
+            val chronoValue = JsonObject().apply {
+                addProperty("t", index + 1)
+                add("layer", RawJson.of(element.layer))
+            }
+            chrono.add(slot(chronoValue, 1))
+        }
+        store.add("stroke_components", strokes)
+        store.add("chrono_components", chrono)
+        store.addProperty("chrono_counter", elementList.size + 1)
+
+        val wrapper = JsonObject().apply {
+            addProperty("version", RnoteFile.FORMAT_VERSION)
+            add(
+                "data",
+                JsonObject().apply { add("engine_snapshot", store) },
             )
         }
-        store.put("stroke_components", strokes)
-        store.put("chrono_components", chrono)
-        store.put("chrono_counter", elementList.size + 1)
-        val wrapper = JSONObject()
-            .put("version", RnoteFile.FORMAT_VERSION)
-            .put("data", JSONObject().put("engine_snapshot", store))
         return RnoteFile.compress(wrapper.toString().toByteArray(Charsets.UTF_8))
+    }
+
+    private fun emptySlot(): JsonObject = JsonObject().apply {
+        add("value", JsonNull.INSTANCE)
+        addProperty("version", 0)
+    }
+
+    private fun slot(value: JsonElement, version: Int): JsonObject = JsonObject().apply {
+        add("value", value)
+        addProperty("version", version)
     }
 
     /**
@@ -178,7 +205,21 @@ class NoteDocument {
      * are kept with their original JSON and marked unsupported.
      */
     fun decode(bytes: ByteArray) {
-        val wrapper = JSONObject(String(RnoteFile.decompress(bytes), Charsets.UTF_8))
+        val text = String(RnoteFile.decompress(bytes), Charsets.UTF_8)
+        val wrapper = JSONObject(text)
+        val losslessStore = runCatching {
+            val data = RawJson.parseObject(text).getAsJsonObject("data")
+            when {
+                data.has("engine_snapshot") -> data.getAsJsonObject("engine_snapshot")
+                data.has("store_snapshot") -> {
+                    val snapshot = data.getAsJsonObject("store_snapshot")
+                    val document = data.get("document") ?: data.get("sheet")
+                    if (document != null) snapshot.add("document", document)
+                    snapshot
+                }
+                else -> null
+            }
+        }.getOrNull()
         val version = wrapper.optString("version", "")
         val parts = version.split('.').mapNotNull { it.toIntOrNull() }
         if (parts.size < 2 || parts[0] != 0 || parts[1] !in 5..15) {
@@ -207,6 +248,13 @@ class NoteDocument {
         if (parts[1] < 13) upgradeDocumentConfig(store)
 
         val chronology = store.optJSONArray("chrono_components") ?: JSONArray()
+        // Only current-format values are reused as-is. Older ones are upgraded
+        // below, so they are written back from the upgraded JSON.
+        val losslessComponents = if (parts[1] >= 15) {
+            losslessStore?.get("stroke_components")?.takeIf { it.isJsonArray }?.asJsonArray
+        } else {
+            null
+        }
         val indexed = mutableListOf<Pair<Int, Element>>()
         for (index in 0 until strokes.length()) {
             val entry = strokes.optJSONObject(index) ?: continue
@@ -218,10 +266,18 @@ class NoteDocument {
             }
             val normalized = if (parts[1] < 15) upgraded(JSONObject(raw.toString())) as JSONObject
             else JSONObject(raw.toString())
+            val source = losslessComponents
+                ?.takeIf { index < it.size() }
+                ?.get(index)
+                ?.takeIf { it.isJsonObject }
+                ?.asJsonObject
+                ?.get("value")
+                ?.takeIf { !it.isJsonNull }
             val layer = chronology(chrono)
-            indexed.add(chrono.optInt("t", index) to Element(normalized, layer))
+            indexed.add(chrono.optInt("t", index) to Element(normalized, layer, source = source))
         }
         snapshot = store
+        sourceSnapshot = losslessStore
         snapshot.remove("stroke_components")
         snapshot.remove("chrono_components")
         snapshot.remove("chrono_counter")

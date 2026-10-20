@@ -27,6 +27,7 @@
 - 打开官方 0.15 测试文件：414 个对象，410 个可绘制，4 个保留但不编辑。
 - 打开旧版文件（0.5 至 0.15），读取时自动升级格式。
 - 保存时同时写入 `android_title` 与 `ipad_title`；iPad 版可读取同一标题。
+- 保存保留 64 位整数原值（例如笔刷 seed）。上游 `rnote-cli` 能直接打开 Android 保存的文件。
 
 暂不支持：文本输入、位图 / 矢量图编辑与显示（保留原始 JSON，显示橙色占位）、选择工具、PDF 导入导出、文档标签页、笔音效。粗笔（rough）与纹理（textured）笔刷没有完整渲染支持，显示为简化笔迹。
 
@@ -119,10 +120,23 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 
 限制：应用必须在前台。进程被杀后，先执行 `am start` 再发命令；系统会阻止后台启动界面。打开较大的文件需要等待解析完成，再读取状态文件。
 
+## 桌面互操作验证
+
+上游 CLI 可以直接校验 Android 保存的文件：
+
+```sh
+# 一次性准备（需要 pango、gdk-pixbuf、librsvg）
+brew install pango gdk-pixbuf librsvg
+cargo build -p rnote-cli --release
+
+./target/release/rnote-cli test <android-saved.rnote>
+./target/release/rnote-cli export doc-pages --output-dir /tmp/out --export-format svg <android-saved.rnote>
+```
+
 ## 测试
 
 ```sh
-./gradlew :app:testDebugUnitTest            # 41 项 JVM 单元测试
+./gradlew :app:testDebugUnitTest            # 44 项 JVM 单元测试
 ./gradlew :app:assembleDebugAndroidTest     # 设备测试 APK
 adb -s <serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb -s <serial> shell am instrument -w org.rnote.android.test/androidx.test.runner.AndroidJUnitRunner  # 25 项

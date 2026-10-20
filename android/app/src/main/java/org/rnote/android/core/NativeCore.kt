@@ -25,7 +25,10 @@ object NativeCore {
         if (loaded) runCatching { nativeCoreVersion() }.getOrNull() ?: "unavailable" else "unavailable"
 
     /** Composes a brushstroke or shapestroke object into drawing commands. */
-    fun compose(raw: JSONObject): JSONObject? = call { nativeCompose(raw.toString()) }
+    fun compose(raw: JSONObject): JSONObject? = compose(raw.toString())
+
+    /** Composes from the original JSON text, so large numbers stay exact. */
+    fun compose(payload: String): JSONObject? = call { nativeCompose(payload) }
 
     /** Models captured samples with the upstream simple/curved/modeled builders. */
     fun buildPath(samples: JSONArray, mode: Int = 2): JSONObject? =

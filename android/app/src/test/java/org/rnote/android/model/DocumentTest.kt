@@ -77,6 +77,40 @@ class DocumentTest {
     }
 
     @Test
+    fun largeIntegerValuesSurviveASaveRoundTrip() {
+        // Upstream stores brush seeds as u64. Values above Long.MAX_VALUE must
+        // stay integers, or the desktop app rejects the file.
+        val seed = "12126857806287394736"
+        val json = """{"version":"0.15.0","data":{"engine_snapshot":{""" +
+            """"document":{"x":0,"y":0,"width":794,"height":1123,"config":{"layout":"infinite"}},""" +
+            """"camera":{"offset":[0,0],"size":[1000,800],"zoom":1},""" +
+            """"stroke_components":[{"value":null,"version":0},{"value":{"brushstroke":{"path":{"start":{"pos":[0,0],"pressure":0.5},"segments":[{"lineto":{"end":{"pos":[10,10],"pressure":0.5}}}]},"style":{"rough":{"stroke_width":4.0,"seed":$seed}}}},"version":1}],""" +
+            """"chrono_components":[{"value":null,"version":0},{"value":{"t":1,"layer":{"user_layer":0}},"version":1}],""" +
+            """"chrono_counter":2}}}"""
+
+        val document = NoteDocument()
+        document.decode(org.rnote.android.model.RnoteFile.compress(json.toByteArray()))
+        assertEquals(1, document.elements.size)
+
+        val saved = String(org.rnote.android.model.RnoteFile.decompress(document.encode()))
+        assertTrue("The u64 seed must stay an integer: $saved", saved.contains(seed))
+        assertFalse("No floating point form is allowed", saved.contains("E19"))
+    }
+
+    @Test
+    fun officialFixtureKeepsItsLargeSeedLiteral() {
+        val directory = fixtureDirectory()
+        val file = File(directory, "v0-15-0-test.rnote")
+        val document = NoteDocument()
+        document.load(file)
+        val saved = String(org.rnote.android.model.RnoteFile.decompress(document.encode()))
+        assertTrue(
+            "The fixture seed must survive a re-save",
+            saved.contains("12126857806287394736"),
+        )
+    }
+
+    @Test
     fun savesTitleForBothApps() {
         val document = NoteDocument()
         document.title = "Shared title"

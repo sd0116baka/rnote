@@ -3,7 +3,9 @@
 日期：2026-10-19。验证范围：Debug 构建、Android 平板模拟器。
 本记录区分模拟器结果与真机结果。模拟器输入不等于真机手写笔验证。
 
-验证期间模拟器出现 2 次系统服务无响应。重启模拟器并关闭窗口动画后，完整 19 项设备测试一次通过（54 秒）。
+验证期间模拟器出现 2 次系统服务无响应。重启模拟器并关闭窗口动画后，完整设备测试一次通过（约 55 秒）。
+
+桌面互操作验证使用上游 `rnote-cli`（`cargo build -p rnote-cli --release`，需要 pango / gdk-pixbuf / librsvg）。
 
 ## 环境
 
@@ -23,8 +25,8 @@
 验证 APK：
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
-- 大小：16,190,752 字节
-- SHA-256：`efbb873ce9301d154e2180aa26ec9ccd43c0fad94407b3a5e5efa41b90b611f9`
+- 大小：18,342,241 字节
+- SHA-256：`551adad9374ddac45823c6de8defb5a67382f381361e206d80c9268241d94007`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -35,7 +37,7 @@ cd android
 ```
 
 - `BUILD SUCCESSFUL`。
-- JVM 单元测试 41 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开、分割橡皮几何与状态、Shaper 状态与样式；Camera 与 InputPolicy。
+- JVM 单元测试 44 项，0 失败：文档默认值、添加/撤销/重做、编码解码往返、保存后重载可编辑、未知对象保留、版本拒绝、官方 fixture 读取与往返、0.15 之前笔迹路径升级、双平台标题键；编辑状态历史、橡皮单检查点、橡皮不删除保留对象、视图状态记录与重置、恢复副本写入/恢复/丢弃、流式保存/打开、分割橡皮几何与状态、Shaper 状态与样式、64 位整数保存保真；Camera 与 InputPolicy。
 
 ## 设备测试
 
@@ -77,6 +79,10 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 橡皮模式持久化 | 设备测试 `eraserStyleAndWidthSurviveRecreation` | 重建后仍为 `split_colliding_strokes`、宽度 30 |
 | Shaper 矩形 | 选 Shaper 与 Rect，手指从 (500,400) 拖到 (1200,900) | 提交 1 个对象；截图四条边在行 399/900 与列 499/1201 |
 | Shaper 折线 | 画一笔后点击 `Finish shape` | 构造中显示按钮；点击后提交，对象数 2 → 3 |
+| 桌面打开（重存 fixture） | `rnote-cli test /tmp/roundtrip2.rnote` | 通过 |
+| 桌面导出对比 | `rnote-cli export doc-pages --format svg` 原始 fixture 与 Android 重存文件 | 两份 SVG 完全一致：4,446,208 与 114,764 字节 |
+| 桌面打开（新建文件） | Android 新建形状与笔迹后 `rnote-cli test` | 通过 |
+| 64 位整数保真 | 单元测试与 fixture 重存 | `seed 12126857806287394736` 原样保留，不再变成 `1.21e+19` |
 | Shaper 设备测试 | `shaperCommitsOneConstructionAndUndoRemovesIt`、`polygonWaitsForFinishBeforeItIsCommitted` | 一次撤销删除整个构造；多边形先等待 `finish` |
 | 界面重建保留文档 | 设备测试 `ActivityScenario.recreate()` | 文档、对象数与修订号不变；`canUndo=true` |
 | 新建确认 | 画 1 笔后点击 `New` | 显示 `Discard changes?`；`Cancel` 保留 1 笔；`Discard` 清空 |

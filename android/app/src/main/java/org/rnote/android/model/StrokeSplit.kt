@@ -22,8 +22,8 @@ import kotlin.math.min
  * count and the split points close without stroking the outline.
  */
 object StrokeSplit {
-    /** Result of one split attempt. [leading] is null when nothing stays. */
-    class SplitResult(val leading: JSONObject?, val pieces: List<JSONObject>)
+    /** Result of one split attempt. [leadingPath] is null when nothing stays. */
+    class SplitResult(val leadingPath: JSONObject?, val piecePaths: List<JSONObject>)
 
     private const val MAX_HITBOX_DIAGONAL = 15.0
     private const val MAX_SUBSEGMENT_ELEMENTS = 5
@@ -43,8 +43,8 @@ object StrokeSplit {
         if (hits.isEmpty()) return null
 
         val firstHit = hits.first()
-        val leading = if (firstHit > 0) {
-            brushStroke(body, start, segmentList.subList(0, firstHit))
+        val leadingPath = if (firstHit > 0) {
+            brushPath(start, segmentList.subList(0, firstHit))
         } else {
             null
         }
@@ -53,11 +53,11 @@ object StrokeSplit {
         var previous = firstHit
         for (index in 1 until hits.size) {
             val hit = hits[index]
-            addPiece(body, segmentList, previous, hit, pieces)
+            addPiece(segmentList, previous, hit, pieces)
             previous = hit
         }
-        addPiece(body, segmentList, previous, segmentList.size, pieces)
-        return SplitResult(leading, pieces)
+        addPiece(segmentList, previous, segmentList.size, pieces)
+        return SplitResult(leadingPath, pieces)
     }
 
     /** Mirrors `PenPath::hittest` for a stroke with at least one segment. */
@@ -157,7 +157,6 @@ object StrokeSplit {
     }
 
     private fun addPiece(
-        body: JSONObject,
         segments: List<JSONObject>,
         from: Int,
         until: Int,
@@ -166,21 +165,12 @@ object StrokeSplit {
         if (until - from <= 1) return
         val slice = segments.subList(from, until)
         val startElement = endElement(slice[0]) ?: return
-        pieces.add(brushStroke(body, startElement, slice.subList(1, slice.size)))
+        pieces.add(brushPath(startElement, slice.subList(1, slice.size)))
     }
 
-    private fun brushStroke(
-        body: JSONObject,
-        start: JSONObject,
-        segments: List<JSONObject>,
-    ): JSONObject {
-        val copy = JSONObject(body.toString())
-        val path = JSONObject()
-            .put("start", JSONObject(start.toString()))
-            .put("segments", JSONArray(segments.map { JSONObject(it.toString()) }))
-        copy.put("path", path)
-        return JSONObject().put("brushstroke", copy)
-    }
+    private fun brushPath(start: JSONObject, segments: List<JSONObject>): JSONObject = JSONObject()
+        .put("start", JSONObject(start.toString()))
+        .put("segments", JSONArray(segments.map { JSONObject(it.toString()) }))
 
     private fun endElement(segment: JSONObject): JSONObject? {
         val key = segment.keys().asSequence().firstOrNull() ?: return null

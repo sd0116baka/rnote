@@ -40,7 +40,7 @@ class Composition private constructor(
 
     companion object {
         /** Composes an element through the native core, or null when unavailable. */
-        fun compose(element: Element): Composition? = from(NativeCore.compose(element.raw))
+        fun compose(element: Element): Composition? = from(NativeCore.compose(element.payload()))
 
         fun from(result: JSONObject?): Composition? {
             if (result == null) return null

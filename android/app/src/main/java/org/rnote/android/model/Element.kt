@@ -1,5 +1,6 @@
 package org.rnote.android.model
 
+import com.google.gson.JsonElement
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.hypot
@@ -14,10 +15,19 @@ class Element(
     raw: JSONObject,
     layer: Any = JSONObject().put("user_layer", 0),
     val id: Long = nextId(),
+    source: JsonElement? = null,
 ) {
+    /**
+     * The value exactly as it was read from the file, kept until the element
+     * changes. Saving and composing use it, so large numbers stay exact.
+     */
+    var source: JsonElement? = source
+        private set
+
     var raw: JSONObject = raw
         set(value) {
             field = value
+            source = null
             rebuild()
         }
 
@@ -103,6 +113,27 @@ class Element(
                 supported = false
             }
         }
+    }
+
+    /** Payload for the native core and for saving. */
+    fun payload(): String = source?.toString() ?: raw.toString()
+
+    /**
+     * Copy with a different brush path. The style subtree, including values
+     * such as a `u64` seed, comes from [source] when it exists.
+     */
+    fun withBrushPath(path: JSONObject): Element {
+        val nextRaw = JSONObject(raw.toString())
+        nextRaw.getJSONObject("brushstroke").put("path", path)
+        val nextSource = source?.let { value ->
+            runCatching {
+                val copy = value.deepCopy()
+                copy.asJsonObject.getAsJsonObject("brushstroke")
+                    .add("path", RawJson.parseElement(path.toString()))
+                copy
+            }.getOrNull()
+        }
+        return Element(nextRaw, layer, source = nextSource)
     }
 
     /** True when the stroke or its placeholder area is close enough to the point. */

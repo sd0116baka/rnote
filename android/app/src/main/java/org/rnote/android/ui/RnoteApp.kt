@@ -116,6 +116,8 @@ private data class EditorSnapshot(
     val showBorders: Boolean,
     val penSounds: Boolean,
     val penSoundVolume: Float,
+    val blockPinchZoom: Boolean,
+    val respectBorders: Boolean,
     val canUndo: Boolean,
     val canRedo: Boolean,
 )
@@ -152,6 +154,8 @@ fun RnoteApp(
     onPersistEraserWidth: (Float) -> Unit,
     onPersistPenSounds: (Boolean) -> Unit,
     onPersistPenSoundVolume: (Float) -> Unit,
+    onPersistBlockPinchZoom: (Boolean) -> Unit,
+    onPersistRespectBorders: (Boolean) -> Unit,
     onExit: () -> Unit,
 ) {
     var revision by remember(state) { mutableLongStateOf(state.revision) }
@@ -207,6 +211,8 @@ fun RnoteApp(
         showBorders = state.showBorders,
         penSounds = state.penSoundsEnabled,
         penSoundVolume = state.penSoundVolume,
+        blockPinchZoom = state.blockPinchZoom,
+        respectBorders = state.respectBordersWhenPasting,
         canUndo = state.canUndo,
         canRedo = state.canRedo,
     )
@@ -267,6 +273,16 @@ fun RnoteApp(
                         onPenSoundVolume = { volume ->
                             state.setPenSoundVolume(volume)
                             onPersistPenSoundVolume(volume)
+                        },
+                        onToggleBlockPinchZoom = {
+                            val block = !state.blockPinchZoom
+                            state.setBlockPinchZoom(block)
+                            onPersistBlockPinchZoom(block)
+                        },
+                        onToggleRespectBorders = {
+                            val respect = !state.respectBordersWhenPasting
+                            state.setRespectBordersWhenPasting(respect)
+                            onPersistRespectBorders(respect)
                         },
                         onToggle = { sidebarVisible = false },
                     )
@@ -466,6 +482,16 @@ fun RnoteApp(
                 val enabled = !state.penSoundsEnabled
                 state.setPenSoundsEnabled(enabled)
                 onPersistPenSounds(enabled)
+            },
+            onToggleBlockPinchZoom = {
+                val block = !state.blockPinchZoom
+                state.setBlockPinchZoom(block)
+                onPersistBlockPinchZoom(block)
+            },
+            onToggleRespectBorders = {
+                val respect = !state.respectBordersWhenPasting
+                state.setRespectBordersWhenPasting(respect)
+                onPersistRespectBorders(respect)
             },
         )
     }
@@ -1069,6 +1095,8 @@ private fun Sidebar(
     onShortcuts: () -> Unit,
     onPenSounds: (Boolean) -> Unit,
     onPenSoundVolume: (Float) -> Unit,
+    onToggleBlockPinchZoom: () -> Unit,
+    onToggleRespectBorders: () -> Unit,
     onToggle: () -> Unit,
 ) {
     Surface(
@@ -1119,6 +1147,8 @@ private fun Sidebar(
                     onShortcuts = onShortcuts,
                     onPenSounds = onPenSounds,
                     onPenSoundVolume = onPenSoundVolume,
+                    onToggleBlockPinchZoom = onToggleBlockPinchZoom,
+                    onToggleRespectBorders = onToggleRespectBorders,
                 )
             }
         }
@@ -1202,6 +1232,8 @@ private fun SettingsPage(
     onShortcuts: () -> Unit,
     onPenSounds: (Boolean) -> Unit,
     onPenSoundVolume: (Float) -> Unit,
+    onToggleBlockPinchZoom: () -> Unit,
+    onToggleRespectBorders: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -1273,6 +1305,17 @@ private fun SettingsPage(
                 }
             }
         }
+        Text("Canvas", style = MaterialTheme.typography.labelLarge)
+        FilterChip(
+            selected = snapshot.blockPinchZoom,
+            onClick = onToggleBlockPinchZoom,
+            label = { Text("Block pinch zoom") },
+        )
+        FilterChip(
+            selected = snapshot.respectBorders,
+            onClick = onToggleRespectBorders,
+            label = { Text("Respect borders when pasting") },
+        )
         Text("Pen sounds", style = MaterialTheme.typography.labelLarge)
         FilterChip(
             selected = snapshot.penSounds,
@@ -1429,6 +1472,8 @@ private fun CanvasMenuDialog(
     onToggleTouchDrawing: () -> Unit,
     onClear: () -> Unit,
     onTogglePenSounds: () -> Unit,
+    onToggleBlockPinchZoom: () -> Unit,
+    onToggleRespectBorders: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1449,6 +1494,16 @@ private fun CanvasMenuDialog(
                     selected = snapshot.penSounds,
                     onClick = onTogglePenSounds,
                     label = { Text("Pen sounds") },
+                )
+                FilterChip(
+                    selected = snapshot.blockPinchZoom,
+                    onClick = onToggleBlockPinchZoom,
+                    label = { Text("Block pinch zoom") },
+                )
+                FilterChip(
+                    selected = snapshot.respectBorders,
+                    onClick = onToggleRespectBorders,
+                    label = { Text("Respect borders") },
                 )
                 TextButton(onClick = onClear) { Text("Clear document") }
             }

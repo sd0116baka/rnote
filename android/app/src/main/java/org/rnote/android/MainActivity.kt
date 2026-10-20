@@ -163,6 +163,8 @@ class MainActivity : ComponentActivity() {
                     onPersistEraserWidth = settings::saveEraserWidth,
                     onPersistPenSounds = settings::savePenSounds,
                     onPersistPenSoundVolume = settings::savePenSoundVolume,
+                    onPersistBlockPinchZoom = settings::saveBlockPinchZoom,
+                    onPersistRespectBorders = settings::saveRespectBordersWhenPasting,
                     onExit = {
                         state.discardRecovery()
                         finish()

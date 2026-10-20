@@ -874,7 +874,9 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 val center = navigationCenter(event)
                 camera.panBy(center[0] - lastMidX, center[1] - lastMidY)
                 val distance = navigationDistance(event)
-                if (navPointers.size >= 2 && lastDistance > 1f && distance > 1f) {
+                if (!state.blockPinchZoom && navPointers.size >= 2 &&
+                    lastDistance > 1f && distance > 1f
+                ) {
                     camera.zoomBy(distance / lastDistance, center[0], center[1])
                 }
                 lastMidX = center[0]

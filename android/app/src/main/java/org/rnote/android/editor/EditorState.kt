@@ -102,6 +102,10 @@ class EditorState {
         private set
     var penSoundsEnabled: Boolean = false
         private set
+    var blockPinchZoom: Boolean = false
+        private set
+    var respectBordersWhenPasting: Boolean = false
+        private set
     var penSoundVolume: Float = 0.5f
         private set
     private var selection: Set<Long> = emptySet()
@@ -134,6 +138,16 @@ class EditorState {
 
     fun selectedElements(): List<Element> =
         document.elements.filter { it.id in selection }
+
+    fun setBlockPinchZoom(block: Boolean) {
+        blockPinchZoom = block
+        notifyChanged()
+    }
+
+    fun setRespectBordersWhenPasting(respect: Boolean) {
+        respectBordersWhenPasting = respect
+        notifyChanged()
+    }
 
     fun setPenSoundsEnabled(enabled: Boolean) {
         penSoundsEnabled = enabled
@@ -243,9 +257,27 @@ class EditorState {
     /** Pastes the clipboard with a small offset, as one undo step. */
     fun pasteClipboard(offset: Float = 20f): Int {
         if (clipboard.isEmpty()) return 0
+        var dx = offset
+        var dy = offset
+        if (respectBordersWhenPasting && document.isBounded()) {
+            // Keep the pasted elements inside the page by shifting the offset.
+            var union: Bounds? = null
+            for ((payload, layer) in clipboard) {
+                val bounds = Element(JSONObject(payload), layer).bounds
+                union = union?.union(bounds) ?: bounds
+            }
+            val paper = document.paperBounds()
+            val bounds = union
+            if (bounds != null) {
+                if (bounds.minX + dx < paper.minX) dx = paper.minX - bounds.minX
+                if (bounds.maxX + dx > paper.maxX) dx = paper.maxX - bounds.maxX
+                if (bounds.minY + dy < paper.minY) dy = paper.minY - bounds.minY
+                if (bounds.maxY + dy > paper.maxY) dy = paper.maxY - bounds.maxY
+            }
+        }
         val ops = JSONArray().put(
-            JSONObject().put("type", "translate").put("dx", offset.toDouble())
-                .put("dy", offset.toDouble()),
+            JSONObject().put("type", "translate").put("dx", dx.toDouble())
+                .put("dy", dy.toDouble()),
         )
         val additions = clipboard.mapNotNull { (payload, layer) ->
             val text = NativeCore.transform(payload, ops) ?: return@mapNotNull null

@@ -708,6 +708,60 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun blockPinchZoomKeepsTheCameraFixed() {
+        launchEditor()
+        runCommand(
+            JSONObject().put("type", "setCanvasOptions").put("blockPinchZoom", true),
+        )
+        var before = 0f
+        scenario.onActivity { before = it.canvasView!!.zoom() }
+        pinch(fromDistance = 200f, toDistance = 500f)
+        var after = 0f
+        scenario.onActivity { after = it.canvasView!!.zoom() }
+        assertEquals("Pinch must be blocked", before, after, 0.0001f)
+
+        runCommand(
+            JSONObject().put("type", "setCanvasOptions").put("blockPinchZoom", false),
+        )
+        pinch(fromDistance = 200f, toDistance = 500f)
+        scenario.onActivity { after = it.canvasView!!.zoom() }
+        assertTrue("Pinch must work again", after > before)
+    }
+
+    @Test
+    fun respectBordersPastingStaysInsideThePage() {
+        launchEditor()
+        runCommand(
+            JSONObject().put("type", "setDocument").put("layout", "fixed_size")
+                .put("pageWidth", 595.0).put("pageHeight", 842.0),
+        )
+        runCommand(strokeCommand(100f to 100f, 200f to 120f))
+        runCommand(
+            JSONObject().put("type", "select").put("mode", "rectangle").put(
+                "points",
+                JSONArray().put(JSONArray().put(50).put(50))
+                    .put(JSONArray().put(300).put(200)),
+            ),
+        )
+        assertTrue(runCommand(JSONObject().put("type", "copySelection")).getBoolean("ok"))
+        runCommand(
+            JSONObject().put("type", "setCanvasOptions").put("respectBorders", true),
+        )
+        val pasted = runCommand(
+            JSONObject().put("type", "pasteClipboard").put("offset", 5000),
+        )
+        assertTrue(pasted.getBoolean("ok"))
+        assertEquals(2, pasted.getInt("elementCount"))
+        var lastBounds: org.rnote.android.model.Bounds? = null
+        scenario.onActivity { lastBounds = it.state.document.elements.last().bounds }
+        val bounds = lastBounds!!
+        assertTrue("Pasted bounds ${bounds} must stay in the page", bounds.minX >= 0f)
+        assertTrue(bounds.maxX <= 595.1f)
+        assertTrue(bounds.minY >= 0f)
+        assertTrue(bounds.maxY <= 842.1f)
+    }
+
+    @Test
     fun continuousLayoutExportsMultiplePdfPages() {
         launchEditor()
         runCommand(

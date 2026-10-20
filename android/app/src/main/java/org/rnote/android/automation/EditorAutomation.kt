@@ -92,6 +92,18 @@ object EditorAutomation {
                 } ?: throw RnoteError("No text at that position.")
                 state.updateText(element, value)
             }
+            "setCanvasOptions" -> {
+                if (command.has("blockPinchZoom")) {
+                    val block = command.optBoolean("blockPinchZoom")
+                    state.setBlockPinchZoom(block)
+                    EditorSettings(activity).saveBlockPinchZoom(block)
+                }
+                if (command.has("respectBorders")) {
+                    val respect = command.optBoolean("respectBorders")
+                    state.setRespectBordersWhenPasting(respect)
+                    EditorSettings(activity).saveRespectBordersWhenPasting(respect)
+                }
+            }
             "setPenSounds" -> {
                 if (command.has("enabled")) {
                     val enabled = command.optBoolean("enabled")
@@ -461,6 +473,8 @@ object EditorAutomation {
             .put("pageHeight", state.document.paperBounds().height.toDouble())
             .put("exportFormats", JSONArray(org.rnote.android.export.ExportService.FORMATS))
             .put("penSounds", state.penSoundsEnabled)
+            .put("blockPinchZoom", state.blockPinchZoom)
+            .put("respectBorders", state.respectBordersWhenPasting)
             .put("penSoundVolume", state.penSoundVolume.toDouble())
             .put("textSize", state.textSize.toDouble())
             .put("textBold", state.textBold)

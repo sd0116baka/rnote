@@ -484,6 +484,53 @@ class EditorBehaviorTest {
 
         press(org.rnote.android.ui.ShortcutAction.ERASER)
         assertEquals("ERASER", runCommand(JSONObject().put("type", "state")).getString("tool"))
+        runCommand(JSONObject().put("type", "selectTab").put("index", 0))
+
+        runCommand(JSONObject().put("type", "selectAll"))
+        press(org.rnote.android.ui.ShortcutAction.NUDGE_RIGHT)
+        val snappedBefore = runCommand(JSONObject().put("type", "state"))
+        assertTrue(snappedBefore.getBoolean("ok"))
+        press(org.rnote.android.ui.ShortcutAction.DUPLICATE_SELECTION)
+        assertEquals(2, elementCount())
+        press(org.rnote.android.ui.ShortcutAction.TOGGLE_SNAP)
+        assertTrue(runCommand(JSONObject().put("type", "state")).getBoolean("snapPositions"))
+        press(org.rnote.android.ui.ShortcutAction.COLOR_7)
+        assertEquals(
+            0xFFA31F33.toInt(),
+            runCommand(JSONObject().put("type", "state")).getInt("inkColor"),
+        )
+        scenario.onActivity { it.applyShortcut(org.rnote.android.ui.ShortcutAction.NEXT_TAB) }
+        assertEquals(1, runCommand(JSONObject().put("type", "state")).getInt("activeTab"))
+    }
+
+    @Test
+    fun selectionCommandsSelectDuplicateAndNudge() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 200f to 120f))
+        runCommand(
+            JSONObject().put("type", "select").put("mode", "rectangle").put(
+                "points",
+                JSONArray().put(JSONArray().put(80).put(80))
+                    .put(JSONArray().put(250).put(160)),
+            ),
+        ).let { assertEquals(1, it.getInt("selectionCount")) }
+
+        val duplicated = runCommand(JSONObject().put("type", "duplicateSelection"))
+        assertEquals(2, duplicated.getInt("elementCount"))
+        assertEquals(1, duplicated.getInt("selectionCount"))
+
+        var before = 0f
+        var after = 0f
+        scenario.onActivity { before = it.state.document.elements.last().bounds.minX }
+        runCommand(
+            JSONObject().put("type", "nudgeSelection").put("dx", 10).put("dy", 0),
+        )
+        scenario.onActivity { after = it.state.document.elements.last().bounds.minX }
+        assertEquals(before + 10f, after, 0.01f)
+
+        val all = runCommand(JSONObject().put("type", "selectAll"))
+        assertEquals(2, all.getInt("selectionCount"))
+        assertEquals(0, runCommand(JSONObject().put("type", "clearSelection")).getInt("selectionCount"))
     }
 
     @Test

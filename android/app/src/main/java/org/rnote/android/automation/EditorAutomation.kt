@@ -131,6 +131,13 @@ object EditorAutomation {
             }
             "select" -> select(state, command)
             "clearSelection" -> state.clearSelection()
+            "selectAll" -> state.selectAll()
+            "duplicateSelection" -> state.duplicateSelection()
+            "nudgeSelection" -> {
+                val dx = command.optDouble("dx", 0.0).toFloat()
+                val dy = command.optDouble("dy", 0.0).toFloat()
+                state.nudgeSelection(dx, dy)
+            }
             "deleteSelection" -> {
                 if (!state.deleteSelection()) throw RnoteError("Nothing is selected.")
             }
@@ -526,6 +533,7 @@ object EditorAutomation {
             .put("shapeKind", state.shapeKind)
             .put("shapeFill", state.shapeFill)
             .put("fillColor", state.fillColor)
+            .put("inkColor", state.inkColor)
             .put("shapeInProgress", state.shapeInProgress)
             .put("layout", state.layout)
             .put("pattern", state.backgroundPattern)

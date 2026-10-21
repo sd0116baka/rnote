@@ -39,7 +39,61 @@ class ShortcutsTest {
     }
 
     @Test
-    fun plainKeysHandleSelectionAndEscape() {
+    fun desktopSelectionAndMenuAccelerators() {
+        assertEquals(ShortcutAction.SELECT_ALL, Shortcuts.action(KeyEvent.KEYCODE_A, true, false))
+        assertEquals(
+            ShortcutAction.DUPLICATE_SELECTION,
+            Shortcuts.action(KeyEvent.KEYCODE_D, true, false),
+        )
+        assertEquals(
+            ShortcutAction.TOGGLE_SNAP,
+            Shortcuts.action(KeyEvent.KEYCODE_P, true, true),
+        )
+        assertEquals(
+            ShortcutAction.TOGGLE_OVERVIEW,
+            Shortcuts.action(KeyEvent.KEYCODE_O, true, true),
+        )
+        assertEquals(
+            ShortcutAction.OPEN,
+            Shortcuts.action(KeyEvent.KEYCODE_O, true, false),
+        )
+        assertEquals(
+            ShortcutAction.CLEAR_DOCUMENT,
+            Shortcuts.action(KeyEvent.KEYCODE_L, true, false),
+        )
+        assertEquals(
+            ShortcutAction.NEXT_TAB,
+            Shortcuts.action(KeyEvent.KEYCODE_TAB, true, false),
+        )
+        assertEquals(
+            ShortcutAction.PREVIOUS_TAB,
+            Shortcuts.action(KeyEvent.KEYCODE_TAB, true, true),
+        )
+        assertEquals(
+            ShortcutAction.SHOW_SHORTCUTS,
+            Shortcuts.action(KeyEvent.KEYCODE_SLASH, true, true),
+        )
+        assertNull(Shortcuts.action(KeyEvent.KEYCODE_TAB, false, false))
+    }
+
+    @Test
+    fun functionKeysOpenMenusAndFocusMode() {
+        assertEquals(
+            ShortcutAction.OPEN_CANVAS_MENU,
+            Shortcuts.action(KeyEvent.KEYCODE_F9, false, false),
+        )
+        assertEquals(
+            ShortcutAction.OPEN_APP_MENU,
+            Shortcuts.action(KeyEvent.KEYCODE_F10, false, false),
+        )
+        assertEquals(
+            ShortcutAction.TOGGLE_FOCUS,
+            Shortcuts.action(KeyEvent.KEYCODE_F11, false, false),
+        )
+    }
+
+    @Test
+    fun plainKeysHandleSelectionEscapeAndPalette() {
         assertEquals(
             ShortcutAction.DELETE_SELECTION,
             Shortcuts.action(KeyEvent.KEYCODE_DEL, false, false),
@@ -49,7 +103,17 @@ class ShortcutsTest {
             Shortcuts.action(KeyEvent.KEYCODE_FORWARD_DEL, false, false),
         )
         assertEquals(ShortcutAction.ESCAPE, Shortcuts.action(KeyEvent.KEYCODE_ESCAPE, false, false))
+        assertEquals(ShortcutAction.COLOR_1, Shortcuts.action(KeyEvent.KEYCODE_1, false, false))
+        assertEquals(ShortcutAction.COLOR_9, Shortcuts.action(KeyEvent.KEYCODE_9, false, false))
+        assertEquals(ShortcutAction.PEN, Shortcuts.action(KeyEvent.KEYCODE_1, true, false))
         assertNull(Shortcuts.action(KeyEvent.KEYCODE_A, false, false))
-        assertNull(Shortcuts.action(KeyEvent.KEYCODE_A, true, false))
+    }
+
+    @Test
+    fun arrowKeysNudgeTheSelection() {
+        assertEquals(ShortcutAction.NUDGE_LEFT, Shortcuts.action(KeyEvent.KEYCODE_DPAD_LEFT, false, false))
+        assertEquals(ShortcutAction.NUDGE_RIGHT, Shortcuts.action(KeyEvent.KEYCODE_DPAD_RIGHT, false, false))
+        assertEquals(ShortcutAction.NUDGE_UP, Shortcuts.action(KeyEvent.KEYCODE_DPAD_UP, false, false))
+        assertEquals(ShortcutAction.NUDGE_DOWN, Shortcuts.action(KeyEvent.KEYCODE_DPAD_DOWN, false, false))
     }
 }

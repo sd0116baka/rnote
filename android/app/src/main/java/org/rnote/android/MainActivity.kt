@@ -41,6 +41,16 @@ class MainActivity : ComponentActivity() {
     val state: EditorState get() = editorModel.active
 
     private val tabsVersion = mutableIntStateOf(0)
+    private val requestedUiState = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private var textInputActive = false
+
+    fun clearUiRequest() {
+        requestedUiState.value = null
+    }
+
+    fun setTextInputActive(active: Boolean) {
+        textInputActive = active
+    }
     private var ready = false
 
     var canvasView: CanvasView? = null
@@ -164,6 +174,9 @@ class MainActivity : ComponentActivity() {
             RnoteTheme {
                 RnoteApp(
                     tabRevision = tabRevision,
+                    uiRequest = requestedUiState.value,
+                    onUiRequestHandled = ::clearUiRequest,
+                    onTextInputActive = ::setTextInputActive,
                     state = state,
                     tabStates = editorModel.states(),
                     activeTab = editorModel.activeIndex,
@@ -525,7 +538,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Runs a keyboard shortcut action. Also used by tests. */
-    fun applyShortcut(action: ShortcutAction) {
+    fun applyShortcut(action: ShortcutAction, shift: Boolean = false) {
         when (action) {
             ShortcutAction.UNDO -> state.undo()
             ShortcutAction.REDO -> state.redo()
@@ -546,9 +559,13 @@ class MainActivity : ComponentActivity() {
             ShortcutAction.ERASER -> state.setTool(Tool.ERASER)
             ShortcutAction.SELECT -> state.setTool(Tool.SELECT)
             ShortcutAction.HAND -> state.setTool(Tool.HAND)
-            ShortcutAction.ZOOM_IN -> canvasView?.let { it.zoomBy(1.25f, it.width / 2f, it.height / 2f) }
-            ShortcutAction.ZOOM_OUT -> canvasView?.let { it.zoomBy(0.8f, it.width / 2f, it.height / 2f) }
-            ShortcutAction.ZOOM_RESET -> canvasView?.fitContent()
+            ShortcutAction.ZOOM_IN -> canvasView?.let {
+                it.zoomBy(1.25f, it.width / 2f, it.height / 2f)
+            }
+            ShortcutAction.ZOOM_OUT -> canvasView?.let {
+                it.zoomBy(0.8f, it.width / 2f, it.height / 2f)
+            }
+            ShortcutAction.ZOOM_RESET -> canvasView?.resetZoom()
             ShortcutAction.DELETE_SELECTION -> {
                 state.deleteSelection()
                 canvasView?.invalidate()
@@ -557,14 +574,72 @@ class MainActivity : ComponentActivity() {
                 state.clearSelection()
                 canvasView?.cancelConstruction()
             }
+            ShortcutAction.SELECT_ALL -> {
+                state.selectAll()
+                canvasView?.invalidate()
+            }
+            ShortcutAction.DUPLICATE_SELECTION -> {
+                state.duplicateSelection()
+                canvasView?.invalidateDocument()
+            }
+            ShortcutAction.TOGGLE_SNAP -> {
+                val snap = !state.snapPositions
+                state.setSnapPositions(snap)
+                settings.saveSnapPositions(snap)
+            }
+            ShortcutAction.TOGGLE_OVERVIEW -> requestedUiState.value = "overview"
+            ShortcutAction.TOGGLE_FOCUS -> requestedUiState.value = "focus"
+            ShortcutAction.CLEAR_DOCUMENT -> requestedUiState.value = "clear"
+            ShortcutAction.SHOW_SHORTCUTS -> requestedUiState.value = "shortcuts"
+            ShortcutAction.OPEN_CANVAS_MENU -> requestedUiState.value = "canvas-menu"
+            ShortcutAction.OPEN_APP_MENU -> requestedUiState.value = "app-menu"
+            ShortcutAction.NEXT_TAB -> if (tabCount > 1) {
+                selectTab((activeTab + 1) % tabCount)
+            }
+            ShortcutAction.PREVIOUS_TAB -> if (tabCount > 1) {
+                selectTab((activeTab - 1 + tabCount) % tabCount)
+            }
+            ShortcutAction.NUDGE_LEFT -> {
+                val step = if (shift) 10f else 1f
+                if (state.nudgeSelection(-step, 0f)) canvasView?.invalidateDocument()
+            }
+            ShortcutAction.NUDGE_RIGHT -> {
+                val step = if (shift) 10f else 1f
+                if (state.nudgeSelection(step, 0f)) canvasView?.invalidateDocument()
+            }
+            ShortcutAction.NUDGE_UP -> {
+                val step = if (shift) 10f else 1f
+                if (state.nudgeSelection(0f, -step)) canvasView?.invalidateDocument()
+            }
+            ShortcutAction.NUDGE_DOWN -> {
+                val step = if (shift) 10f else 1f
+                if (state.nudgeSelection(0f, step)) canvasView?.invalidateDocument()
+            }
+            ShortcutAction.COLOR_1 -> setInkColorShortcut(0)
+            ShortcutAction.COLOR_2 -> setInkColorShortcut(1)
+            ShortcutAction.COLOR_3 -> setInkColorShortcut(2)
+            ShortcutAction.COLOR_4 -> setInkColorShortcut(3)
+            ShortcutAction.COLOR_5 -> setInkColorShortcut(4)
+            ShortcutAction.COLOR_6 -> setInkColorShortcut(5)
+            ShortcutAction.COLOR_7 -> setInkColorShortcut(6)
+            ShortcutAction.COLOR_8 -> setInkColorShortcut(7)
+            ShortcutAction.COLOR_9 -> setInkColorShortcut(8)
         }
     }
 
+    private fun setInkColorShortcut(index: Int) {
+        val color = org.rnote.android.ui.RnoteInkColors.getOrNull(index) ?: return
+        state.setInkColor(color)
+        canvasView?.invalidate()
+    }
+
     override fun dispatchKeyEvent(event: KeyboardEvent): Boolean {
+        // Leave printable keys and navigation to a focused text editor.
+        if (textInputActive) return super.dispatchKeyEvent(event)
         if (event.action == KeyboardEvent.ACTION_DOWN) {
             val action = Shortcuts.action(event.keyCode, event.isCtrlPressed, event.isShiftPressed)
             if (action != null) {
-                applyShortcut(action)
+                applyShortcut(action, event.isShiftPressed)
                 return true
             }
         }

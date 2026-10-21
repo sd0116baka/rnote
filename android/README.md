@@ -33,7 +33,7 @@
 - Canvas 菜单：缩放、`Reset 100%`、`Page width`、`Fit content`、`Draw with touch`、`Snap positions`、笔音效、`Block pinch zoom`、`Respect borders`（粘贴保持在页面内）与清空文档。
 - 专注模式：隐藏标签栏、侧栏与全部浮动面板，只保留画布；顶栏按钮再次点击退出。
 - 左侧可折叠侧栏：Workspace（选择 SAF 文件夹，像桌面/Ipad 工作区一样列出子文件夹与 `.rnote` 文件，可进入子文件夹、返回上级，并保留最近文档）与 Settings（输入模式、橡皮、文档设置、笔音效、快捷键）。
-- 硬件键盘快捷键，与桌面版一致：`Ctrl+Z` / `Ctrl+Shift+Z`、`Ctrl+S` / `Ctrl+O`、`Ctrl+T` / `Ctrl+W`、`Ctrl+C` / `Ctrl+X` / `Ctrl+V`、`Ctrl+B` / `Ctrl+I`、`Ctrl+1`–`Ctrl+6` 切换工具、`Ctrl+=` / `Ctrl+-` / `Ctrl+0` 缩放、`Delete` 删除选区、`Esc` 取消。
+- 硬件键盘快捷键，与桌面版一致：`Ctrl+Z` / `Ctrl+Shift+Z`、`Ctrl+S` / `Ctrl+O`、`Ctrl+T` / `Ctrl+W`、`Ctrl+C` / `Ctrl+X` / `Ctrl+V`、`Ctrl+B` / `Ctrl+I`、`Ctrl+1`–`Ctrl+6` 切换工具、`Ctrl+=` / `Ctrl+-` / `Ctrl+0`（100%）缩放、`Ctrl+A` 全选、`Ctrl+D` 复制选区、方向键微移选区（Shift 10 单位）、`Ctrl+Shift+P` 吸附、`Ctrl+Shift+O` 标签总览、`Ctrl+Tab` / `Ctrl+Shift+Tab` 切换标签、`F9` / `F10` 画布/应用菜单、`F11` 专注模式、数字键 `1`–`9` 选择调色板颜色、`Delete` 删除选区、`Esc` 取消。
 - 多标签页：新建、切换、关闭标签；顶栏 `Tabs` 打开标签总览，以卡片网格显示各标签（活动标签高亮），可切换、关闭或新建。每个标签有独立文档、撤销历史与视图位置；关闭有改动的标签会先询问。
 - Snap positions：形状起点与选择拖动可按页面网格、线条/点阵/等距图案吸附（与桌面 `snap_position` 规则一致），可在 Canvas 菜单与 Settings 开关。
 - 笔音效：复用上游 Rnote 音频素材（brush 循环与 15 个 marker 样本），默认关闭；可在 Settings 或 Canvas 菜单开启并调音量；静音模式下不播放。素材许可见 [docs/SOUND_LICENSES.md](docs/SOUND_LICENSES.md)。
@@ -169,10 +169,13 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `scaleSelection` | `factor` | 以选区中心缩放 |
 | `rotateSelection` | `angle`（弧度） | 以选区中心旋转 |
 | `deleteSelection` / `copySelection` / `pasteClipboard` / `clearSelection` | — | 选区与剪贴板操作 |
+| `selectAll` | — | 选中所有可绘制对象 |
+| `duplicateSelection` | — | 原地复制选区并选中副本 |
+| `nudgeSelection` | `dx`, `dy` | 按文档单位移动选区 |
 
 `new` 与 `open` 和界面按钮一样，会清理绘制缓存并重新适配视图。
 
-结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`（rnote/svg/pdf/png）、`selectorMode`、`selectionCount`、`clipboardCount`、`textSize`、`penSounds`、`penSoundVolume`、`blockPinchZoom`、`respectBorders`、`snapPositions`、`exportWithBackground`、`exportWithPattern`、`exportOptimizePrinting`、`textBold`、`textItalic`、`textAlignment`、`tabCount`、`activeTab`、`tabTitles`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
+结果字段：`ok`、`error`（失败时）、`title`、`elementCount`、`supportedCount`、`unsupportedCount`、`canUndo`、`canRedo`、`dirty`、`tool`、`inputMode`、`eraserStyle`、`eraserWidth`、`shapeKind`、`shapeFill`、`fillColor`、`inkColor`、`shapeInProgress`、`layout`、`pattern`、`showBorders`、`pageWidth`、`pageHeight`、`exportFormats`（rnote/svg/pdf/png）、`selectorMode`、`selectionCount`、`clipboardCount`、`textSize`、`penSounds`、`penSoundVolume`、`blockPinchZoom`、`respectBorders`、`snapPositions`、`exportWithBackground`、`exportWithPattern`、`exportOptimizePrinting`、`textBold`、`textItalic`、`textAlignment`、`tabCount`、`activeTab`、`tabTitles`、`zoom`、`documentRevision`、`nativeCoreAvailable`、`nativeCoreVersion`。
 
 限制：应用必须在前台。进程被杀后，先执行 `am start` 再发命令；系统会阻止后台启动界面。打开较大的文件需要等待解析完成，再读取状态文件。
 

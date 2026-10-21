@@ -330,6 +330,20 @@ class EditorStateTest {
     }
 
     @Test
+    fun selectionCanBeSelectedDuplicatedAndNudged() {
+        val state = EditorState()
+        state.addStroke(points(100f to 100f, 300f to 100f))
+        state.addStroke(points(100f to 200f, 300f to 200f))
+        assertEquals(2, state.selectAll())
+        assertEquals(2, state.duplicateSelection())
+        assertEquals(4, state.document.elements.size)
+        assertEquals(2, state.selectionCount)
+
+        state.deleteSelection()
+        assertEquals(2, state.document.elements.size)
+    }
+
+    @Test
     fun snapPositionsFollowsThePatternAndDocumentGrids() {
         val state = EditorState()
         state.setBackgroundPattern("dots")

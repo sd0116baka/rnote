@@ -58,6 +58,19 @@ val DarkRnoteColors = RnoteColors(
 
 val LocalRnoteColors = staticCompositionLocalOf { LightRnoteColors }
 
+/** The nine desktop palette colours also used by the number key shortcuts. */
+val RnoteInkColors = listOf(
+    0xFF000000.toInt(),
+    0xFF99C2EF.toInt(),
+    0xFF1A5EAF.toInt(),
+    0xFF26A369.toInt(),
+    0xFFF7D42E.toInt(),
+    0xFFF57800.toInt(),
+    0xFFA31F33.toInt(),
+    0xFFFFFFFF.toInt(),
+    0xFF808080.toInt(),
+)
+
 private val RnoteTypography = Typography().let { base ->
     base.copy(
         titleMedium = TextStyle(

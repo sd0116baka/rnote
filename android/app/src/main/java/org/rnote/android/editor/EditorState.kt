@@ -344,6 +344,39 @@ class EditorState {
         notifyChanged()
     }
 
+    fun selectAll(): Int {
+        selection = document.elements.filter { it.supported }.map { it.id }.toSet()
+        notifyChanged()
+        return selection.size
+    }
+
+    /** Duplicates the selection in place and selects the copies. */
+    fun duplicateSelection(): Int {
+        val selected = selectedElements()
+        if (selected.isEmpty()) return 0
+        document.checkpoint()
+        val copies = selected.map { Element(JSONObject(it.payload()), it.layer) }
+        document.appendAll(copies)
+        selection = copies.map { it.id }.toSet()
+        notifyChanged()
+        return copies.size
+    }
+
+    /** Moves the selection by one or ten document units, like the arrow keys. */
+    fun nudgeSelection(dx: Float, dy: Float): Boolean {
+        if (selection.isEmpty()) return false
+        beginSelectionTransform()
+        applySelectionTransform(
+            JSONArray().put(
+                JSONObject().put("type", "translate")
+                    .put("dx", dx.toDouble())
+                    .put("dy", dy.toDouble()),
+            ),
+        )
+        endSelectionTransform()
+        return true
+    }
+
     fun deleteSelection(): Boolean {
         val selected = selectedElements()
         if (selected.isEmpty()) return false

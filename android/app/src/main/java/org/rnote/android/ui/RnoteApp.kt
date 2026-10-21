@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -152,6 +153,9 @@ private data class TextRequest(val x: Float, val y: Float, val element: Element?
 fun RnoteApp(
     state: EditorState,
     tabRevision: Int,
+    uiRequest: String?,
+    onUiRequestHandled: () -> Unit,
+    onTextInputActive: (Boolean) -> Unit,
     tabStates: List<EditorState>,
     activeTab: Int,
     recentDocuments: List<Pair<String, String>>,
@@ -212,6 +216,20 @@ fun RnoteApp(
     var pendingClear by remember { mutableStateOf(false) }
     val canvas = remember { mutableStateOf<CanvasView?>(null) }
     var textRequest by remember { mutableStateOf<TextRequest?>(null) }
+
+    LaunchedEffect(uiRequest) {
+        when (uiRequest) {
+            "canvas-menu" -> showCanvasMenu = true
+            "app-menu" -> showAppMenu = true
+            "shortcuts" -> showShortcuts = true
+            "overview" -> showTabOverview = true
+            "clear" -> pendingClear = true
+            "focus" -> focusMode = !focusMode
+        }
+        if (uiRequest != null) onUiRequestHandled()
+    }
+    LaunchedEffect(textRequest) { onTextInputActive(textRequest != null) }
+
 
     val snapshot = EditorSnapshot(
         revision = revision,
@@ -477,6 +495,21 @@ fun RnoteApp(
                 showAppMenu = false
                 state.copySelection()
                 canvas.value?.invalidate()
+            },
+            onSelectAll = {
+                showAppMenu = false
+                state.selectAll()
+                canvas.value?.invalidate()
+            },
+            onDeselect = {
+                showAppMenu = false
+                state.clearSelection()
+                canvas.value?.invalidate()
+            },
+            onDuplicateSelection = {
+                showAppMenu = false
+                state.duplicateSelection()
+                canvas.value?.invalidateDocument()
             },
             onPaste = {
                 showAppMenu = false
@@ -1947,6 +1980,9 @@ private fun AppMenuDialog(
     onNewTab: () -> Unit,
     onOpen: () -> Unit,
     onCopySelection: () -> Unit,
+    onSelectAll: () -> Unit,
+    onDeselect: () -> Unit,
+    onDuplicateSelection: () -> Unit,
     onPaste: () -> Unit,
     onSave: () -> Unit,
     onExport: () -> Unit,
@@ -1969,6 +2005,9 @@ private fun AppMenuDialog(
                     "New tab" to onNewTab,
                     "Open / Import" to onOpen,
                     "Copy selection" to onCopySelection,
+                    "Select all" to onSelectAll,
+                    "Deselect" to onDeselect,
+                    "Duplicate selection" to onDuplicateSelection,
                     "Paste" to onPaste,
                     "Save" to onSave,
                     "Export" to onExport,

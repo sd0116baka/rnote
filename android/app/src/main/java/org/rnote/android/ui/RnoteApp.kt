@@ -3,10 +3,14 @@ package org.rnote.android.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +50,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,13 +61,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.rnote.android.canvas.CanvasView
@@ -74,6 +87,7 @@ import org.rnote.android.editor.Tool
 import org.rnote.android.model.Element
 import org.rnote.android.model.rgba
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val InkColors = listOf(
     0xFF1B1B1F.toInt(),
@@ -751,22 +765,88 @@ fun RnoteApp(
         )
     }
     textRequest?.let { request ->
-        TextDialog(
-            request = request,
-            initialSize = request.element?.textFontSize ?: snapshot.textSize,
-            onConfirm = { text, size ->
-                state.setTextSize(size)
+        val colors = LocalRnoteColors.current
+        val density = LocalDensity.current
+        val viewWidth = canvas.value?.width ?: 0
+        val screen = canvas.value?.worldToScreen(request.x, request.y)
+            ?: floatArrayOf(80f, 80f)
+        val editorWidthPx = with(density) { 300.dp.toPx() }
+        val editorX = screen[0].coerceIn(8f, (viewWidth - editorWidthPx - 8f).coerceAtLeast(8f))
+        val editorY = screen[1].coerceAtLeast(8f)
+        var value by remember(request) { mutableStateOf(request.element?.text ?: "") }
+        val size = request.element?.textFontSize ?: snapshot.textSize
+        val focusRequester = remember { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        val commit = {
+            if (value.isNotEmpty()) {
                 val existing = request.element
-                textRequest = null
                 if (existing != null) {
-                    state.updateText(existing, text)
+                    state.updateText(existing, value)
                 } else {
-                    state.addText(text, request.x, request.y, size)
+                    state.addText(value, request.x, request.y, size)
                 }
                 canvas.value?.invalidate()
-            },
-            onCancel = { textRequest = null },
-        )
+            }
+            textRequest = null
+        }
+        LaunchedEffect(request) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(editorX.roundToInt(), editorY.roundToInt()) }
+                .widthIn(min = 240.dp, max = 340.dp)
+                .then(rnoteCard())
+                .padding(10.dp),
+        ) {
+            Column {
+                BasicTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.text),
+                    cursorBrush = SolidColor(colors.accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            commit()
+                            keyboard?.hide()
+                        },
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .padding(vertical = 4.dp),
+                    decorationBox = { inner ->
+                        if (value.isEmpty()) {
+                            Text(
+                                "Text",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.secondaryText,
+                            )
+                        }
+                        inner()
+                    },
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(
+                        onClick = {
+                            textRequest = null
+                            keyboard?.hide()
+                        },
+                    ) { Text("Cancel") }
+                    TextButton(
+                        onClick = {
+                            commit()
+                            keyboard?.hide()
+                        },
+                    ) { Text("Done") }
+                }
+            }
+        }
     }
 }
 
@@ -1085,6 +1165,7 @@ private fun ColorBar(
     modifier: Modifier = Modifier,
 ) {
     var editingFill by remember { mutableStateOf(false) }
+    var showCustomColor by remember { mutableStateOf(false) }
     Box(modifier = modifier.then(rnoteCard()).padding(6.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1112,7 +1193,83 @@ private fun ColorBar(
                     if (editingFill) onFillColor(fillSwatch(color)) else onInkColor(color)
                 }
             }
+            ToolbarButton(RnoteGlyph.CustomColor, "Custom colour", selected = false) {
+                showCustomColor = true
+            }
         }
+    }
+    if (showCustomColor) {
+        CustomColorDialog(
+            initial = if (editingFill) snapshot.fillColor else snapshot.inkColor,
+            onDismiss = { showCustomColor = false },
+            onApply = { color ->
+                showCustomColor = false
+                if (editingFill) onFillColor(fillSwatch(color)) else onInkColor(color)
+            },
+        )
+    }
+}
+
+@Composable
+private fun CustomColorDialog(
+    initial: Int,
+    onDismiss: () -> Unit,
+    onApply: (Int) -> Unit,
+) {
+    val colors = LocalRnoteColors.current
+    var hex by remember {
+        mutableStateOf(String.format(Locale.US, "#%06X", initial and 0x00FFFFFF))
+    }
+    val parsed = parseHexColor(hex)
+    AlertDialog(
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.widthIn(max = 380.dp),
+        onDismissRequest = onDismiss,
+        title = { Text("Custom colour") },
+        text = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(parsed?.let { Color(it) } ?: colors.card)
+                            .border(1.dp, colors.separator, RoundedCornerShape(6.dp)),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    OutlinedTextField(
+                        value = hex,
+                        onValueChange = { hex = it.uppercase(Locale.US) },
+                        singleLine = true,
+                        label = { Text("#RRGGBB") },
+                    )
+                }
+                Text(
+                    "Enter #RRGGBB or #AARRGGBB",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.secondaryText,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { parsed?.let(onApply) },
+                enabled = parsed != null,
+            ) { Text("Apply") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+private fun parseHexColor(text: String): Int? {
+    val hex = text.trim().removePrefix("#")
+    if (hex.length != 6 && hex.length != 8) return null
+    if (!hex.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }) return null
+    val value = hex.toLongOrNull(16) ?: return null
+    return if (hex.length == 6) {
+        (0xFF000000L or value).toInt()
+    } else {
+        value.toInt()
     }
 }
 
@@ -1697,6 +1854,7 @@ private fun WorkspacePage(
     onNewTab: () -> Unit,
 ) {
     val colors = LocalRnoteColors.current
+    var query by remember { mutableStateOf("") }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1704,6 +1862,35 @@ private fun WorkspacePage(
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(32.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(colors.window)
+                .border(1.dp, colors.separator, RoundedCornerShape(7.dp))
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.text),
+                cursorBrush = SolidColor(colors.accent),
+                modifier = Modifier.fillMaxWidth(),
+                decorationBox = { inner ->
+                    if (query.isEmpty()) {
+                        Text(
+                            "Search files…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.secondaryText,
+                        )
+                    }
+                    inner()
+                },
+            )
+        }
         Text(
             workspaceFolderName ?: "No workspace folder",
             style = MaterialTheme.typography.titleSmall,
@@ -1718,10 +1905,12 @@ private fun WorkspacePage(
         if (workspaceCanGoUp) {
             SidebarRow(RnoteGlyph.Up, "Parent folder", onClick = onWorkspaceGoUp)
         }
-        for ((uri, name) in workspaceFolders) {
+        val visibleFolders = workspaceFolders.filter { it.second.contains(query, ignoreCase = true) }
+        val visibleFiles = workspaceFiles.filter { it.second.contains(query, ignoreCase = true) }
+        for ((uri, name) in visibleFolders) {
             SidebarRow(RnoteGlyph.Folder, name) { onOpenWorkspaceFolder(uri, name) }
         }
-        for ((uri, name) in workspaceFiles) {
+        for ((uri, name) in visibleFiles) {
             SidebarRow(RnoteGlyph.File, name) { onOpenWorkspaceFile(uri) }
         }
         SectionTitle("Recent documents")
@@ -1733,7 +1922,9 @@ private fun WorkspacePage(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
-        for ((uri, name) in recentDocuments) {
+        for ((uri, name) in recentDocuments.filter {
+            it.second.contains(query, ignoreCase = true)
+        }) {
             SidebarRow(RnoteGlyph.File, name) { onOpenRecent(uri) }
         }
     }
@@ -2072,47 +2263,6 @@ private fun CanvasMenuDialog(
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    )
-}
-
-@Composable
-private fun TextDialog(
-    request: TextRequest,
-    initialSize: Float,
-    onConfirm: (String, Float) -> Unit,
-    onCancel: () -> Unit,
-) {
-    var value by remember(request) { mutableStateOf(request.element?.text ?: "") }
-    var size by remember(request) { mutableStateOf(initialSize) }
-    AlertDialog(
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.widthIn(max = 430.dp),
-        onDismissRequest = onCancel,
-        title = { Text(if (request.element != null) "Edit text" else "Add text") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    label = { Text("Text") },
-                    minLines = 2,
-                )
-                Spacer(modifier = Modifier.size(8.dp))
-                RnoteSlider(
-                    value = size.coerceIn(8f, 96f),
-                    onValueChange = { size = it },
-                    valueRange = 8f..96f,
-                )
-                Text(String.format(Locale.US, "Size %.0f", size))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(value, size) },
-                enabled = value.isNotEmpty(),
-            ) { Text("OK") }
-        },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
     )
 }
 

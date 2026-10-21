@@ -194,10 +194,11 @@ Release 清单检查：`processReleaseMainManifest` 通过；合并后的 Releas
 
 ## 2026-10-20 复核
 
-- `:app:testDebugUnitTest`、`:app:assembleDebug` 成功。Gradle 使用已有 JVM 单元测试结果，并构建了与验证记录中 SHA-256 相同的 Debug APK。
+- `:app:testDebugUnitTest --rerun-tasks`、`:app:assembleDebug` 成功。JVM 单元测试 92 项通过，0 失败。Debug APK 的 SHA-256 与验证记录相同。
 - Android 16 平板 AVD 上直接运行 `AndroidJUnitRunner`：**60 项通过，0 失败**。
 - AVD 设备序列号在重启后从 `emulator-5556` 变为 `emulator-5554`。按当前设备标识用 `adb install -r` 覆盖安装后，应用成功启动，版本为 0.2.3（versionCode 6）。SHA-256：`453344f95a0a13f6bd9160da42d4e1a2520e37dfbcbfa5612793132fa28d79d3`。
 - 完整 `connectedDebugAndroidTest` Gradle 任务在 AVD 的 60 项通过后，还尝试安装到另一台已连接的实体设备，并因该设备拒绝安装而返回失败。为保护该设备，后续测试只指定平板 AVD；该物理设备未被修改。
+- Gradle 设备测试流程后，AVD 中原有的 `org.rnote.android` 包和私有数据目录已不存在。覆盖安装日志显示 `firstInstallTime` 已重置，原标签与应用内恢复数据无法恢复。Downloads 中原先导出的 `.rnote`、PDF、SVG 文件仍保留。当前 APK 已重装并在 AVD 前台运行。
 - 模拟器启动时弹出 Android System UI 无响应提示。选择 Wait 后提示消失，Rnote 继续显示且位于前台；故障来自模拟器系统进程，本次未观察到 Rnote 崩溃。
 
 ## 复现命令

@@ -504,6 +504,156 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun shaperConstraintsFollowTheCtrlModifier() {
+        launchEditor()
+        runCommand(JSONObject().put("type", "setShapeKind").put("kind", "rect"))
+        runCommand(
+            JSONObject().put("type", "setCanvasOptions").put("shapeConstraints", true),
+        )
+        assertTrue(
+            runCommand(JSONObject().put("type", "state")).getBoolean("shapeConstraints"),
+        )
+
+        fun shapePathBounds(name: String): android.graphics.RectF {
+            runCommand(
+                JSONObject().put("type", "shape").put("kind", "rect").put(
+                    "points",
+                    JSONArray().put(JSONArray().put(100).put(100))
+                        .put(JSONArray().put(200).put(190)),
+                ),
+            )
+            val file = File(instrumentation.targetContext.filesDir, name)
+            file.delete()
+            runCommand(
+                JSONObject().put("type", "export").put("format", "svg")
+                    .put("path", file.absolutePath),
+            )
+            val text = file.readText()
+            val d = Regex("<path d=\"([^\"]+)\"").findAll(text).lastOrNull()
+                ?.groupValues?.get(1)
+                ?: throw AssertionError("No shape path in the export")
+            val numbers = Regex("-?[0-9.]+").findAll(d).map {
+                it.value.toFloat()
+            }.toList()
+            var minX = Float.MAX_VALUE
+            var minY = Float.MAX_VALUE
+            var maxX = -Float.MAX_VALUE
+            var maxY = -Float.MAX_VALUE
+            var index = 0
+            while (index + 1 < numbers.size) {
+                minX = minOf(minX, numbers[index])
+                maxX = maxOf(maxX, numbers[index])
+                minY = minOf(minY, numbers[index + 1])
+                maxY = maxOf(maxY, numbers[index + 1])
+                index += 2
+            }
+            return android.graphics.RectF(minX, minY, maxX, maxY)
+        }
+
+        val square = shapePathBounds("constraint-on.svg")
+        assertEquals("1:1 constraint width", 100f, square.width(), 3f)
+        assertEquals("1:1 constraint height", 100f, square.height(), 3f)
+
+        runCommand(
+            JSONObject().put("type", "setCanvasOptions").put("shapeConstraints", false),
+        )
+        val free = shapePathBounds("constraint-off.svg")
+        assertEquals("free width", 100f, free.width(), 3f)
+        assertEquals("free height", 90f, free.height(), 3f)
+    }
+
+    @Test
+    fun spaceAndMiddleMousePanInteractions() {
+        launchEditor()
+        runCommand(strokeCommand(100f to 100f, 300f to 100f))
+        assertEquals(1, elementCount())
+
+        var before = floatArrayOf()
+        scenario.onActivity { before = it.canvasView!!.cameraOffset() }
+        scenario.onActivity { activity ->
+            activity.state.spacePanPressed = true
+            val down = android.view.MotionEvent.obtain(
+                0L, 0L, android.view.MotionEvent.ACTION_DOWN, 600f, 600f, 0,
+            )
+            down.setSource(android.view.InputDevice.SOURCE_MOUSE)
+            val move = android.view.MotionEvent.obtain(
+                0L, 10L, android.view.MotionEvent.ACTION_MOVE, 750f, 700f, 0,
+            )
+            move.setSource(android.view.InputDevice.SOURCE_MOUSE)
+            val up = android.view.MotionEvent.obtain(
+                0L, 20L, android.view.MotionEvent.ACTION_UP, 750f, 700f, 0,
+            )
+            up.setSource(android.view.InputDevice.SOURCE_MOUSE)
+            activity.canvasView!!.dispatchTouchEvent(down)
+            activity.canvasView!!.dispatchTouchEvent(move)
+            activity.canvasView!!.dispatchTouchEvent(up)
+            down.recycle()
+            move.recycle()
+            up.recycle()
+            activity.state.spacePanPressed = false
+        }
+        instrumentation.waitForIdleSync()
+        var after = floatArrayOf()
+        scenario.onActivity { after = it.canvasView!!.cameraOffset() }
+        assertTrue(
+            "Space+drag must pan the camera",
+            kotlin.math.abs(after[0] - before[0]) > 0.5f ||
+                kotlin.math.abs(after[1] - before[1]) > 0.5f,
+        )
+        assertEquals("Space+drag must not draw", 1, elementCount())
+
+        before = after
+        scenario.onActivity { activity ->
+            fun mouse(action: Int, x: Float, y: Float, buttonState: Int): android.view.MotionEvent {
+                val properties = android.view.MotionEvent.PointerProperties().apply {
+                    id = 0
+                    toolType = android.view.MotionEvent.TOOL_TYPE_MOUSE
+                }
+                val coords = android.view.MotionEvent.PointerCoords().apply {
+                    this.x = x
+                    this.y = y
+                    pressure = 1f
+                }
+                return android.view.MotionEvent.obtain(
+                    0L, 0L, action, 1,
+                    arrayOf(properties), arrayOf(coords),
+                    0, buttonState, 1f, 1f, 0, 0,
+                    android.view.InputDevice.SOURCE_MOUSE, 0,
+                )
+            }
+            val down = mouse(
+                android.view.MotionEvent.ACTION_DOWN,
+                600f, 600f,
+                android.view.MotionEvent.BUTTON_TERTIARY,
+            )
+            val move = mouse(
+                android.view.MotionEvent.ACTION_MOVE,
+                800f, 700f,
+                android.view.MotionEvent.BUTTON_TERTIARY,
+            )
+            val up = mouse(
+                android.view.MotionEvent.ACTION_UP,
+                800f, 700f,
+                0,
+            )
+            activity.canvasView!!.dispatchTouchEvent(down)
+            activity.canvasView!!.dispatchTouchEvent(move)
+            activity.canvasView!!.dispatchTouchEvent(up)
+            down.recycle()
+            move.recycle()
+            up.recycle()
+        }
+        instrumentation.waitForIdleSync()
+        scenario.onActivity { after = it.canvasView!!.cameraOffset() }
+        assertTrue(
+            "Middle mouse drag must pan the camera",
+            kotlin.math.abs(after[0] - before[0]) > 0.5f ||
+                kotlin.math.abs(after[1] - before[1]) > 0.5f,
+        )
+        assertEquals("Middle drag must not draw", 1, elementCount())
+    }
+
+    @Test
     fun selectionCommandsSelectDuplicateAndNudge() {
         launchEditor()
         runCommand(strokeCommand(100f to 100f, 200f to 120f))

@@ -98,6 +98,9 @@ object EditorAutomation {
                     state.setBlockPinchZoom(block)
                     EditorSettings(activity).saveBlockPinchZoom(block)
                 }
+                if (command.has("shapeConstraints")) {
+                    state.shapeConstraintsModifier = command.optBoolean("shapeConstraints")
+                }
                 if (command.has("snapPositions")) {
                     val snap = command.optBoolean("snapPositions")
                     state.setSnapPositions(snap)
@@ -544,6 +547,7 @@ object EditorAutomation {
             .put("penSounds", state.penSoundsEnabled)
             .put("blockPinchZoom", state.blockPinchZoom)
             .put("snapPositions", state.snapPositions)
+            .put("shapeConstraints", state.shapeConstraintsModifier)
             .put("exportWithBackground", state.exportWithBackground)
             .put("exportWithPattern", state.exportWithPattern)
             .put("exportOptimizePrinting", state.exportOptimizePrinting)

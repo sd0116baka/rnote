@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import org.json.JSONArray
@@ -198,6 +199,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     }
 
     fun screenToWorld(x: Float, y: Float): FloatArray = camera.screenToWorld(x, y)
+
+    fun worldToScreen(x: Float, y: Float): FloatArray = camera.worldToScreen(x, y)
+
+    fun cameraOffset(): FloatArray = floatArrayOf(camera.offsetX, camera.offsetY)
 
     fun cameraDescription(): String = String.format(
         Locale.US,
@@ -409,6 +414,30 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         return true
     }
 
+    /** Mouse wheel and trackpad scrolling: pan, Shift pans sideways, Ctrl zooms. */
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_SCROLL && !state.spacePanPressed) {
+            val shift = event.metaState and KeyEvent.META_SHIFT_ON != 0
+            val ctrl = event.metaState and KeyEvent.META_CTRL_ON != 0
+            val action = InputPolicy.wheel(
+                ctrl = ctrl,
+                shift = shift,
+                horizontal = event.getAxisValue(MotionEvent.AXIS_HSCROLL),
+                vertical = event.getAxisValue(MotionEvent.AXIS_VSCROLL),
+                step = SCROLL_STEP_DP * camera.density,
+            )
+            if (action.zoomFactor != 1f) {
+                camera.zoomBy(action.zoomFactor, width / 2f, height / 2f)
+            }
+            camera.offsetX += action.panX
+            camera.offsetY += action.panY
+            recordCamera()
+            invalidate()
+            return true
+        }
+        return super.onGenericMotionEvent(event)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_HOVER_MOVE -> {
@@ -437,10 +466,22 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         activeKind = pointerKind(event.getToolType(index))
         activeTool = state.tool
         activePointerId = event.getPointerId(index)
+        val button = when {
+            activeKind != PointerKind.MOUSE -> PointerButton.NONE
+            event.buttonState and MotionEvent.BUTTON_TERTIARY != 0 -> PointerButton.TERTIARY
+            event.buttonState and MotionEvent.BUTTON_SECONDARY != 0 -> PointerButton.SECONDARY
+            else -> PointerButton.PRIMARY
+        }
         val action = if (activeTool == Tool.HAND) {
             InputAction.NAVIGATE
         } else {
-            InputPolicy.action(activeKind, state.inputMode, event.pointerCount)
+            InputPolicy.gestureAction(
+                activeKind,
+                state.inputMode,
+                event.pointerCount,
+                button,
+                state.spacePanPressed,
+            )
         }
         when (action) {
             InputAction.DRAW -> when (activeTool) {
@@ -1045,6 +1086,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     companion object {
         private const val BACKGROUND_COLOR = 0xFFE6EAEF.toInt()
         private const val FIT_MARGIN_DP = 50f
+        private const val SCROLL_STEP_DP = 28f
         private const val MIN_SAMPLE_DISTANCE = 0.15f
         private const val FINGER_PRESSURE = 0.5f
         private const val HANDLE_RADIUS_PX = 9f

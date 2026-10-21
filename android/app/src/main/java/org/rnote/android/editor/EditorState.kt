@@ -109,6 +109,10 @@ class EditorState {
         private set
     var penSoundsEnabled: Boolean = false
         private set
+    /** True while the hardware space bar is held (desktop pan modifier). */
+    var spacePanPressed: Boolean = false
+    /** True while Ctrl is held, temporarily enabling shaper constraints. */
+    var shapeConstraintsModifier: Boolean = false
     var blockPinchZoom: Boolean = false
         private set
     var respectBordersWhenPasting: Boolean = false
@@ -838,7 +842,18 @@ class EditorState {
                 .put("kind", shapeKind)
                 .put("style", shapeStyleJson())
                 .put("zoom", zoom.toDouble())
-                .put("constraints", JSONObject().put("enabled", false))
+                .put(
+                    "constraints",
+                    JSONObject()
+                        .put("enabled", shapeConstraintsModifier)
+                        .put(
+                            "ratios",
+                            JSONArray()
+                                .put("one_to_one")
+                                .put("horizontal")
+                                .put("vertical"),
+                        ),
+                )
                 .put("events", JSONArray(effectiveEvents)),
         )
     }

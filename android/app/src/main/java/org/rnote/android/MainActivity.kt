@@ -636,6 +636,17 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyboardEvent): Boolean {
         // Leave printable keys and navigation to a focused text editor.
         if (textInputActive) return super.dispatchKeyEvent(event)
+        if (event.keyCode == KeyboardEvent.KEYCODE_CTRL_LEFT ||
+            event.keyCode == KeyboardEvent.KEYCODE_CTRL_RIGHT
+        ) {
+            state.shapeConstraintsModifier = event.action == KeyboardEvent.ACTION_DOWN
+            return super.dispatchKeyEvent(event)
+        }
+        if (event.keyCode == KeyboardEvent.KEYCODE_SPACE) {
+            state.spacePanPressed = event.action == KeyboardEvent.ACTION_DOWN
+            if (event.action == KeyboardEvent.ACTION_UP) canvasView?.let { it.invalidate() }
+            return super.dispatchKeyEvent(event)
+        }
         if (event.action == KeyboardEvent.ACTION_DOWN) {
             val action = Shortcuts.action(event.keyCode, event.isCtrlPressed, event.isShiftPressed)
             if (action != null) {

@@ -1,6 +1,7 @@
 package org.rnote.android.canvas
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.rnote.android.editor.InputMode
 
@@ -27,6 +28,63 @@ class InputPolicyTest {
             InputAction.DRAW,
             InputPolicy.action(PointerKind.MOUSE, InputMode.FINGER_AND_PENCIL_DRAW, 1),
         )
+    }
+
+    @Test
+    fun mouseButtonsAndSpaceFollowTheDesktop() {
+        assertEquals(
+            InputAction.DRAW,
+            InputPolicy.gestureAction(
+                PointerKind.MOUSE, InputMode.FINGER_PAN_PENCIL_DRAW, 1,
+                PointerButton.PRIMARY, false,
+            ),
+        )
+        assertEquals(
+            InputAction.NAVIGATE,
+            InputPolicy.gestureAction(
+                PointerKind.MOUSE, InputMode.FINGER_PAN_PENCIL_DRAW, 1,
+                PointerButton.TERTIARY, false,
+            ),
+        )
+        assertEquals(
+            InputAction.IGNORE,
+            InputPolicy.gestureAction(
+                PointerKind.MOUSE, InputMode.FINGER_PAN_PENCIL_DRAW, 1,
+                PointerButton.SECONDARY, false,
+            ),
+        )
+        assertEquals(
+            InputAction.NAVIGATE,
+            InputPolicy.gestureAction(
+                PointerKind.STYLUS, InputMode.FINGER_PAN_PENCIL_DRAW, 1,
+                PointerButton.PRIMARY, true,
+            ),
+        )
+        assertEquals(
+            InputAction.DRAW,
+            InputPolicy.gestureAction(
+                PointerKind.STYLUS, InputMode.FINGER_PAN_PENCIL_DRAW, 1,
+                PointerButton.PRIMARY, false,
+            ),
+        )
+    }
+
+    @Test
+    fun wheelPansAndCtrlWheelZooms() {
+        val pan = InputPolicy.wheel(ctrl = false, shift = false, 0f, 2f, 30f)
+        assertEquals(1f, pan.zoomFactor, 0.001f)
+        assertEquals(0f, pan.panX, 0.001f)
+        assertEquals(-60f, pan.panY, 0.001f)
+
+        val sideways = InputPolicy.wheel(ctrl = false, shift = true, 0f, 2f, 30f)
+        assertEquals(60f, sideways.panX, 0.001f)
+        assertEquals(0f, sideways.panY, 0.001f)
+
+        val zoomIn = InputPolicy.wheel(ctrl = true, shift = false, 0f, 1f, 30f)
+        assertTrue(zoomIn.zoomFactor > 1f)
+        assertEquals(0f, zoomIn.panX, 0.001f)
+        val zoomOut = InputPolicy.wheel(ctrl = true, shift = false, 0f, -1f, 30f)
+        assertTrue(zoomOut.zoomFactor < 1f)
     }
 
     @Test

@@ -26,7 +26,7 @@
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
 - 大小：27,031,107 字节
-- SHA-256：`5a8f84576b95b29b2908c33de436bcfef8681d279e0b2317d0cc94506ff302bb`
+- SHA-256：`6748b7e4c06c58b7d6ab96f36784282b3c81910e445659eda4d53541f58a496c`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -143,6 +143,9 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | 工作区子文件夹 | 点 `▸ subfolder`，再点 `Parent folder` | 进入后显示 `Folder: subfolder`、`nested.rnote` 与 `Parent folder`；返回后恢复根目录列表 |
 | 标签总览卡片 | 点顶栏 `Tabs` | 对话框显示 `Open tabs`、活动标签卡片（`Active tab`）与 `+ New tab` |
 | 外观（桌面风格） | 逐页截图核对 | Adwaita 顶栏/标签栏、浮动卡片圆角与阴影、符号图标工具条、描边/填充调色板、分段侧栏、页面阴影与边框 |
+| 上游图标资产 | Rust `upstream_icon_asset_parses_to_commands` 与截图 | `new_tab.svg` 解析为 fill 命令（fallback=false）；顶栏/笔选择器/侧栏使用上游 symbolic 图标 |
+| 通用字体族 | Rust `text_layout_uses_generic_font_metrics` | `a b` 的空格前进 < 12（此前回退字体为 32），句子字距正常 |
+| 自动化新命令 | `setInkColor` / `fit` | 与调色板选择、Canvas 菜单 Fit content 使用同一状态与方法 |
 | 深色主题 | `cmd uimode night yes` 后截图 | 顶栏/卡片/侧栏切换为深色，文字与图标反色，状态栏图标为浅色 |
 | 标签总览 | 点顶栏 `Tabs`；再用 `+ New tab` 新建；点第一个条目 | 显示 `Open tabs`、标签条目与 `+ New tab`；新建后标签数 2；点条目切回标签 0 |
 | PDF 导入（界面） | App 菜单 → Import PDF → 选择 2 页测试 PDF | 对象数 2、可绘制 2、选中 2；截图红色内容像素 270,912 |

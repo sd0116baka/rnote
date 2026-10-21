@@ -50,6 +50,7 @@ fun RnoteIcon(
     tint: Color,
     modifier: Modifier = Modifier,
 ) {
+    if (UpstreamSymbol(glyph, tint, modifier)) return
     Canvas(modifier = modifier) {
         val s = size.minDimension / 24f
         val stroke = 1.8f * s

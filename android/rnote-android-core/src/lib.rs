@@ -481,8 +481,9 @@ fn mixed_font_layout(
     use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Style, Weight};
     fn family_of(name: &str) -> Family<'_> {
         match name {
+            "sans-serif" | "sans" => Family::SansSerif,
             "serif" => Family::Serif,
-            "monospace" => Family::Monospace,
+            "monospace" | "mono" => Family::Monospace,
             other => Family::Name(other),
         }
     }
@@ -784,8 +785,9 @@ pub unsafe extern "C" fn rnote_text_layout(
         let alignment = request["alignment"].as_str().unwrap_or("start");
         let family_name = request["family"].as_str().unwrap_or("sans-serif");
         let family = match family_name {
+            "sans-serif" | "sans" => Family::SansSerif,
             "serif" => Family::Serif,
-            "monospace" => Family::Monospace,
+            "monospace" | "mono" => Family::Monospace,
             other => Family::Name(other),
         };
         let font_size = font_size.clamp(1.0, 512.0);
@@ -1631,6 +1633,38 @@ mod tests {
         assert!(!commands.is_empty());
         assert!(commands[0]["image"].as_str().is_some());
         assert_eq!(commands[0]["mime"], "png");
+    }
+
+    #[test]
+    fn upstream_icon_asset_parses_to_commands() {
+        let svg = include_str!("../../app/src/main/assets/icons/new_tab.svg");
+        let pointer = unsafe { rnote_svg_paths(svg.as_ptr(), svg.len()) };
+        let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
+        eprintln!("icon json: {value}");
+        assert_eq!(value["fallback"], false);
+        assert!(value["commands"].as_array().unwrap().len() >= 1);
+    }
+
+    #[test]
+    fn text_layout_uses_generic_font_metrics() {
+        // The generic sans family must resolve to a normal proportional font;
+        // a fallback font used to produce a double wide space advance.
+        let request = json!({
+            "text": "a b",
+            "fontSize": 32.0,
+            "maxWidth": 200.0
+        })
+        .to_string();
+        let pointer = unsafe { rnote_text_layout(request.as_ptr(), request.len()) };
+        let value: Value = serde_json::from_str(&take_string(pointer)).unwrap();
+        let clusters = value["lines"][0]["clusters"].as_array().unwrap();
+        let space = clusters.iter().find(|c| c["text"] == " ").unwrap();
+        let next = clusters.iter().find(|c| c["text"] == "b").unwrap();
+        let advance = next["x"].as_f64().unwrap() - space["x"].as_f64().unwrap();
+        assert!(
+            advance < 12.0,
+            "The space advance must be proportional, got {advance}"
+        );
     }
 
     #[test]

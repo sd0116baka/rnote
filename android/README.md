@@ -18,9 +18,9 @@
 - 界面按桌面版（对齐 iPad 工作台）布局重建：顶栏左侧新建、标签总览、专注模式，中间标题，右侧保存、工作区、画布菜单、应用菜单；标签栏、画布；画布上叠加顶部取色器、右侧当前笔的参数面板、底部笔选择器（Brush / Shaper / Typewriter / Eraser / Selector / Tools 与撤销/重做）。
 - Canvas 菜单：缩放、`Reset 100%`、`Page width`、`Fit content`、`Draw with touch`、`Snap positions`、笔音效、`Block pinch zoom`、`Respect borders`（粘贴保持在页面内）与清空文档。
 - 专注模式：隐藏标签栏、侧栏与全部浮动面板，只保留画布；顶栏按钮再次点击退出。
-- 左侧可折叠侧栏：Workspace（选择 SAF 文件夹浏览其中的 `.rnote` 文件，并列出最近文档）与 Settings（输入模式、橡皮、文档设置、笔音效、快捷键）。
+- 左侧可折叠侧栏：Workspace（选择 SAF 文件夹，像桌面/Ipad 工作区一样列出子文件夹与 `.rnote` 文件，可进入子文件夹、返回上级，并保留最近文档）与 Settings（输入模式、橡皮、文档设置、笔音效、快捷键）。
 - 硬件键盘快捷键，与桌面版一致：`Ctrl+Z` / `Ctrl+Shift+Z`、`Ctrl+S` / `Ctrl+O`、`Ctrl+T` / `Ctrl+W`、`Ctrl+C` / `Ctrl+X` / `Ctrl+V`、`Ctrl+B` / `Ctrl+I`、`Ctrl+1`–`Ctrl+6` 切换工具、`Ctrl+=` / `Ctrl+-` / `Ctrl+0` 缩放、`Delete` 删除选区、`Esc` 取消。
-- 多标签页：新建、切换、关闭标签；顶栏 `Tabs` 打开标签总览，可切换、关闭或新建。每个标签有独立文档、撤销历史与视图位置；关闭有改动的标签会先询问。
+- 多标签页：新建、切换、关闭标签；顶栏 `Tabs` 打开标签总览，以卡片网格显示各标签（活动标签高亮），可切换、关闭或新建。每个标签有独立文档、撤销历史与视图位置；关闭有改动的标签会先询问。
 - Snap positions：形状起点与选择拖动可按页面网格、线条/点阵/等距图案吸附（与桌面 `snap_position` 规则一致），可在 Canvas 菜单与 Settings 开关。
 - 笔音效：复用上游 Rnote 音频素材（brush 循环与 15 个 marker 样本），默认关闭；可在 Settings 或 Canvas 菜单开启并调音量；静音模式下不播放。素材许可见 [docs/SOUND_LICENSES.md](docs/SOUND_LICENSES.md)。
 - XOPP 导入：读取 Xournal++ `.xopp`（gzip XML），按页纵向堆叠；pen 笔迹转为平滑笔刷、highlighter 进入高亮图层、文本转为文本对象、图片转为位图对象；导入到新标签页。

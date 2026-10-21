@@ -142,7 +142,11 @@ fun RnoteApp(
     recentDocuments: List<Pair<String, String>>,
     workspaceFolderName: String?,
     workspaceFiles: List<Pair<String, String>>,
+    workspaceFolders: List<Pair<String, String>>,
+    workspaceCanGoUp: Boolean,
     onChooseWorkspace: () -> Unit,
+    onOpenWorkspaceFolder: (String, String) -> Unit,
+    onWorkspaceGoUp: () -> Unit,
     onOpenWorkspaceFile: (String) -> Unit,
     onNewTab: () -> Unit,
     onSelectTab: (Int) -> Unit,
@@ -258,7 +262,11 @@ fun RnoteApp(
                         recentDocuments = recentDocuments,
                         workspaceFolderName = workspaceFolderName,
                         workspaceFiles = workspaceFiles,
+                        workspaceFolders = workspaceFolders,
+                        workspaceCanGoUp = workspaceCanGoUp,
                         onChooseWorkspace = onChooseWorkspace,
+                        onOpenWorkspaceFolder = onOpenWorkspaceFolder,
+                        onWorkspaceGoUp = onWorkspaceGoUp,
                         onOpenWorkspaceFile = onOpenWorkspaceFile,
                         onOpenRecent = onOpenRecent,
                         onOpenDocument = onOpenDocument,
@@ -1163,7 +1171,11 @@ private fun Sidebar(
     recentDocuments: List<Pair<String, String>>,
     workspaceFolderName: String?,
     workspaceFiles: List<Pair<String, String>>,
+    workspaceFolders: List<Pair<String, String>>,
+    workspaceCanGoUp: Boolean,
     onChooseWorkspace: () -> Unit,
+    onOpenWorkspaceFolder: (String, String) -> Unit,
+    onWorkspaceGoUp: () -> Unit,
     onOpenWorkspaceFile: (String) -> Unit,
     onOpenRecent: (String) -> Unit,
     onOpenDocument: () -> Unit,
@@ -1212,7 +1224,11 @@ private fun Sidebar(
                     recentDocuments = recentDocuments,
                     workspaceFolderName = workspaceFolderName,
                     workspaceFiles = workspaceFiles,
+                    workspaceFolders = workspaceFolders,
+                    workspaceCanGoUp = workspaceCanGoUp,
                     onChooseWorkspace = onChooseWorkspace,
+                    onOpenWorkspaceFolder = onOpenWorkspaceFolder,
+                    onWorkspaceGoUp = onWorkspaceGoUp,
                     onOpenWorkspaceFile = onOpenWorkspaceFile,
                     onOpenRecent = onOpenRecent,
                     onOpenDocument = onOpenDocument,
@@ -1246,7 +1262,11 @@ private fun WorkspacePage(
     recentDocuments: List<Pair<String, String>>,
     workspaceFolderName: String?,
     workspaceFiles: List<Pair<String, String>>,
+    workspaceFolders: List<Pair<String, String>>,
+    workspaceCanGoUp: Boolean,
     onChooseWorkspace: () -> Unit,
+    onOpenWorkspaceFolder: (String, String) -> Unit,
+    onWorkspaceGoUp: () -> Unit,
     onOpenWorkspaceFile: (String) -> Unit,
     onOpenRecent: (String) -> Unit,
     onOpenDocument: () -> Unit,
@@ -1266,6 +1286,25 @@ private fun WorkspacePage(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(onClick = onChooseWorkspace) { Text("Choose folder") }
+            if (workspaceCanGoUp) {
+                TextButton(onClick = onWorkspaceGoUp) { Text("Parent folder") }
+            }
+        }
+        for ((uri, name) in workspaceFolders) {
+            Surface(
+                modifier = Modifier.fillMaxWidth()
+                    .clickable { onOpenWorkspaceFolder(uri, name) },
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Text(
+                    "▸ $name",
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                )
+            }
         }
         for ((uri, name) in workspaceFiles) {
             Surface(
@@ -1476,38 +1515,61 @@ private fun TabOverviewDialog(
         title = { Text("Open tabs") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                for ((index, title) in tabs.withIndex()) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 3.dp)
-                            .clickable { onSelect(index) },
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (index == activeTab) {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        },
+                for (row in tabs.indices.chunked(2)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                if (dirtyTabs.getOrElse(index) { false }) "$title •" else title,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (tabs.size > 1) {
-                                Text(
-                                    "  ×",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.clickable { onClose(index) },
-                                )
+                        for (index in row) {
+                            val selected = index == activeTab
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(74.dp)
+                                    .clickable { onSelect(index) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
+                                tonalElevation = if (selected) 3.dp else 0.dp,
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            if (dirtyTabs.getOrElse(index) { false }) {
+                                                tabs[index] + " •"
+                                            } else {
+                                                tabs[index]
+                                            },
+                                            style = MaterialTheme.typography.labelLarge,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        if (tabs.size > 1) {
+                                            Text(
+                                                "×",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                modifier = Modifier
+                                                    .clickable { onClose(index) }
+                                                    .padding(start = 6.dp),
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        if (selected) "Active tab" else "Tap to switch",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                    )
+                                }
                             }
                         }
+                        if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
                     }
                 }
                 TextButton(onClick = onNewTab) { Text("+ New tab") }

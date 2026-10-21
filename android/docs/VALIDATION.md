@@ -26,7 +26,7 @@
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
 - 大小：27,031,107 字节
-- SHA-256：`4fbb96b39b6d6a8bff2d8210a0fa4b9e8d82f26f158e7bef6ac680cea52f9797`
+- SHA-256：`c95ce13b2da5e41b5fc3370f9b56f0e7cd0bd92faf9b899c7bf18581ea049873`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -139,7 +139,9 @@ adb -s emulator-5556 shell am instrument -w org.rnote.android.test/androidx.test
 | Snap positions（设备测试） | `snapPositionsSnapTheShaper` | 开启后线起点吸附到 (10,20) 附近，关闭后保持 213 附近 |
 | 画布选项（设备测试） | `blockPinchZoomKeepsTheCameraFixed`、`respectBordersPastingStaysInsideThePage` | 阻止时捏合不改变缩放，关闭后生效；5000 单位偏移粘贴后内容仍在 595×842 页面内 |
 | 多页 PDF | 连续纵向、页高 400，在 y=900 画一笔后导出 PDF | 设备测试 `continuousLayoutExportsMultiplePdfPages`：页数 ≥ 2 |
-| 工作区文件夹 | 侧栏 → Choose folder → 选 `Documents/rnote-workspace` → 允许 | 显示 `Folder: rnote-workspace` 与两个 `.rnote` 文件；打开后 414 个对象 |
+| 工作区文件夹 | 侧栏 → Choose folder → 选 `Documents/rnote-workspace` → 允许 | 显示 `Folder: rnote-workspace`、`▸ subfolder` 与两个 `.rnote` 文件；打开后 414 个对象 |
+| 工作区子文件夹 | 点 `▸ subfolder`，再点 `Parent folder` | 进入后显示 `Folder: subfolder`、`nested.rnote` 与 `Parent folder`；返回后恢复根目录列表 |
+| 标签总览卡片 | 点顶栏 `Tabs` | 对话框显示 `Open tabs`、活动标签卡片（`Active tab`）与 `+ New tab` |
 | 标签总览 | 点顶栏 `Tabs`；再用 `+ New tab` 新建；点第一个条目 | 显示 `Open tabs`、标签条目与 `+ New tab`；新建后标签数 2；点条目切回标签 0 |
 | PDF 导入（界面） | App 菜单 → Import PDF → 选择 2 页测试 PDF | 对象数 2、可绘制 2、选中 2；截图红色内容像素 270,912 |
 | PDF 导入（设备测试） | `pdfImportAddsImagePagesAndExportsThem` | 2 页导入；SVG 含 2 个 `<image>` 与 PNG data URI；撤销后回到 0 |

@@ -56,6 +56,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var exportPdfLauncher: ActivityResultLauncher<String>
     private lateinit var exportRnoteLauncher: ActivityResultLauncher<String>
     private lateinit var exportPngLauncher: ActivityResultLauncher<String>
+
+    private var workspaceCurrentId: String? = null
+    private var workspaceCurrentName: String? = null
+    private val workspacePath = ArrayDeque<Pair<String, String>>()
     private lateinit var importPdfLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var importSvgLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var workspaceFolderLauncher: ActivityResultLauncher<Uri?>
@@ -151,9 +155,13 @@ class MainActivity : ComponentActivity() {
                     tabStates = editorModel.states(),
                     activeTab = editorModel.activeIndex,
                     recentDocuments = settings.recentDocuments(),
-                    workspaceFolderName = settings.workspaceFolder()?.second,
+                    workspaceFolderName = workspaceFolderName(),
                     workspaceFiles = workspaceFiles(),
+                    workspaceFolders = workspaceFolders(),
+                    workspaceCanGoUp = workspaceCanGoUp(),
                     onChooseWorkspace = ::chooseWorkspaceFolder,
+                    onOpenWorkspaceFolder = ::openWorkspaceFolder,
+                    onWorkspaceGoUp = ::workspaceGoUp,
                     onOpenWorkspaceFile = ::openRecentDocument,
                     onOpenRecent = ::openRecentDocument,
                     onNewTab = ::openNewTab,
@@ -274,19 +282,24 @@ class MainActivity : ComponentActivity() {
             }.getOrNull()
             ?: "Workspace"
         settings.saveWorkspaceFolder(uri.toString(), name)
+        workspaceCurrentId = null
+        workspaceCurrentName = null
+        workspacePath.clear()
         tabsVersion.intValue++
     }
 
     fun workspaceFolder(): Pair<String, String>? = settings.workspaceFolder()
 
-    /** Documents in the chosen workspace folder, filtered to .rnote files. */
-    fun workspaceFiles(): List<Pair<String, String>> {
+    private class WorkspaceEntry(val uri: String, val name: String, val directory: Boolean)
+
+    private fun workspaceEntries(): List<WorkspaceEntry> {
         val treeUri = workspaceFolder()?.first?.let(Uri::parse) ?: return emptyList()
         val treeId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
             ?: return emptyList()
+        val currentId = workspaceCurrentId ?: treeId
         val childrenUri =
-            DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeId)
-        val files = mutableListOf<Pair<String, String>>()
+            DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, currentId)
+        val entries = mutableListOf<WorkspaceEntry>()
         runCatching {
             contentResolver.query(
                 childrenUri,
@@ -303,19 +316,56 @@ class MainActivity : ComponentActivity() {
                     val documentId = cursor.getString(0) ?: continue
                     val name = cursor.getString(1) ?: continue
                     val mime = cursor.getString(2) ?: ""
-                    if (!name.endsWith(".rnote", ignoreCase = true) &&
-                        mime != "application/x-rnote"
-                    ) {
-                        continue
-                    }
                     val documentUri =
                         DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
-                    files.add(documentUri.toString() to name)
+                    val directory = mime == DocumentsContract.Document.MIME_TYPE_DIR
+                    entries.add(WorkspaceEntry(documentUri.toString(), name, directory))
                 }
             }
         }
-        return files.sortedBy { it.second.lowercase() }
+        return entries.sortedBy { it.name.lowercase() }
     }
+
+    /** Sub folders of the current workspace folder. */
+    fun workspaceFolders(): List<Pair<String, String>> =
+        workspaceEntries().filter { it.directory }.map { it.uri to it.name }
+
+    /** Documents in the current workspace folder, filtered to .rnote files. */
+    fun workspaceFiles(): List<Pair<String, String>> = workspaceEntries()
+        .filter { !it.directory }
+        .filter { it.name.endsWith(".rnote", ignoreCase = true) || it.directory }
+        .map { it.uri to it.name }
+
+    fun workspaceFolderName(): String? = workspaceCurrentName
+        ?: settings.workspaceFolder()?.second
+
+    fun workspaceCanGoUp(): Boolean = workspacePath.isNotEmpty()
+
+    fun openWorkspaceFolder(uriString: String, name: String) {
+        val treeUri = workspaceFolder()?.first?.let(Uri::parse) ?: return
+        val treeId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+            ?: return
+        val currentId = workspaceCurrentId ?: treeId
+        val currentName = workspaceFolderName() ?: "Workspace"
+        workspacePath.addLast(currentId to currentName)
+        workspaceCurrentId = runCatching {
+            DocumentsContract.getDocumentId(Uri.parse(uriString))
+        }.getOrNull() ?: return
+        workspaceCurrentName = name
+        tabsVersion.intValue++
+    }
+
+    fun workspaceGoUp() {
+        val previous = workspacePath.removeLastOrNull() ?: return
+        workspaceCurrentId = if (previous.first == workspaceRootId()) null else previous.first
+        workspaceCurrentName = if (previous.first == workspaceRootId()) null else previous.second
+        tabsVersion.intValue++
+    }
+
+    private fun workspaceRootId(): String? =
+        settings.workspaceFolder()?.first?.let(Uri::parse)?.let { uri ->
+            runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
+        }
 
     /** Starts the system picker for a XOPP import. */
     fun chooseXoppToImport() {

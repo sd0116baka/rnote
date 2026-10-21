@@ -47,6 +47,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
 
     private val pagePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val placeholderFillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val placeholderStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val placeholderTextPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -211,6 +212,9 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        // Interop views are drawn above the Compose content, so never paint
+        // outside our own bounds (that used to cover the header).
+        canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
         val document = state.document
         if (document !== documentRef) {
             documentRef = document
@@ -256,7 +260,27 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         val paper = if (bounded) document.paperBounds() else visible
         canvas.save()
         applyCamera(canvas)
-        if (bounded) canvas.clipRect(paper.minX, paper.minY, paper.maxX, paper.maxY)
+        if (bounded) {
+            // Desktop-like soft shadow under the page.
+            val offset = 2.5f / (camera.zoom * camera.density).coerceAtLeast(0.01f)
+            shadowPaint.color = 0x14000000
+            canvas.drawRect(
+                paper.minX + offset,
+                paper.minY + offset,
+                paper.maxX + offset,
+                paper.maxY + offset,
+                shadowPaint,
+            )
+            shadowPaint.color = 0x0D000000
+            canvas.drawRect(
+                paper.minX + offset * 2f,
+                paper.minY + offset * 2f,
+                paper.maxX + offset * 2f,
+                paper.maxY + offset * 2f,
+                shadowPaint,
+            )
+            canvas.clipRect(paper.minX, paper.minY, paper.maxX, paper.maxY)
+        }
         pagePaint.color = rgba(background.optJSONObject("color"), 0xFFFFFFFF.toInt())
             ?: 0xFFFFFFFF.toInt()
         canvas.drawRect(visible.minX, visible.minY, visible.maxX, visible.maxY, pagePaint)

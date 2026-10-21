@@ -1,10 +1,13 @@
 package org.rnote.android.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,6 +53,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +83,12 @@ private val InkColors = listOf(
     0xFF1E88E5.toInt(),
     0xFF8E24AA.toInt(),
     0xFFFFFFFF.toInt(),
+)
+
+private val PagePresets = listOf(
+    "A4" to (793.7f to 1122.5f),
+    "A5" to (559.4f to 793.7f),
+    "Letter" to (816f to 1056f),
 )
 
 private val BackgroundColors = listOf(
@@ -251,99 +266,105 @@ fun RnoteApp(
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    val colors = LocalRnoteColors.current
+    Surface(modifier = Modifier.fillMaxSize(), color = colors.window) {
         key(tabRevision) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                if (sidebarVisible && !focusMode) {
-                    Sidebar(
-                        page = sidebarPage,
-                        onPage = { sidebarPage = it },
-                        snapshot = snapshot,
-                        recentDocuments = recentDocuments,
-                        workspaceFolderName = workspaceFolderName,
-                        workspaceFiles = workspaceFiles,
-                        workspaceFolders = workspaceFolders,
-                        workspaceCanGoUp = workspaceCanGoUp,
-                        onChooseWorkspace = onChooseWorkspace,
-                        onOpenWorkspaceFolder = onOpenWorkspaceFolder,
-                        onWorkspaceGoUp = onWorkspaceGoUp,
-                        onOpenWorkspaceFile = onOpenWorkspaceFile,
-                        onOpenRecent = onOpenRecent,
-                        onOpenDocument = onOpenDocument,
-                        onNewTab = onNewTab,
-                        onInputMode = { mode ->
-                            state.setInputMode(mode)
-                            onPersistInputMode(mode)
-                        },
-                        onEraserStyle = { style ->
-                            state.setEraserStyle(style)
-                            onPersistEraserStyle(style)
-                        },
-                        onEraserWidth = { width ->
-                            state.setEraserWidth(width)
-                            onPersistEraserWidth(width)
-                        },
-                        onLayout = state::setLayout,
-                        onBackground = state::setBackgroundColor,
-                        onPattern = state::setBackgroundPattern,
-                        onShowBorders = state::setShowBorders,
-                        onPageFormat = state::setPageFormat,
-                        onShortcuts = { showShortcuts = true },
-                        onPenSounds = { enabled ->
-                            state.setPenSoundsEnabled(enabled)
-                            onPersistPenSounds(enabled)
-                        },
-                        onPenSoundVolume = { volume ->
-                            state.setPenSoundVolume(volume)
-                            onPersistPenSoundVolume(volume)
-                        },
-                        onToggleBlockPinchZoom = {
-                            val block = !state.blockPinchZoom
-                            state.setBlockPinchZoom(block)
-                            onPersistBlockPinchZoom(block)
-                        },
-                        onToggleRespectBorders = {
-                            val respect = !state.respectBordersWhenPasting
-                            state.setRespectBordersWhenPasting(respect)
-                            onPersistRespectBorders(respect)
-                        },
-                        onToggleSnapPositions = {
-                            val snap = !state.snapPositions
-                            state.setSnapPositions(snap)
-                            onPersistSnapPositions(snap)
-                        },
-                        onToggle = { sidebarVisible = false },
-                    )
+            Column(modifier = Modifier.fillMaxSize()) {
+                Surface(color = colors.headerBar) {
+                    Column(modifier = Modifier.statusBarsPadding()) {
+                        EditorHeader(
+                            snapshot = snapshot,
+                            focusMode = focusMode,
+                            onToggleSidebar = { sidebarVisible = !sidebarVisible },
+                            onNewTab = onNewTab,
+                            onSave = onSaveDocument,
+                            onCanvasMenu = { showCanvasMenu = true },
+                            onAppMenu = { showAppMenu = true },
+                            onToggleFocus = { focusMode = !focusMode },
+                            onTabOverview = { showTabOverview = true },
+                        )
+                        if (!focusMode) {
+                            TabBar(
+                                tabs = tabs,
+                                activeTab = activeTab,
+                                dirtyTabs = dirtyTabs,
+                                onSelect = onSelectTab,
+                                onNew = onNewTab,
+                                onClose = { index ->
+                                    if (dirtyTabs.getOrElse(index) { false }) {
+                                        pendingCloseTab = index
+                                    } else {
+                                        onCloseTab(index)
+                                    }
+                                },
+                            )
+                        }
+                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
+                    }
                 }
-                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    EditorHeader(
-                        snapshot = snapshot,
-                        focusMode = focusMode,
-                        onToggleSidebar = { sidebarVisible = !sidebarVisible },
-                        onNewTab = onNewTab,
-                        onSave = onSaveDocument,
-                        onCanvasMenu = { showCanvasMenu = true },
-                        onAppMenu = { showAppMenu = true },
-                        onToggleFocus = { focusMode = !focusMode },
-                        onTabOverview = { showTabOverview = true },
-                    )
-                    if (!focusMode) {
-                        TabBar(
-                            tabs = tabs,
-                            activeTab = activeTab,
-                            dirtyTabs = dirtyTabs,
-                            onSelect = onSelectTab,
-                            onNew = onNewTab,
-                            onClose = { index ->
-                                if (dirtyTabs.getOrElse(index) { false }) {
-                                    pendingCloseTab = index
-                                } else {
-                                    onCloseTab(index)
-                                }
+                Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    if (sidebarVisible && !focusMode) {
+                        Sidebar(
+                            page = sidebarPage,
+                            onPage = { sidebarPage = it },
+                            snapshot = snapshot,
+                            recentDocuments = recentDocuments,
+                            workspaceFolderName = workspaceFolderName,
+                            workspaceFiles = workspaceFiles,
+                            workspaceFolders = workspaceFolders,
+                            workspaceCanGoUp = workspaceCanGoUp,
+                            onChooseWorkspace = onChooseWorkspace,
+                            onOpenWorkspaceFolder = onOpenWorkspaceFolder,
+                            onWorkspaceGoUp = onWorkspaceGoUp,
+                            onOpenWorkspaceFile = onOpenWorkspaceFile,
+                            onOpenRecent = onOpenRecent,
+                            onOpenDocument = onOpenDocument,
+                            onNewTab = onNewTab,
+                            onInputMode = { mode ->
+                                state.setInputMode(mode)
+                                onPersistInputMode(mode)
                             },
+                            onEraserStyle = { style ->
+                                state.setEraserStyle(style)
+                                onPersistEraserStyle(style)
+                            },
+                            onEraserWidth = { width ->
+                                state.setEraserWidth(width)
+                                onPersistEraserWidth(width)
+                            },
+                            onLayout = state::setLayout,
+                            onBackground = state::setBackgroundColor,
+                            onPattern = state::setBackgroundPattern,
+                            onShowBorders = state::setShowBorders,
+                            onPageFormat = state::setPageFormat,
+                            onShortcuts = { showShortcuts = true },
+                            onPenSounds = { enabled ->
+                                state.setPenSoundsEnabled(enabled)
+                                onPersistPenSounds(enabled)
+                            },
+                            onPenSoundVolume = { volume ->
+                                state.setPenSoundVolume(volume)
+                                onPersistPenSoundVolume(volume)
+                            },
+                            onToggleBlockPinchZoom = {
+                                val block = !state.blockPinchZoom
+                                state.setBlockPinchZoom(block)
+                                onPersistBlockPinchZoom(block)
+                            },
+                            onToggleRespectBorders = {
+                                val respect = !state.respectBordersWhenPasting
+                                state.setRespectBordersWhenPasting(respect)
+                                onPersistRespectBorders(respect)
+                            },
+                            onToggleSnapPositions = {
+                                val snap = !state.snapPositions
+                                state.setSnapPositions(snap)
+                                onPersistSnapPositions(snap)
+                            },
+                            onToggle = { sidebarVisible = false },
                         )
                     }
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         key(state) {
                             AndroidView(
                                 factory = { context ->
@@ -355,7 +376,7 @@ fun RnoteApp(
                                         onCanvasView(view)
                                     }
                                 },
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxSize().clipToBounds(),
                             )
                         }
                         if (!focusMode) {
@@ -371,25 +392,25 @@ fun RnoteApp(
                         if (!focusMode) {
                             PensPanel(
                                 snapshot = snapshot,
-                            onWidth = state::setInkWidth,
-                            onEraserWidth = { width ->
-                                state.setEraserWidth(width)
-                                onPersistEraserWidth(width)
-                            },
-                            onEraserStyle = { style ->
-                                state.setEraserStyle(style)
-                                onPersistEraserStyle(style)
-                            },
-                            onShapeKind = state::setShapeKind,
-                            onShapeFill = state::setShapeFill,
-                            onSelectorMode = state::setSelectorMode,
-                            onTextSize = state::setTextSize,
-                            onTextBold = state::setTextBold,
-                            onTextItalic = state::setTextItalic,
-                            onTextAlignment = state::setTextAlignment,
-                            onDeleteSelection = { state.deleteSelection() },
-                            onCopySelection = { state.copySelection() },
-                            onPasteClipboard = { state.pasteClipboard() },
+                                onWidth = state::setInkWidth,
+                                onEraserWidth = { width ->
+                                    state.setEraserWidth(width)
+                                    onPersistEraserWidth(width)
+                                },
+                                onEraserStyle = { style ->
+                                    state.setEraserStyle(style)
+                                    onPersistEraserStyle(style)
+                                },
+                                onShapeKind = state::setShapeKind,
+                                onShapeFill = state::setShapeFill,
+                                onSelectorMode = state::setSelectorMode,
+                                onTextSize = state::setTextSize,
+                                onTextBold = state::setTextBold,
+                                onTextItalic = state::setTextItalic,
+                                onTextAlignment = state::setTextAlignment,
+                                onDeleteSelection = { state.deleteSelection() },
+                                onCopySelection = { state.copySelection() },
+                                onPasteClipboard = { state.pasteClipboard() },
                                 modifier = Modifier
                                     .align(Alignment.CenterEnd)
                                     .padding(end = 10.dp),
@@ -397,17 +418,18 @@ fun RnoteApp(
                         }
                         if (!focusMode) {
                             PenPicker(
-                            tool = snapshot.tool,
-                            canUndo = snapshot.canUndo,
-                            canRedo = snapshot.canRedo,
-                            canFinishShape = snapshot.shapeInProgress,
-                            onTool = state::setTool,
-                            onUndo = { state.undo() },
-                            onRedo = { state.redo() },
+                                tool = snapshot.tool,
+                                canUndo = snapshot.canUndo,
+                                canRedo = snapshot.canRedo,
+                                canFinishShape = snapshot.shapeInProgress,
+                                onTool = state::setTool,
+                                onUndo = { state.undo() },
+                                onRedo = { state.redo() },
                                 onFinishShape = { canvas.value?.finishShape() },
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .padding(bottom = 14.dp),
+                                    .navigationBarsPadding()
+                                    .padding(bottom = 10.dp),
                             )
                         }
                     }
@@ -550,48 +572,43 @@ fun RnoteApp(
     }
     if (showExport) {
         AlertDialog(
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.widthIn(max = 430.dp),
             onDismissRequest = { showExport = false },
             title = { Text("Export") },
             text = {
-                Column {
-                    Text("Background", style = MaterialTheme.typography.labelLarge)
-                    FilterChip(
-                        selected = snapshot.exportWithBackground,
-                        onClick = {
-                            val enabled = !snapshot.exportWithBackground
-                            state.setExportWithBackground(enabled)
-                            onPersistExportBackground(enabled)
-                        },
-                        label = { Text(if (snapshot.exportWithBackground) "On" else "Off") },
-                    )
-                    FilterChip(
-                        selected = snapshot.exportWithPattern,
-                        onClick = {
-                            val enabled = !snapshot.exportWithPattern
-                            state.setExportWithPattern(enabled)
-                            onPersistExportPattern(enabled)
-                        },
-                        label = { Text("Pattern: ${if (snapshot.exportWithPattern) "On" else "Off"}") },
-                    )
-                    FilterChip(
-                        selected = snapshot.exportOptimizePrinting,
-                        onClick = {
-                            val enabled = !snapshot.exportOptimizePrinting
-                            state.setExportOptimizePrinting(enabled)
-                            onPersistExportOptimize(enabled)
-                        },
-                        label = {
-                            Text("Optimize for printing: ${if (snapshot.exportOptimizePrinting) "On" else "Off"}")
-                        },
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    ToggleMenuRow(
+                        "Background",
+                        snapshot.exportWithBackground,
+                    ) {
+                        val enabled = !snapshot.exportWithBackground
+                        state.setExportWithBackground(enabled)
+                        onPersistExportBackground(enabled)
+                    }
+                    ToggleMenuRow(
+                        "Pattern",
+                        snapshot.exportWithPattern,
+                    ) {
+                        val enabled = !snapshot.exportWithPattern
+                        state.setExportWithPattern(enabled)
+                        onPersistExportPattern(enabled)
+                    }
+                    ToggleMenuRow(
+                        "Optimize for printing",
+                        snapshot.exportOptimizePrinting,
+                    ) {
+                        val enabled = !snapshot.exportOptimizePrinting
+                        state.setExportOptimizePrinting(enabled)
+                        onPersistExportOptimize(enabled)
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp)
+                        .background(LocalRnoteColors.current.separator))
                     for (format in listOf("rnote", "svg", "png", "pdf")) {
-                        TextButton(
-                            onClick = {
-                                showExport = false
-                                onExportDocument(format)
-                            },
-                        ) { Text(format.uppercase(Locale.US)) }
+                        DialogMenuRow(format.uppercase(Locale.US)) {
+                            showExport = false
+                            onExportDocument(format)
+                        }
                     }
                 }
             },
@@ -600,6 +617,8 @@ fun RnoteApp(
     }
     if (showShortcuts) {
         AlertDialog(
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.widthIn(max = 430.dp),
             onDismissRequest = { showShortcuts = false },
             title = { Text("Keyboard shortcuts") },
             text = {
@@ -614,6 +633,8 @@ fun RnoteApp(
     }
     if (showAbout) {
         AlertDialog(
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.widthIn(max = 430.dp),
             onDismissRequest = { showAbout = false },
             title = { Text("About") },
             text = { Text("Rnote for Android 0.2.3\nReuses the upstream drawing core.") },
@@ -622,6 +643,8 @@ fun RnoteApp(
     }
     pendingCloseTab?.let { index ->
         AlertDialog(
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.widthIn(max = 430.dp),
             onDismissRequest = { pendingCloseTab = null },
             title = { Text("Discard changes?") },
             confirmButton = {
@@ -639,6 +662,8 @@ fun RnoteApp(
     }
     if (pendingClear) {
         AlertDialog(
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.widthIn(max = 430.dp),
             onDismissRequest = { pendingClear = false },
             title = { Text("Clear document?") },
             confirmButton = {
@@ -656,6 +681,8 @@ fun RnoteApp(
     }
     if (showNewConfirm) {
         AlertDialog(
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.widthIn(max = 430.dp),
             onDismissRequest = { showNewConfirm = false },
             title = { Text("Discard changes?") },
             confirmButton = {
@@ -673,6 +700,8 @@ fun RnoteApp(
     }
     if (showExitConfirm) {
         AlertDialog(
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.widthIn(max = 430.dp),
             onDismissRequest = { showExitConfirm = false },
             title = { Text("Discard changes?") },
             confirmButton = {
@@ -721,6 +750,178 @@ private val ShortcutLines = listOf(
 )
 
 @Composable
+private fun RnoteSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+) {
+    val colors = LocalRnoteColors.current
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        valueRange = valueRange,
+        colors = androidx.compose.material3.SliderDefaults.colors(
+            thumbColor = colors.accent,
+            activeTrackColor = colors.accent,
+            inactiveTrackColor = colors.separator,
+            activeTickColor = Color.Transparent,
+            inactiveTickColor = Color.Transparent,
+        ),
+    )
+}
+
+@Composable
+private fun ChromeButton(
+    glyph: RnoteGlyph,
+    description: String,
+    onClick: () -> Unit,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val colors = LocalRnoteColors.current
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(
+                if (selected) colors.accent.copy(alpha = 0.20f) else Color.Transparent,
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        RnoteIcon(
+            glyph,
+            if (enabled) colors.text else colors.secondaryText.copy(alpha = 0.5f),
+            Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun ToolbarButton(
+    glyph: RnoteGlyph,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalRnoteColors.current
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(
+                if (selected) colors.text.copy(alpha = 0.12f) else Color.Transparent,
+            )
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        RnoteIcon(glyph, colors.text, Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun VerticalDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(24.dp)
+            .background(LocalRnoteColors.current.separator),
+    )
+}
+
+@Composable
+private fun rnoteCard(): Modifier {
+    val colors = LocalRnoteColors.current
+    val shape = RoundedCornerShape(12.dp)
+    return Modifier
+        .shadow(4.dp, shape)
+        .background(colors.card, shape)
+        .border(1.dp, colors.cardBorder.copy(alpha = 0.35f), shape)
+}
+
+private val PaletteColors = listOf(
+    0xFF000000.toInt(),
+    0x00000000,
+    0xFF99C2EF.toInt(),
+    0xFF1A5EAF.toInt(),
+    0xFF26A369.toInt(),
+    0xFFF7D42E.toInt(),
+    0xFFF57800.toInt(),
+    0xFFA31F33.toInt(),
+    0xFFFFFFFF.toInt(),
+)
+
+@Composable
+private fun PaletteSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
+    val colors = LocalRnoteColors.current
+    val shape = RoundedCornerShape(3.dp)
+    Box(
+        modifier = Modifier
+            .size(width = 26.dp, height = 28.dp)
+            .clip(shape)
+            .background(if (color ushr 24 == 0) colors.card else Color(color))
+            .border(
+                width = if (selected) 2.5.dp else 1.dp,
+                color = if (selected) colors.accent else colors.separator,
+                shape = shape,
+            )
+            .clickable(onClick = onClick),
+    ) {
+        if (color ushr 24 == 0) {
+            val stripe = colors.secondaryText
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawLine(
+                    color = stripe,
+                    start = Offset(size.width * 0.2f, size.height * 0.8f),
+                    end = Offset(size.width * 0.8f, size.height * 0.2f),
+                    strokeWidth = 1.5f * density,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(tool: Tool, selected: Boolean, onClick: () -> Unit) {
+    val colors = LocalRnoteColors.current
+    Box(
+        modifier = Modifier
+            .size(width = 40.dp, height = 34.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (selected) colors.text.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = when (tool) {
+                    Tool.PEN -> "Brush"
+                    Tool.MARKER -> "Marker"
+                    Tool.SHAPER -> "Shaper"
+                    Tool.TEXT -> "Typewriter"
+                    Tool.ERASER -> "Eraser"
+                    Tool.SELECT -> "Selector"
+                    Tool.HAND -> "Tools"
+                }
+                this.selected = selected
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        RnoteIcon(
+            when (tool) {
+                Tool.PEN, Tool.MARKER -> RnoteGlyph.Brush
+                Tool.SHAPER -> RnoteGlyph.Shaper
+                Tool.TEXT -> RnoteGlyph.Typewriter
+                Tool.ERASER -> RnoteGlyph.Eraser
+                Tool.SELECT -> RnoteGlyph.Selector
+                Tool.HAND -> RnoteGlyph.Tools
+            },
+            colors.text,
+            Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
 private fun EditorHeader(
     snapshot: EditorSnapshot,
     focusMode: Boolean,
@@ -732,47 +933,48 @@ private fun EditorHeader(
     onToggleFocus: () -> Unit,
     onTabOverview: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+    val colors = LocalRnoteColors.current
+    Box(modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 6.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp),
+            modifier = Modifier.align(Alignment.CenterStart),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onNewTab) {
-                    Icon(Icons.Default.Add, contentDescription = "New tab")
-                }
-                TextButton(onClick = onTabOverview) { Text("Tabs") }
-                IconButton(onClick = onToggleFocus) {
-                    Icon(
-                        Icons.Default.Star,
-                        contentDescription = if (focusMode) {
-                            "Exit focus mode"
-                        } else {
-                            "Focus mode"
-                        },
-                    )
-                }
-            }
+            ChromeButton(RnoteGlyph.NewTab, "New tab", onNewTab)
+            ChromeButton(RnoteGlyph.Tabs, "View open tabs", onTabOverview)
+            ChromeButton(
+                if (focusMode) RnoteGlyph.Close else RnoteGlyph.Focus,
+                if (focusMode) "Exit focus mode" else "Focus mode",
+                onToggleFocus,
+                selected = focusMode,
+            )
+        }
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
                 text = if (snapshot.dirty) "${snapshot.name} •" else snapshot.name,
                 style = MaterialTheme.typography.titleMedium,
+                color = colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onSave) { Text("Save") }
-                IconButton(onClick = onToggleSidebar) {
-                    Icon(Icons.Default.Menu, contentDescription = "Workspace")
-                }
-                IconButton(onClick = onCanvasMenu) {
-                    Icon(Icons.Default.Settings, contentDescription = "Canvas menu")
-                }
-                IconButton(onClick = onAppMenu) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "App menu")
-                }
-            }
+            Text(
+                text = "Rnote document",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.secondaryText,
+            )
+        }
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            ChromeButton(RnoteGlyph.Save, "Save document", onSave)
+            ChromeButton(RnoteGlyph.Workspace, "Workspace", onToggleSidebar)
+            ChromeButton(RnoteGlyph.CanvasMenu, "Canvas menu", onCanvasMenu)
+            ChromeButton(RnoteGlyph.AppMenu, "App menu", onAppMenu)
         }
     }
 }
@@ -786,47 +988,58 @@ private fun TabBar(
     onNew: () -> Unit,
     onClose: (Int) -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            for ((index, title) in tabs.withIndex()) {
-                val selected = index == activeTab
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                        .background(
-                            if (selected) {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            } else {
-                                Color.Transparent
-                            },
-                        )
-                        .clickable { onSelect(index) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        if (dirtyTabs.getOrElse(index) { false }) "$title •" else title,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 200.dp),
+    val colors = LocalRnoteColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        for ((index, title) in tabs.withIndex()) {
+            val selected = index == activeTab
+            val shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+            Row(
+                modifier = Modifier
+                    .padding(end = 2.dp)
+                    .height(30.dp)
+                    .clip(shape)
+                    .background(if (selected) colors.window else Color.Transparent)
+                    .then(
+                        if (selected) Modifier.border(1.dp, colors.separator, shape)
+                        else Modifier,
                     )
-                    if (tabs.size > 1) {
-                        Text(
-                            "  ×",
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.clickable { onClose(index) },
-                        )
+                    .clickable { onSelect(index) }
+                    .padding(start = 10.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (dirtyTabs.getOrElse(index) { false }) "$title •" else title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) colors.text else colors.secondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 180.dp),
+                )
+                if (tabs.size > 1) {
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 6.dp)
+                            .size(18.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable { onClose(index) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        RnoteIcon(RnoteGlyph.Close, colors.secondaryText, Modifier.size(12.dp))
                     }
                 }
-                Spacer(modifier = Modifier.width(4.dp))
             }
-            TextButton(onClick = onNew) { Text("+") }
+        }
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onNew),
+            contentAlignment = Alignment.Center,
+        ) {
+            RnoteIcon(RnoteGlyph.Plus, colors.secondaryText, Modifier.size(16.dp))
         }
     }
 }
@@ -838,33 +1051,33 @@ private fun ColorBar(
     onFillColor: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-        tonalElevation = 3.dp,
-    ) {
+    var editingFill by remember { mutableStateOf(false) }
+    Box(modifier = modifier.then(rnoteCard()).padding(6.dp)) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("Ink", style = MaterialTheme.typography.labelSmall)
-            for (color in InkColors) {
-                Swatch(
-                    color = color,
-                    selected = snapshot.inkColor == color,
-                    onClick = { onInkColor(color) },
-                )
-            }
-            Text("Fill", style = MaterialTheme.typography.labelSmall)
-            for (color in InkColors) {
-                val fill = fillSwatch(color)
-                Swatch(
-                    color = fill,
-                    selected = snapshot.fillColor == fill,
-                    onClick = { onFillColor(fill) },
-                )
+            ToolbarButton(
+                RnoteGlyph.StrokeColor,
+                "Stroke color",
+                selected = !editingFill,
+            ) { editingFill = false }
+            ToolbarButton(
+                RnoteGlyph.FillColor,
+                "Fill color",
+                selected = editingFill,
+            ) { editingFill = true }
+            VerticalDivider()
+            for (color in PaletteColors) {
+                val applied = if (editingFill) fillSwatch(color) else color
+                val selected = if (editingFill) {
+                    (snapshot.fillColor and 0x00FFFFFF) == (applied and 0x00FFFFFF)
+                } else {
+                    snapshot.inkColor == color
+                }
+                PaletteSwatch(color = applied, selected = selected) {
+                    if (editingFill) onFillColor(fillSwatch(color)) else onInkColor(color)
+                }
             }
         }
     }
@@ -888,6 +1101,103 @@ private fun Swatch(color: Int, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
+private fun PillSelectButton(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val colors = LocalRnoteColors.current
+    Box(
+        modifier = Modifier
+            .height(30.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(
+                if (selected) colors.accent.copy(alpha = 0.18f) else Color.Transparent,
+            )
+            .border(
+                1.dp,
+                if (selected) colors.accent.copy(alpha = 0.7f) else colors.separator,
+                RoundedCornerShape(7.dp),
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = when {
+                !enabled -> colors.secondaryText.copy(alpha = 0.5f)
+                selected -> colors.accent
+                else -> colors.text
+            },
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun OptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = LocalRnoteColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (selected) colors.selectedRow else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .border(
+                    2.dp,
+                    if (selected) colors.accent else colors.secondaryText,
+                    RoundedCornerShape(7.dp),
+                )
+                .background(if (selected) colors.accent else Color.Transparent),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.text)
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = LocalRnoteColors.current.secondaryText,
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun PresetCircle(width: Float, selected: Boolean, onClick: () -> Unit) {
+    val colors = LocalRnoteColors.current
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (selected) colors.text.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "Stroke preset ${width.toInt()}" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(22.dp)) {
+            drawCircle(
+                color = colors.text,
+                radius = (2.5f + width).coerceAtMost(8f) * density,
+            )
+        }
+    }
+}
+
+@Composable
 private fun PensPanel(
     snapshot: EditorSnapshot,
     onWidth: (Float) -> Unit,
@@ -905,71 +1215,89 @@ private fun PensPanel(
     onPasteClipboard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier.width(214.dp).heightIn(max = 560.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-        tonalElevation = 3.dp,
+    val colors = LocalRnoteColors.current
+    Column(
+        modifier = modifier
+            .width(214.dp)
+            .heightIn(max = 560.dp)
+            .then(rnoteCard())
+            .verticalScroll(rememberScrollState())
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(toolLabel(snapshot.tool), style = MaterialTheme.typography.titleSmall)
-            when (snapshot.tool) {
-                Tool.PEN, Tool.MARKER -> BrushPage(snapshot = snapshot, onWidth = onWidth)
-                Tool.SHAPER -> ShaperPage(
-                    snapshot = snapshot,
-                    onShapeKind = onShapeKind,
-                    onShapeFill = onShapeFill,
-                )
-                Tool.TEXT -> TypewriterPage(
-                    snapshot = snapshot,
-                    onTextSize = onTextSize,
-                    onTextBold = onTextBold,
-                    onTextItalic = onTextItalic,
-                    onTextAlignment = onTextAlignment,
-                )
-                Tool.ERASER -> EraserPage(
-                    snapshot = snapshot,
-                    onEraserWidth = onEraserWidth,
-                    onEraserStyle = onEraserStyle,
-                )
-                Tool.SELECT -> SelectorPage(
-                    snapshot = snapshot,
-                    onSelectorMode = onSelectorMode,
-                    onDeleteSelection = onDeleteSelection,
-                    onCopySelection = onCopySelection,
-                    onPasteClipboard = onPasteClipboard,
-                )
-                Tool.HAND -> ToolsPage()
-            }
+        Text(
+            toolLabel(snapshot.tool),
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.text,
+        )
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
+        when (snapshot.tool) {
+            Tool.PEN, Tool.MARKER -> BrushPage(snapshot = snapshot, onWidth = onWidth)
+            Tool.SHAPER -> ShaperPage(
+                snapshot = snapshot,
+                onShapeKind = onShapeKind,
+                onShapeFill = onShapeFill,
+            )
+            Tool.TEXT -> TypewriterPage(
+                snapshot = snapshot,
+                onTextSize = onTextSize,
+                onTextBold = onTextBold,
+                onTextItalic = onTextItalic,
+                onTextAlignment = onTextAlignment,
+            )
+            Tool.ERASER -> EraserPage(
+                snapshot = snapshot,
+                onEraserWidth = onEraserWidth,
+                onEraserStyle = onEraserStyle,
+            )
+            Tool.SELECT -> SelectorPage(
+                snapshot = snapshot,
+                onSelectorMode = onSelectorMode,
+                onDeleteSelection = onDeleteSelection,
+                onCopySelection = onCopySelection,
+                onPasteClipboard = onPasteClipboard,
+            )
+            Tool.HAND -> ToolsPage()
         }
     }
 }
 
 @Composable
 private fun BrushPage(snapshot: EditorSnapshot, onWidth: (Float) -> Unit) {
-    Text("Width", style = MaterialTheme.typography.labelLarge)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (width in WidthPresets) {
-            FilterChip(
-                selected = snapshot.inkWidth == width,
-                onClick = { onWidth(width) },
-                label = { Text(width.toInt().toString()) },
-                modifier = Modifier.weight(1f),
-            )
+    val colors = LocalRnoteColors.current
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Width", style = MaterialTheme.typography.bodyMedium, color = colors.text)
+        Spacer(modifier = Modifier.weight(1f))
+        Text(
+            String.format(Locale.US, "%.1f", snapshot.inkWidth),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.secondaryText,
+        )
+    }
+    RnoteSlider(
+        value = snapshot.inkWidth.coerceIn(0.1f, 32f),
+        onValueChange = onWidth,
+        valueRange = 0.1f..32f,
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        ToolbarButton(RnoteGlyph.Minus, "Decrease width", selected = false) {
+            onWidth((snapshot.inkWidth - 1f).coerceAtLeast(0.1f))
+        }
+        for (preset in WidthPresets) {
+            PresetCircle(preset, snapshot.inkWidth == preset) { onWidth(preset) }
+        }
+        ToolbarButton(RnoteGlyph.Plus, "Increase width", selected = false) {
+            onWidth((snapshot.inkWidth + 1f).coerceAtMost(32f))
         }
     }
-    Slider(value = snapshot.inkWidth, onValueChange = onWidth, valueRange = 0.1f..32f)
-    Text(String.format(Locale.US, "%.1f", snapshot.inkWidth))
-    Text("Style", style = MaterialTheme.typography.labelLarge)
-    Text(
-        "Solid stroke with the upstream pen path builder.",
-        style = MaterialTheme.typography.bodySmall,
-    )
+    SectionTitle("Style")
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        PillSelectButton("Smooth", selected = true) { }
+    }
 }
 
 @Composable
@@ -978,30 +1306,29 @@ private fun ShaperPage(
     onShapeKind: (String) -> Unit,
     onShapeFill: (Boolean) -> Unit,
 ) {
-    Text("Shape", style = MaterialTheme.typography.labelLarge)
+    val colors = LocalRnoteColors.current
+    Text("Shape", style = MaterialTheme.typography.bodyMedium, color = colors.text)
     for (row in EditorState.SHAPE_KINDS.chunked(2)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             for (kind in row) {
-                FilterChip(
-                    selected = snapshot.shapeKind == kind,
-                    onClick = { onShapeKind(kind) },
-                    label = {
-                        Text(
-                            shapeKindLabel(kind),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                )
+                Box(modifier = Modifier.weight(1f)) {
+                    PillSelectButton(
+                        shapeKindLabel(kind),
+                        selected = snapshot.shapeKind == kind,
+                    ) { onShapeKind(kind) }
+                }
             }
+            if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
         }
     }
-    FilterChip(
-        selected = snapshot.shapeFill,
-        onClick = { onShapeFill(!snapshot.shapeFill) },
-        label = { Text("Fill") },
-    )
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        PillSelectButton("Fill", selected = snapshot.shapeFill) {
+            onShapeFill(!snapshot.shapeFill)
+        }
+    }
 }
 
 @Composable
@@ -1012,41 +1339,52 @@ private fun TypewriterPage(
     onTextItalic: (Boolean) -> Unit,
     onTextAlignment: (String) -> Unit,
 ) {
-    Text("Size", style = MaterialTheme.typography.labelLarge)
-    Slider(
+    val colors = LocalRnoteColors.current
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Size", style = MaterialTheme.typography.bodyMedium, color = colors.text)
+        Spacer(modifier = Modifier.weight(1f))
+        Text(
+            String.format(Locale.US, "%.0f", snapshot.textSize),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.secondaryText,
+        )
+    }
+    RnoteSlider(
         value = snapshot.textSize.coerceIn(8f, 96f),
         onValueChange = onTextSize,
         valueRange = 8f..96f,
     )
-    Text(String.format(Locale.US, "%.0f", snapshot.textSize))
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilterChip(
-            selected = snapshot.textBold,
-            onClick = { onTextBold(!snapshot.textBold) },
-            label = { Text("Bold") },
-        )
-        FilterChip(
-            selected = snapshot.textItalic,
-            onClick = { onTextItalic(!snapshot.textItalic) },
-            label = { Text("Italic") },
-        )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            PillSelectButton("B", selected = snapshot.textBold) {
+                onTextBold(!snapshot.textBold)
+            }
+        }
+        Box(modifier = Modifier.weight(1f)) {
+            PillSelectButton("I", selected = snapshot.textItalic) {
+                onTextItalic(!snapshot.textItalic)
+            }
+        }
     }
-    Text("Alignment", style = MaterialTheme.typography.labelLarge)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    SectionTitle("Alignment")
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         for (alignment in listOf("start", "center", "end")) {
-            FilterChip(
-                selected = snapshot.textAlignment == alignment,
-                onClick = { onTextAlignment(alignment) },
-                label = {
-                    Text(
-                        when (alignment) {
-                            "start" -> "Left"
-                            "center" -> "Center"
-                            else -> "Right"
-                        },
-                    )
-                },
-            )
+            Box(modifier = Modifier.weight(1f)) {
+                PillSelectButton(
+                    when (alignment) {
+                        "start" -> "Left"
+                        "center" -> "Center"
+                        else -> "Right"
+                    },
+                    selected = snapshot.textAlignment == alignment,
+                ) { onTextAlignment(alignment) }
+            }
         }
     }
 }
@@ -1057,22 +1395,28 @@ private fun EraserPage(
     onEraserWidth: (Float) -> Unit,
     onEraserStyle: (EraserStyle) -> Unit,
 ) {
-    Text("Style", style = MaterialTheme.typography.labelLarge)
+    val colors = LocalRnoteColors.current
+    Text("Style", style = MaterialTheme.typography.bodyMedium, color = colors.text)
     for (style in EraserStyle.entries) {
-        FilterChip(
+        OptionRow(
+            label = eraserStyleLabel(style),
             selected = snapshot.eraserStyle == style,
-            onClick = { onEraserStyle(style) },
-            label = { Text(eraserStyleLabel(style)) },
-            modifier = Modifier.fillMaxWidth(),
+        ) { onEraserStyle(style) }
+    }
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Width", style = MaterialTheme.typography.bodyMedium, color = colors.text)
+        Spacer(modifier = Modifier.weight(1f))
+        Text(
+            String.format(Locale.US, "%.0f", snapshot.eraserWidth),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.secondaryText,
         )
     }
-    Text("Width", style = MaterialTheme.typography.labelLarge)
-    Slider(
+    RnoteSlider(
         value = snapshot.eraserWidth.coerceIn(EditorState.ERASER_WIDTH_MIN, ERASER_SLIDER_MAX),
         onValueChange = onEraserWidth,
         valueRange = EditorState.ERASER_WIDTH_MIN..ERASER_SLIDER_MAX,
     )
-    Text(String.format(Locale.US, "%.0f", snapshot.eraserWidth))
 }
 
 @Composable
@@ -1083,35 +1427,43 @@ private fun SelectorPage(
     onCopySelection: () -> Unit,
     onPasteClipboard: () -> Unit,
 ) {
-    Text("Mode", style = MaterialTheme.typography.labelLarge)
+    val colors = LocalRnoteColors.current
+    Text("Mode", style = MaterialTheme.typography.bodyMedium, color = colors.text)
     for (mode in SelectorMode.entries) {
-        FilterChip(
+        OptionRow(
+            label = selectorModeLabel(mode),
             selected = snapshot.selectorMode == mode,
-            onClick = { onSelectorMode(mode) },
-            label = { Text(selectorModeLabel(mode)) },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        ) { onSelectorMode(mode) }
     }
-    Text("Selected: ${snapshot.selectionCount}", style = MaterialTheme.typography.bodySmall)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        TextButton(onClick = onDeleteSelection, enabled = snapshot.selectionCount > 0) {
-            Text("Delete")
+    SectionTitle("Selection: ${snapshot.selectionCount}")
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            PillSelectButton("Delete", selected = false, enabled = snapshot.selectionCount > 0) {
+                onDeleteSelection()
+            }
         }
-        TextButton(onClick = onCopySelection, enabled = snapshot.selectionCount > 0) {
-            Text("Copy")
+        Box(modifier = Modifier.weight(1f)) {
+            PillSelectButton("Copy", selected = false, enabled = snapshot.selectionCount > 0) {
+                onCopySelection()
+            }
         }
-        TextButton(onClick = onPasteClipboard, enabled = snapshot.clipboardCount > 0) {
-            Text("Paste")
+        Box(modifier = Modifier.weight(1f)) {
+            PillSelectButton("Paste", selected = false, enabled = snapshot.clipboardCount > 0) {
+                onPasteClipboard()
+            }
         }
     }
 }
 
 @Composable
 private fun ToolsPage() {
-    Text("Tools", style = MaterialTheme.typography.labelLarge)
     Text(
         "Hand: drag to move the canvas, pinch to zoom.",
         style = MaterialTheme.typography.bodySmall,
+        color = LocalRnoteColors.current.secondaryText,
     )
 }
 
@@ -1127,39 +1479,78 @@ private fun PenPicker(
     onFinishShape: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-        tonalElevation = 4.dp,
-    ) {
+    Box(modifier = modifier.then(rnoteCard()).padding(4.dp)) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            val styles = listOf(
+            for (style in listOf(
                 Tool.PEN,
                 Tool.SHAPER,
                 Tool.TEXT,
                 Tool.ERASER,
                 Tool.SELECT,
                 Tool.HAND,
-            )
-            for (style in styles) {
-                FilterChip(
-                    selected = tool == style,
-                    onClick = { onTool(style) },
-                    label = { Text(penStyleLabel(style)) },
-                )
-                Spacer(modifier = Modifier.width(4.dp))
+            )) {
+                ToolButton(tool = style, selected = tool == style) { onTool(style) }
             }
+            Box(modifier = Modifier.padding(horizontal = 4.dp)) { VerticalDivider() }
+            ChromeButton(RnoteGlyph.Undo, "Undo", onUndo, enabled = canUndo)
+            ChromeButton(RnoteGlyph.Redo, "Redo", onRedo, enabled = canRedo)
             if (canFinishShape) {
-                TextButton(onClick = onFinishShape) { Text("Finish") }
+                ChromeButton(RnoteGlyph.Check, "Finish shape", onFinishShape)
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            TextButton(onClick = onUndo, enabled = canUndo) { Text("Undo") }
-            TextButton(onClick = onRedo, enabled = canRedo) { Text("Redo") }
         }
+    }
+}
+
+@Composable
+private fun SegmentButton(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = LocalRnoteColors.current
+    Box(
+        modifier = Modifier
+            .height(28.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (selected) colors.window else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) colors.text else colors.secondaryText,
+        )
+    }
+}
+
+@Composable
+private fun SidebarRow(
+    glyph: RnoteGlyph,
+    label: String,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val colors = LocalRnoteColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (selected) colors.selectedRow else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RnoteIcon(glyph, colors.secondaryText, Modifier.size(16.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1196,29 +1587,29 @@ private fun Sidebar(
     onToggleSnapPositions: () -> Unit,
     onToggle: () -> Unit,
 ) {
+    val colors = LocalRnoteColors.current
     Surface(
         modifier = Modifier.width(340.dp).fillMaxHeight(),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = colors.sidebar,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FilterChip(
-                    selected = page == 0,
-                    onClick = { onPage(0) },
-                    label = { Text("Workspace") },
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                FilterChip(
-                    selected = page == 1,
-                    onClick = { onPage(1) },
-                    label = { Text("Settings") },
-                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.headerBar)
+                        .padding(2.dp),
+                ) {
+                    SegmentButton("Workspace", page == 0) { onPage(0) }
+                    SegmentButton("Settings", page == 1) { onPage(1) }
+                }
                 Spacer(modifier = Modifier.weight(1f))
-                TextButton(onClick = onToggle) { Text("Hide") }
+                ChromeButton(RnoteGlyph.Close, "Hide sidebar", onToggle)
             }
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
             if (page == 0) {
                 WorkspacePage(
                     recentDocuments = recentDocuments,
@@ -1272,73 +1663,45 @@ private fun WorkspacePage(
     onOpenDocument: () -> Unit,
     onNewTab: () -> Unit,
 ) {
+    val colors = LocalRnoteColors.current
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TextButton(onClick = onOpenDocument) { Text("Open") }
-            TextButton(onClick = onNewTab) { Text("New tab") }
-        }
         Text(
-            workspaceFolderName?.let { "Folder: $it" } ?: "No workspace folder",
-            style = MaterialTheme.typography.labelLarge,
+            workspaceFolderName ?: "No workspace folder",
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.text,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TextButton(onClick = onChooseWorkspace) { Text("Choose folder") }
-            if (workspaceCanGoUp) {
-                TextButton(onClick = onWorkspaceGoUp) { Text("Parent folder") }
-            }
+        SidebarRow(RnoteGlyph.Folder, "Open / Import…", onClick = onOpenDocument)
+        if (workspaceFolderName == null) {
+            SidebarRow(RnoteGlyph.Folder, "Choose folder", onClick = onChooseWorkspace)
+        }
+        if (workspaceCanGoUp) {
+            SidebarRow(RnoteGlyph.Up, "Parent folder", onClick = onWorkspaceGoUp)
         }
         for ((uri, name) in workspaceFolders) {
-            Surface(
-                modifier = Modifier.fillMaxWidth()
-                    .clickable { onOpenWorkspaceFolder(uri, name) },
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surface,
-            ) {
-                Text(
-                    "▸ $name",
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                )
-            }
+            SidebarRow(RnoteGlyph.Folder, name) { onOpenWorkspaceFolder(uri, name) }
         }
         for ((uri, name) in workspaceFiles) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().clickable { onOpenWorkspaceFile(uri) },
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surface,
-            ) {
-                Text(
-                    name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                )
-            }
+            SidebarRow(RnoteGlyph.File, name) { onOpenWorkspaceFile(uri) }
         }
-        Text("Recent documents", style = MaterialTheme.typography.labelLarge)
+        SectionTitle("Recent documents")
         if (recentDocuments.isEmpty()) {
-            Text("No recent documents.", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "No recent documents.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.secondaryText,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
         }
         for ((uri, name) in recentDocuments) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().clickable { onOpenRecent(uri) },
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surface,
-            ) {
-                Text(
-                    name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                )
-            }
+            SidebarRow(RnoteGlyph.File, name) { onOpenRecent(uri) }
         }
     }
 }
@@ -1361,142 +1724,80 @@ private fun SettingsPage(
     onToggleRespectBorders: () -> Unit,
     onToggleSnapPositions: () -> Unit,
 ) {
+    val colors = LocalRnoteColors.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text("Input", style = MaterialTheme.typography.labelLarge)
+        SectionTitle("Input")
         for (mode in InputMode.entries) {
-            RadioRow(
-                label = inputModeLabel(mode),
-                selected = snapshot.inputMode == mode,
-                onClick = { onInputMode(mode) },
-            )
+            OptionRow(inputModeLabel(mode), snapshot.inputMode == mode) { onInputMode(mode) }
         }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text("Eraser", style = MaterialTheme.typography.labelLarge)
+        SectionTitle("Eraser")
         for (style in EraserStyle.entries) {
-            RadioRow(
-                label = eraserStyleLabel(style),
-                selected = snapshot.eraserStyle == style,
-                onClick = { onEraserStyle(style) },
+            OptionRow(eraserStyleLabel(style), snapshot.eraserStyle == style) { onEraserStyle(style) }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                String.format(Locale.US, "Width %.0f", snapshot.eraserWidth),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.secondaryText,
             )
         }
-        Slider(
+        RnoteSlider(
             value = snapshot.eraserWidth.coerceIn(EditorState.ERASER_WIDTH_MIN, ERASER_SLIDER_MAX),
             onValueChange = onEraserWidth,
             valueRange = EditorState.ERASER_WIDTH_MIN..ERASER_SLIDER_MAX,
         )
-        Text(String.format(Locale.US, "Eraser width %.0f", snapshot.eraserWidth))
-        Spacer(modifier = Modifier.height(6.dp))
-        Text("Document", style = MaterialTheme.typography.labelLarge)
+        SectionTitle("Document")
         for (layout in EditorState.LAYOUTS) {
-            RadioRow(
-                label = layoutLabel(layout),
-                selected = snapshot.layout == layout,
-                onClick = { onLayout(layout) },
-            )
+            OptionRow(layoutLabel(layout), snapshot.layout == layout) { onLayout(layout) }
         }
-        Text("Background", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionTitle("Background")
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             for (color in BackgroundColors) {
-                Swatch(
+                PaletteSwatch(
                     color = color,
                     selected = snapshot.backgroundColor == color,
-                    onClick = { onBackground(color) },
-                )
+                ) { onBackground(color) }
             }
         }
-        Text("Pattern", style = MaterialTheme.typography.labelLarge)
+        SectionTitle("Pattern")
         for (pattern in EditorState.PATTERNS) {
-            RadioRow(
-                label = patternLabel(pattern),
-                selected = snapshot.backgroundPattern == pattern,
-                onClick = { onPattern(pattern) },
-            )
+            OptionRow(patternLabel(pattern), snapshot.backgroundPattern == pattern) {
+                onPattern(pattern)
+            }
         }
-        FilterChip(
-            selected = snapshot.showBorders,
-            onClick = { onShowBorders(!snapshot.showBorders) },
-            label = { Text("Page borders") },
-        )
-        Text("Page size", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OptionRow("Page borders", snapshot.showBorders) { onShowBorders(!snapshot.showBorders) }
+        SectionTitle("Page size")
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for ((label, size) in PagePresets) {
-                TextButton(onClick = { onPageFormat(size.first, size.second) }) {
-                    Text(label)
+                PillSelectButton(label, selected = false) {
+                    onPageFormat(size.first, size.second)
                 }
             }
         }
-        Text("Canvas", style = MaterialTheme.typography.labelLarge)
-        FilterChip(
-            selected = snapshot.blockPinchZoom,
-            onClick = onToggleBlockPinchZoom,
-            label = { Text("Block pinch zoom") },
-        )
-        FilterChip(
-            selected = snapshot.respectBorders,
-            onClick = onToggleRespectBorders,
-            label = { Text("Respect borders when pasting") },
-        )
-        FilterChip(
-            selected = snapshot.snapPositions,
-            onClick = onToggleSnapPositions,
-            label = { Text("Snap positions") },
-        )
-        Text("Pen sounds", style = MaterialTheme.typography.labelLarge)
-        FilterChip(
-            selected = snapshot.penSounds,
-            onClick = { onPenSounds(!snapshot.penSounds) },
-            label = { Text(if (snapshot.penSounds) "On" else "Off") },
-        )
+        SectionTitle("Canvas")
+        OptionRow("Block pinch zoom", snapshot.blockPinchZoom, onToggleBlockPinchZoom)
+        OptionRow("Respect borders", snapshot.respectBorders, onToggleRespectBorders)
+        OptionRow("Snap positions", snapshot.snapPositions, onToggleSnapPositions)
+        SectionTitle("Pen sounds")
+        OptionRow("Pen sounds", snapshot.penSounds) { onPenSounds(!snapshot.penSounds) }
         if (snapshot.penSounds) {
             Slider(
                 value = snapshot.penSoundVolume.coerceIn(0f, 1f),
                 onValueChange = onPenSoundVolume,
                 valueRange = 0f..1f,
             )
-            Text(String.format(Locale.US, "Volume %.0f%%", snapshot.penSoundVolume * 100f))
         }
-        TextButton(onClick = onShortcuts) { Text("Keyboard shortcuts") }
-    }
-}
-
-private val PagePresets = listOf(
-    "A4" to (793.7f to 1122.5f),
-    "A5" to (559.4f to 793.7f),
-    "Letter" to (816f to 1056f),
-)
-
-@Composable
-private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(16.dp)
-                .clip(CircleShape)
-                .border(
-                    width = 2.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outline,
-                    shape = CircleShape,
-                )
-                .background(
-                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                ),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        SectionTitle("Shortcuts")
+        SidebarRow(RnoteGlyph.CanvasMenu, "Keyboard shortcuts", onClick = onShortcuts)
     }
 }
 
@@ -1511,6 +1812,8 @@ private fun TabOverviewDialog(
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.widthIn(max = 430.dp),
         onDismissRequest = onDismiss,
         title = { Text("Open tabs") },
         text = {
@@ -1528,12 +1831,15 @@ private fun TabOverviewDialog(
                                     .height(74.dp)
                                     .clickable { onSelect(index) },
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                },
-                                tonalElevation = if (selected) 3.dp else 0.dp,
+                                color = LocalRnoteColors.current.card,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) {
+                                        LocalRnoteColors.current.accent
+                                    } else {
+                                        LocalRnoteColors.current.separator
+                                    },
+                                ),
                             ) {
                                 Column(
                                     modifier = Modifier.padding(8.dp),
@@ -1552,19 +1858,26 @@ private fun TabOverviewDialog(
                                             modifier = Modifier.weight(1f),
                                         )
                                         if (tabs.size > 1) {
-                                            Text(
-                                                "×",
-                                                style = MaterialTheme.typography.titleMedium,
+                                            Box(
                                                 modifier = Modifier
-                                                    .clickable { onClose(index) }
-                                                    .padding(start = 6.dp),
-                                            )
+                                                    .padding(start = 6.dp)
+                                                    .size(20.dp)
+                                                    .clip(RoundedCornerShape(4.dp))
+                                                    .clickable { onClose(index) },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                RnoteIcon(
+                                                    RnoteGlyph.Close,
+                                                    LocalRnoteColors.current.secondaryText,
+                                                    Modifier.size(12.dp),
+                                                )
+                                            }
                                         }
                                     }
                                     Text(
                                         if (selected) "Active tab" else "Tap to switch",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.secondary,
+                                        color = LocalRnoteColors.current.secondaryText,
                                     )
                                 }
                             }
@@ -1572,11 +1885,60 @@ private fun TabOverviewDialog(
                         if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
                     }
                 }
-                TextButton(onClick = onNewTab) { Text("+ New tab") }
+                DialogMenuRow("+ New tab", onClick = onNewTab)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
     )
+}
+
+@Composable
+private fun DialogMenuRow(
+    label: String,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val colors = LocalRnoteColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = when {
+                !enabled -> colors.secondaryText.copy(alpha = 0.5f)
+                destructive -> colors.destructive
+                else -> colors.text
+            },
+        )
+    }
+}
+
+@Composable
+private fun ToggleMenuRow(label: String, checked: Boolean, onClick: () -> Unit) {
+    val colors = LocalRnoteColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.text)
+        Spacer(modifier = Modifier.weight(1f))
+        if (checked) {
+            RnoteIcon(RnoteGlyph.Check, colors.accent, Modifier.size(14.dp))
+        }
+    }
 }
 
 @Composable
@@ -1597,13 +1959,15 @@ private fun AppMenuDialog(
     onAbout: () -> Unit,
 ) {
     AlertDialog(
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.widthIn(max = 430.dp),
         onDismissRequest = onDismiss,
         title = { Text("Rnote") },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 for ((label, action) in listOf(
                     "New tab" to onNewTab,
-                    "Open" to onOpen,
+                    "Open / Import" to onOpen,
                     "Copy selection" to onCopySelection,
                     "Paste" to onPaste,
                     "Save" to onSave,
@@ -1616,7 +1980,7 @@ private fun AppMenuDialog(
                     "Keyboard shortcuts" to onShortcuts,
                     "About" to onAbout,
                 )) {
-                    TextButton(onClick = action) { Text(label) }
+                    DialogMenuRow(label, onClick = action)
                 }
             }
         },
@@ -1641,45 +2005,31 @@ private fun CanvasMenuDialog(
     onToggleSnapPositions: () -> Unit,
 ) {
     AlertDialog(
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.widthIn(max = 430.dp),
         onDismissRequest = onDismiss,
         title = { Text("Canvas") },
         text = {
-            Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(onClick = onZoomOut) { Text("Zoom out") }
-                    TextButton(onClick = onZoomIn) { Text("Zoom in") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(onClick = onZoomReset) { Text("Reset 100%") }
-                    TextButton(onClick = onZoomPageWidth) { Text("Page width") }
-                    TextButton(onClick = onFitContent) { Text("Fit content") }
-                }
-                FilterChip(
-                    selected = snapshot.inputMode == InputMode.FINGER_AND_PENCIL_DRAW,
-                    onClick = onToggleTouchDrawing,
-                    label = { Text("Draw with touch") },
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                DialogMenuRow("Zoom in", onClick = onZoomIn)
+                DialogMenuRow("Zoom out", onClick = onZoomOut)
+                DialogMenuRow("Reset zoom (100%)", onClick = onZoomReset)
+                DialogMenuRow("Zoom to page width", onClick = onZoomPageWidth)
+                DialogMenuRow("Fit content", onClick = onFitContent)
+                Box(modifier = Modifier.fillMaxWidth().height(1.dp)
+                    .background(LocalRnoteColors.current.separator))
+                ToggleMenuRow(
+                    "Draw with touch",
+                    snapshot.inputMode == InputMode.FINGER_AND_PENCIL_DRAW,
+                    onToggleTouchDrawing,
                 )
-                FilterChip(
-                    selected = snapshot.penSounds,
-                    onClick = onTogglePenSounds,
-                    label = { Text("Pen sounds") },
-                )
-                FilterChip(
-                    selected = snapshot.blockPinchZoom,
-                    onClick = onToggleBlockPinchZoom,
-                    label = { Text("Block pinch zoom") },
-                )
-                FilterChip(
-                    selected = snapshot.respectBorders,
-                    onClick = onToggleRespectBorders,
-                    label = { Text("Respect borders") },
-                )
-                FilterChip(
-                    selected = snapshot.snapPositions,
-                    onClick = onToggleSnapPositions,
-                    label = { Text("Snap positions") },
-                )
-                TextButton(onClick = onClear) { Text("Clear document") }
+                ToggleMenuRow("Pen sounds", snapshot.penSounds, onTogglePenSounds)
+                ToggleMenuRow("Block pinch zoom", snapshot.blockPinchZoom, onToggleBlockPinchZoom)
+                ToggleMenuRow("Respect borders", snapshot.respectBorders, onToggleRespectBorders)
+                ToggleMenuRow("Snap positions", snapshot.snapPositions, onToggleSnapPositions)
+                Box(modifier = Modifier.fillMaxWidth().height(1.dp)
+                    .background(LocalRnoteColors.current.separator))
+                DialogMenuRow("Clear document", destructive = true, onClick = onClear)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
@@ -1696,6 +2046,8 @@ private fun TextDialog(
     var value by remember(request) { mutableStateOf(request.element?.text ?: "") }
     var size by remember(request) { mutableStateOf(initialSize) }
     AlertDialog(
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.widthIn(max = 430.dp),
         onDismissRequest = onCancel,
         title = { Text(if (request.element != null) "Edit text" else "Add text") },
         text = {
@@ -1707,7 +2059,7 @@ private fun TextDialog(
                     minLines = 2,
                 )
                 Spacer(modifier = Modifier.size(8.dp))
-                Slider(
+                RnoteSlider(
                     value = size.coerceIn(8f, 96f),
                     onValueChange = { size = it },
                     valueRange = 8f..96f,

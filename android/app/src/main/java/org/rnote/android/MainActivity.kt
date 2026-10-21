@@ -13,7 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.MaterialTheme
+import org.rnote.android.ui.RnoteTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import org.json.JSONObject
@@ -68,6 +68,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val dark = (resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.setBackgroundDrawable(
+            android.graphics.drawable.ColorDrawable(
+                if (dark) 0xFF242424.toInt() else 0xFFFAFAFA.toInt(),
+            ),
+        )
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
         settings = EditorSettings(this)
         if (!editorModel.settingsLoaded) {
             settings.loadInto(state)
@@ -148,7 +161,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // Read the revision so tab changes recompose the shell.
             val tabRevision = tabsVersion.intValue
-            MaterialTheme {
+            RnoteTheme {
                 RnoteApp(
                     tabRevision = tabRevision,
                     state = state,

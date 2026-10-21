@@ -8,6 +8,18 @@
 - 笔迹建模、笔迹分割与显示列表：复用上游 Rust `rnote-compose`，经 NDK 静态库与 JNI 调用。
 - 文档模型与 `.rnote` 读写：Kotlin 实现，行为对齐 iPad 版。
 
+## 外观
+
+与 iPad 工作台/桌面版一致：Adwaita 浅色与深色配色、顶栏（居中标题与副标题）、标签栏、圆角 12dp/1dp 描边/阴影的浮动卡片、符号图标（画笔/形状/文字/橡皮/选择/工具、撤销/重做等）、桌面调色板（描边/填充切换 + 9 色块）、分段式侧栏与行、页面阴影与边框。状态栏与导航栏使用透明背景并按深浅色切换图标。
+
+| 编辑器 | 工作区 | 设置 |
+| --- | --- | --- |
+| ![编辑器](docs/screenshots/editor.png) | ![工作区](docs/screenshots/workspace.png) | ![设置](docs/screenshots/settings.png) |
+
+| 应用菜单 | 标签总览 | 深色主题 |
+| --- | --- | --- |
+| ![应用菜单](docs/screenshots/app-menu.png) | ![标签总览](docs/screenshots/tab-overview.png) | ![深色主题](docs/screenshots/dark.png) |
+
 ## 功能
 
 - 新建、打开、保存 `.rnote` 文件，使用系统文件选择器（SAF）。

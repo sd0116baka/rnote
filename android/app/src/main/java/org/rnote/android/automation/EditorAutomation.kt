@@ -199,6 +199,11 @@ object EditorAutomation {
             "setShapeKind" -> state.setShapeKind(command.optString("kind"))
             "setShapeFill" -> state.setShapeFill(command.optBoolean("fill", true))
             "setFillColor" -> state.setFillColor(command.optLong("color", 0x551E88E5).toInt())
+            "setInkColor" -> state.setInkColor(command.optLong("color", 0xFF000000L).toInt())
+            "fit" -> {
+                val canvas = activity.canvasView ?: throw RnoteError("The canvas is not ready.")
+                canvas.fitContent()
+            }
             "undo" -> state.undo()
             "redo" -> state.redo()
             "pan" -> {

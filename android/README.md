@@ -149,6 +149,8 @@ adb -s <serial> shell run-as org.rnote.android cat files/automation-state.json
 | `setShapeKind` | `kind`: 13 种之一 | 选择构造器 |
 | `setShapeFill` | `fill`: 布尔 | 开关填充 |
 | `setFillColor` | `color`: ARGB 整数 | 设置填充色 |
+| `setInkColor` | `color`: ARGB 整数 | 设置笔迹颜色 |
+| `fit` | 无 | 适配内容到视图（等同画布菜单 Fit content） |
 | `setDocument` | `layout`, `pattern`, `background`, `patternColor`, `showBorders`, `pageWidth`, `pageHeight`, `dpi` | 修改文档设置 |
 | `export` | `format`: `svg` / `pdf`, `path`; 可选 `withBackground`, `withPattern`, `optimizePrinting` 覆盖导出选项 | 导出到应用目录内的文件 |
 | `exportSvgPages` | `path` | 按页导出 SVG 到应用目录内的文件夹 |

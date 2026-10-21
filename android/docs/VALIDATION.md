@@ -25,8 +25,8 @@
 验证 APK：
 
 - 路径：`/Users/saki/Desktop/daily/rnote-ipad/android/app/build/outputs/apk/debug/app-debug.apk`
-- 大小：31,302,271 字节
-- SHA-256：`453344f95a0a13f6bd9160da42d4e1a2520e37dfbcbfa5612793132fa28d79d3`
+- 大小：31,719,343 字节
+- SHA-256：`5fd3c92f9cf19a2c2877321fd257d91b4452a64f53c5e745b299d79fd74d3dd0`
 - 应用 ID：`org.rnote.android`，versionName 0.2.3，versionCode 6
 
 ## 构建与 JVM 测试
@@ -191,6 +191,15 @@ Release 清单检查：`processReleaseMainManifest` 通过；合并后的 Releas
 - 大型文档性能；本次最大 fixture 为 414 个对象。
 - 纹理（textured）与粗笔（rough）笔刷的完整渲染；当前显示简化笔迹。
 - Release 签名 APK 的安装；按要求只验证 Debug。
+
+## 2026-10-21 上游同步复核
+
+- 合并上游 `main` 到 Rnote 移动端分支。Android/iOS Rust 核心锁文件更新到同一 Piet 与 Kurbo 版本，解决上游更新后的类型不兼容。
+- Android Rust 核心：30 项通过；iOS Rust 核心：4 项通过。两份锁文件使用 `--locked` 重跑通过。
+- Android Debug `assembleDebug` 成功；JVM 单元测试任务由 Gradle 判定为有效缓存。最近一次实际运行的 92 项通过记录见上一节。
+- 合并后 Android `NativeCoreTest`：12 项通过；Android 平板 AVD 上已用同一应用 ID 覆盖安装并启动 0.2.3。
+- iPad 工程的 iOS Simulator Debug 构建通过；未安装或修改用户 iPad。
+- 本次 APK 大小 31,719,343 字节，SHA-256 为 `5fd3c92f9cf19a2c2877321fd257d91b4452a64f53c5e745b299d79fd74d3dd0`。
 
 ## 2026-10-20 复核
 

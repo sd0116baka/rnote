@@ -14,11 +14,14 @@ rnote-compose = { path = "../../crates/rnote-compose", default-features = false 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 piet = "0.8"
-kurbo = "0.11"
-parry2d-f64 = "0.26"
-base64 = "0.22"
+kurbo = "0.13.1"
+parry2d-f64 = "0.31.1"
+base64 = "0.23.1"
 resvg = "0.47"
 cosmic-text = "0.12"
+
+[patch.crates-io]
+piet = { git = "https://github.com/linebender/piet", rev = "22210f03b8a2b203e2ad5ba9b600ed17f4a9407a" }
 
 [profile.release]
 lto = true

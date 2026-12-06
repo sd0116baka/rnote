@@ -101,7 +101,7 @@ extension RnoteWorkbench {
           self?.editor.switchDocument(note)
           self?.hideOverview()
         }, for: .touchUpInside)
-      let image = UIImageView(image: thumbnail(note, size: CGSize(width: width - 16, height: 180)))
+      let image = UIImageView(image: Self.thumbnail(note, size: CGSize(width: width - 16, height: 180)))
       image.frame = CGRect(x: 8, y: 8, width: width - 16, height: 180)
       image.contentMode = .scaleAspectFit
       image.backgroundColor = .white
@@ -129,7 +129,7 @@ extension RnoteWorkbench {
       width: bounds.width,
       height: 72 + CGFloat((editor.openDocuments.count + columns - 1) / columns) * 250)
   }
-  func thumbnail(_ note: NoteDocument, size: CGSize) -> UIImage {
+  nonisolated static func thumbnail(_ note: NoteDocument, size: CGSize) -> UIImage {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     return UIGraphicsImageRenderer(size: size, format: format).image { renderer in

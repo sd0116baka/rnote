@@ -1,3 +1,4 @@
+import SwiftUI
 import PDFKit
 import UIKit
 import UniformTypeIdentifiers
@@ -258,6 +259,29 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
       importURL(url)
     }
   }
+  @objc func showNotes() {
+    guard children.isEmpty else { return }
+    finishInlineText()
+    if document.dirty && !save() { return }
+    let host = UIHostingController(rootView: NoteLibraryView(editor: self, library: NoteLibrary(root: libraryURL)) { [weak self] in
+      guard let self, let host = self.children.first as? UIHostingController<NoteLibraryView> else { return }
+      host.willMove(toParent: nil)
+      host.view.removeFromSuperview()
+      host.removeFromParent()
+      self.workbench.isHidden = false
+    })
+    addChild(host)
+    host.view.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(host.view)
+    NSLayoutConstraint.activate([
+      host.view.topAnchor.constraint(equalTo: workbench.topAnchor),
+      host.view.bottomAnchor.constraint(equalTo: workbench.bottomAnchor),
+      host.view.leadingAnchor.constraint(equalTo: workbench.leadingAnchor),
+      host.view.trailingAnchor.constraint(equalTo: workbench.trailingAnchor),
+    ])
+    workbench.isHidden = true
+    host.didMove(toParent: self)
+  }
   func showLibrary() { workbench.toggleSidebar() }
   func editText(at p: CGPoint, element: Element?) { beginInlineText(at: p, element: element) }
   func colorPickerViewControllerDidSelectColor(_ viewController: UIColorPickerViewController) {
@@ -379,6 +403,7 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
   }
   override var keyCommands: [UIKeyCommand]? {
     var commands = [
+      UIKeyCommand(title: "Notes", action: #selector(showNotes), input: "l", modifierFlags: .command),
       UIKeyCommand(title: "Undo", action: #selector(keyUndo), input: "z", modifierFlags: .command),
       UIKeyCommand(
         title: "Redo", action: #selector(keyRedo), input: "z", modifierFlags: [.command, .shift]),

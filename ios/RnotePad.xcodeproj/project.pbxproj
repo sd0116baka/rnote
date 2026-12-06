@@ -88,6 +88,7 @@
 		ACF42E384C687566E3AE8C2F /* edit-redo-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 8EEDDE85146C8A91896EE9E6 /* edit-redo-symbolic.svg */; };
 		AE083FB5AFFAEED00D333967 /* selection-duplicate-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = AF1A20CAB2FD8DB356EE0572 /* selection-duplicate-symbolic.svg */; };
 		B235CC73141C077006E6668B /* DocumentImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6432579E46F8F2760715BA3C /* DocumentImporter.swift */; };
+		B331083A377DDEBD9758EB0A /* NoteLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 993E50E6BBD6323D38EF6B7E /* NoteLibrary.swift */; };
 		B48F877820263159C7D61E07 /* shapebuilder-arrow-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = DD17E8D2F2DEC78ACA50579D /* shapebuilder-arrow-symbolic.svg */; };
 		B5B306468CD2612E35456BBB /* PencilPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 660837765D306CDD0AD1AE6B /* PencilPreferences.swift */; };
 		B6AB040429EE2C327E9EF9C6 /* v0-5-13-test.rnote in Resources */ = {isa = PBXBuildFile; fileRef = 9E7B61671C6DB5619EFAFF1C /* v0-5-13-test.rnote */; };
@@ -210,6 +211,7 @@
 		95596C402E0E998C20618531 /* Element.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Element.swift; sourceTree = "<group>"; };
 		96519EB05800FF61EF5F933B /* save-symbolic.svg */ = {isa = PBXFileReference; path = "save-symbolic.svg"; sourceTree = "<group>"; };
 		96D85A8009C85F522BA2F4EB /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		993E50E6BBD6323D38EF6B7E /* NoteLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteLibrary.swift; sourceTree = "<group>"; };
 		9D79CC1D9AC23E18A04ABF24 /* pen-selector-single-symbolic.svg */ = {isa = PBXFileReference; path = "pen-selector-single-symbolic.svg"; sourceTree = "<group>"; };
 		9E7B61671C6DB5619EFAFF1C /* v0-5-13-test.rnote */ = {isa = PBXFileReference; path = "v0-5-13-test.rnote"; sourceTree = "<group>"; };
 		A0B39EEA93A2B1D8B56F5C06 /* EditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorTests.swift; sourceTree = "<group>"; };
@@ -437,6 +439,7 @@
 				1DD65D6B620ECCD66F98F0C9 /* Info.plist */,
 				4BFD79BA1C154202D7EEFD24 /* InlineTextEditor.swift */,
 				4458E31923A7A6D43A96AB95 /* NativeCore.swift */,
+				993E50E6BBD6323D38EF6B7E /* NoteLibrary.swift */,
 				DECF144B805384FCB0591DCE /* PDFExporter.swift */,
 				2D68ADB883938DEF69F59D20 /* PenAudioPlayer.swift */,
 				660837765D306CDD0AD1AE6B /* PencilPreferences.swift */,
@@ -728,6 +731,7 @@
 				A5AB485B8D54C8571F21B932 /* Element.swift in Sources */,
 				28466C566B63F46F96D2FE85 /* InlineTextEditor.swift in Sources */,
 				3F572A2109E6BBCEA9FD780D /* NativeCore.swift in Sources */,
+				B331083A377DDEBD9758EB0A /* NoteLibrary.swift in Sources */,
 				B7B58224FD74B9276F2FD3E9 /* PDFExporter.swift in Sources */,
 				F0E222FB04907327D438470E /* PenAudioPlayer.swift in Sources */,
 				B5B306468CD2612E35456BBB /* PencilPreferences.swift in Sources */,

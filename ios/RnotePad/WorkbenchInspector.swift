@@ -327,6 +327,9 @@ extension RnoteWorkbench {
   }
   func appMenu() -> UIMenu {
     UIMenu(children: [
+      UIAction(title: "Notes", image: UIImage(systemName: "square.grid.2x2")) { [weak editor] _ in
+        editor?.showNotes()
+      },
       UIAction(title: "Open / Import", image: UIImage(systemName: "folder")) { [weak editor] _ in
         editor?.importFile()
       },

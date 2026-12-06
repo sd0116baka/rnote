@@ -408,3 +408,17 @@ extension DocumentTests {
     }
   }
 }
+
+extension DocumentTests {
+  func testLocalNotesIncludeClosedNotesAndSkipOtherFilesAndLinks() throws {
+    let files = FileManager.default
+    let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try files.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? files.removeItem(at: root) }
+    let note = root.appendingPathComponent("Closed.rnote")
+    try Data().write(to: note)
+    try Data().write(to: root.appendingPathComponent("Other.pdf"))
+    try files.createSymbolicLink(at: root.appendingPathComponent("Link.rnote"), withDestinationURL: note)
+    XCTAssertEqual(try NoteLibrary(root: root).notes(in: root).map(\.lastPathComponent), ["Closed.rnote"])
+  }
+}

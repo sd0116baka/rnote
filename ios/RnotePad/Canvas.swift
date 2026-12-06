@@ -92,6 +92,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
   private var cachedCanvas: UIImage?
   let strokeIndex = StrokeIndex()
   let inkTiles = InkTiles()
+  private var panLayers: OverviewPanLayers?
   private var cachedKey = ""
   private var erased = false
   private lazy var pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
@@ -154,6 +155,10 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     }
   }
   override func draw(_ rect: CGRect) {
+    if let panLayers {
+      if canCompositePan && panLayers.matches(self) { return }
+      endCompositedPan()
+    }
     guard bounds.width > 0, bounds.height > 0, let c = UIGraphicsGetCurrentContext() else { return }
     let key = "\(ObjectIdentifier(document))-\(document.revision)-\(offset)-\(zoom)-\(bounds.size)"
     // Reuse the committed canvas while Pencil samples arrive. This keeps
@@ -323,7 +328,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
   }
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
     let pencil = touches.first { $0.type == .pencil }
-    if let pencil { onPencilContact?(true, pencil.timestamp) }
+    if let pencil { endCompositedPan(); onPencilContact?(true, pencil.timestamp) }
     guard activeTouch == nil, let t = pencil ?? touches.first, !(tool == .hand && toolsMode == "move"),
       allowsDrawingInput(t.type)
     else { return }
@@ -611,17 +616,39 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     }
 
   }
+  private var canCompositePan: Bool {
+    window != nil && activeTouch == nil && selected.isEmpty && hiddenTextID == nil &&
+      constructionPreview == nil && laserPoints.isEmpty &&
+      document.config["layout"] as? String == "infinite"
+  }
+
+  private func endCompositedPan() {
+    guard let panLayers else { return }
+    panLayers.remove()
+    self.panLayers = nil
+    setNeedsDisplay()
+  }
+
   @objc func panned(_ g: UIPanGestureRecognizer) {
     if g.state == .began {
       cancelStroke()
       gestureOffset = offset
+      if canCompositePan, let ink = inkTiles.panImage(for: document, at: zoom * contentScaleFactor) {
+        panLayers = OverviewPanLayers(canvas: self, image: ink.image, rect: ink.rect)
+      }
     }
     let d = g.translation(in: self)
     offset = CGPoint(x: gestureOffset.x + d.x, y: gestureOffset.y + d.y)
-    setNeedsDisplay()
+    if let panLayers, canCompositePan, panLayers.matches(self), g.state == .began || g.state == .changed {
+      panLayers.move(to: offset)
+    } else {
+      endCompositedPan()
+      setNeedsDisplay()
+    }
     onStatus?()
   }
   @objc func pinched(_ g: UIPinchGestureRecognizer) {
+    endCompositedPan()
     if g.state == .began {
       cancelStroke()
       gestureZoom = zoom

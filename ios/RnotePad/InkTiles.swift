@@ -158,6 +158,12 @@ final class InkTiles {
     workers.addOperation(work)
   }
 
+  func panImage(for doc: NoteDocument, at scale: CGFloat) -> (image: UIImage, rect: CGRect)? {
+    guard document === doc, generation == doc.geometryGeneration, let overview,
+          overview.count == doc.elements.count, overview.image.scale >= scale else { return nil }
+    return (overview.image, overview.rect)
+  }
+
   private func showOverview(in rect: CGRect) {
     guard let overview, let c = UIGraphicsGetCurrentContext() else { return }
     c.saveGState()

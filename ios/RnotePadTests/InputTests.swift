@@ -115,3 +115,66 @@ extension InputTests {
     XCTAssertEqual(initial, pixels(cache))
   }
 }
+
+extension InputTests {
+  @MainActor func testCompositedPanMatchesSettledInkAndPaper() async throws {
+    let doc = NoteDocument()
+    for i in 0..<1000 {
+      let x = 1000 + CGFloat(i%100), y = CGFloat(i/100)
+      doc.elements.append(NoteDocument.shape("rect", start: CGPoint(x:x,y:y),
+                                             end: CGPoint(x:x+5,y:y+5), color: .blue, width: 1))
+    }
+    doc.add(NoteDocument.shape("rect", start: CGPoint(x:60,y:70), end: CGPoint(x:160,y:180),
+                               color:.red, width:12, fill:true))
+    let canvas = CanvasView(document: doc)
+    let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    let window = UIWindow(windowScene: scene)
+    window.rootViewController = UIViewController()
+    window.isHidden = false
+    defer { window.isHidden = true }
+    canvas.frame = CGRect(x:0,y:0,width:250,height:200)
+    canvas.zoom = 0.5
+    canvas.offset = CGPoint(x:20,y:10)
+    window.rootViewController?.view.addSubview(canvas)
+    canvas.setNeedsDisplay()
+    canvas.layer.displayIfNeeded()
+    for _ in 0..<100 where canvas.inkTiles.panImage(for: doc, at: canvas.zoom*canvas.contentScaleFactor) == nil {
+      try await Task.sleep(nanoseconds: 20_000_000)
+    }
+    let pan = TestPan()
+    pan.testState = .began
+    canvas.panned(pan)
+    pan.testState = .changed
+    pan.testTranslation = CGPoint(x:31,y:-11)
+    canvas.panned(pan)
+    XCTAssertTrue(canvas.layer.sublayers?.contains { $0.name == "Infinite canvas pan" } ?? false)
+    func pixels() throws -> [UInt8] {
+      let w = Int(canvas.bounds.width*2), h = Int(canvas.bounds.height*2)
+      let c = try XCTUnwrap(CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:w*4,
+                                      space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue))
+      canvas.layer.displayIfNeeded()
+      c.scaleBy(x:2,y:2)
+      canvas.layer.render(in:c)
+      return Array(UnsafeBufferPointer(start:c.data!.assumingMemoryBound(to:UInt8.self),count:w*h*4))
+    }
+    let moving = try pixels()
+    pan.testState = .ended
+    canvas.panned(pan)
+    let settled = try pixels()
+    func redCentroid(_ bytes: [UInt8]) throws -> CGPoint {
+      var sx = 0, sy = 0, count = 0
+      for i in stride(from:0,to:bytes.count,by:4) where Int(bytes[i])-Int(bytes[i+1]) > 140 {
+        sx += (i/4)%500
+        sy += (i/4)/500
+        count += 1
+      }
+      XCTAssertGreaterThan(count,100)
+      return CGPoint(x: Double(sx)/Double(max(1,count)*2), y:Double(sy)/Double(max(1,count)*2))
+    }
+    let a = try redCentroid(moving), b = try redCentroid(settled)
+    XCTAssertEqual(a.x,b.x,accuracy:1)
+    XCTAssertEqual(a.y,b.y,accuracy:1)
+    let total = zip(moving,settled).reduce(0) { $0 + abs(Int($1.0)-Int($1.1)) }
+    XCTAssertLessThan(Double(total)/Double(moving.count),2)
+  }
+}

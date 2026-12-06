@@ -62,6 +62,7 @@
 		5ACEF275816133E56204B11C /* pen-brush-style-marker-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = E24FFB9BF3B604F60624195B /* pen-brush-style-marker-symbolic.svg */; };
 		5E76D69635B1404B51F9E317 /* stroke-color-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 05F63779F624A274B5153011 /* stroke-color-symbolic.svg */; };
 		5EEFE7D1AE0CFE42406080C3 /* pen-selector-intersectingpath-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 721E3671F6E660DC2372ACC2 /* pen-selector-intersectingpath-symbolic.svg */; };
+		5F70D5C36466C40FBA26B5BF /* OverviewPanLayers.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8E7ED69C2E89AAD6DFF72E4 /* OverviewPanLayers.swift */; };
 		659A499796ECF2439BFE9875 /* pen-shaper-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 16447A96CA59F2781CF976EB /* pen-shaper-symbolic.svg */; };
 		69B24AFB4961D6F1E6009387 /* text-bold-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = D1F955E420315F1F3392F975 /* text-bold-symbolic.svg */; };
 		6E596F2938DA61F8D142DE6F /* DocumentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58F35AE65AB8EB5BD67565F3 /* DocumentTests.swift */; };
@@ -234,6 +235,7 @@
 		B98D530F9E6D5AA889626EF8 /* pen-brush-symbolic.svg */ = {isa = PBXFileReference; path = "pen-brush-symbolic.svg"; sourceTree = "<group>"; };
 		BF27B9729F1BFC7EE2E0EFDF /* settings-symbolic.svg */ = {isa = PBXFileReference; path = "settings-symbolic.svg"; sourceTree = "<group>"; };
 		C52668F6CC5FC65D3445B091 /* shapebuilder-coordsystem3d-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-coordsystem3d-symbolic.svg"; sourceTree = "<group>"; };
+		C8E7ED69C2E89AAD6DFF72E4 /* OverviewPanLayers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewPanLayers.swift; sourceTree = "<group>"; };
 		CA2E3992ACD7D1945EEA5312 /* v0-6-0-test.rnote */ = {isa = PBXFileReference; path = "v0-6-0-test.rnote"; sourceTree = "<group>"; };
 		CA52EEA501504C40B96AA02C /* shapebuilder-quadrantcoordsystem2d-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-quadrantcoordsystem2d-symbolic.svg"; sourceTree = "<group>"; };
 		CC1AAB614C6EF8FF24063029 /* Core.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Core.h; sourceTree = "<group>"; };
@@ -451,6 +453,7 @@
 				766381326C2C67CDC870B7B3 /* LiveInk.swift */,
 				4458E31923A7A6D43A96AB95 /* NativeCore.swift */,
 				993E50E6BBD6323D38EF6B7E /* NoteLibrary.swift */,
+				C8E7ED69C2E89AAD6DFF72E4 /* OverviewPanLayers.swift */,
 				DECF144B805384FCB0591DCE /* PDFExporter.swift */,
 				2D68ADB883938DEF69F59D20 /* PenAudioPlayer.swift */,
 				660837765D306CDD0AD1AE6B /* PencilPreferences.swift */,
@@ -747,6 +750,7 @@
 				52A2866E3DE8827D4C26B0BF /* LiveInk.swift in Sources */,
 				3F572A2109E6BBCEA9FD780D /* NativeCore.swift in Sources */,
 				B331083A377DDEBD9758EB0A /* NoteLibrary.swift in Sources */,
+				5F70D5C36466C40FBA26B5BF /* OverviewPanLayers.swift in Sources */,
 				B7B58224FD74B9276F2FD3E9 /* PDFExporter.swift in Sources */,
 				F0E222FB04907327D438470E /* PenAudioPlayer.swift in Sources */,
 				B5B306468CD2612E35456BBB /* PencilPreferences.swift in Sources */,

@@ -519,3 +519,25 @@ extension DocumentTests {
     XCTAssertEqual(try loaded.encodedJSON(), original)
   }
 }
+
+extension DocumentTests {
+  func testSaveChunksReuseUnaffectedStrokesAndPreserveSnapshots() throws {
+    let note = NoteDocument()
+    for i in 0..<257 {
+      note.add(NoteDocument.shape("rect", start: CGPoint(x:i,y:0), end: CGPoint(x:i+2,y:3), color: .black, width: 1))
+    }
+    let before = note.chunksForSave()
+    note.add(NoteDocument.shape("rect", start:.zero, end:CGPoint(x:12,y:4), color:.red, width:2))
+    let appended = note.chunksForSave()
+    XCTAssertTrue(before[0] === appended[0])
+    XCTAssertFalse(before[1] === appended[1])
+    note.elements[2].layer = "highlighter"
+    let edited = note.chunksForSave()
+    XCTAssertFalse(appended[0] === edited[0])
+    XCTAssertTrue(appended[1] === edited[1])
+    XCTAssertNil(before[0].values[2].layer as? String)
+    XCTAssertEqual(edited[0].values[2].layer as? String, "highlighter")
+    note.undo()
+    XCTAssertEqual(note.chunksForSave().last?.values.count, 1)
+  }
+}

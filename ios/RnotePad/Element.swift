@@ -27,6 +27,7 @@ enum ElementPayload {
 }
 
 final class Element {
+  weak var archiveChunk: ArchiveChunk?
   let id: UUID
   var stateRevision: UInt64 = 0
   private(set) var payload: ElementPayload
@@ -34,12 +35,13 @@ final class Element {
   var raw: JSON {
     get { payload.object }
     set {
+      archiveChunk?.valid = false
       payload = .object(newValue)
       kind = newValue.keys.first ?? "unknown"
       stateRevision &+= 1
     }
   }
-  var layer: Any { didSet { stateRevision &+= 1 } }
+  var layer: Any { didSet { archiveChunk?.valid = false; stateRevision &+= 1 } }
   var path = UIBezierPath()
   var ink: [InkPoint] = []
   var color = UIColor.black
@@ -74,7 +76,7 @@ final class Element {
   var supported = true
   var composition: NativeComposition?
   var isPreview = false
-  var bounds: CGRect = .zero
+  var bounds: CGRect = .zero { didSet { archiveChunk?.valid = false } }
   init(raw: JSON, layer: Any = ["user_layer": 0], preview: Bool = false, id: UUID = UUID()) {
     self.id = id
     self.payload = .object(raw)

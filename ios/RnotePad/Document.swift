@@ -98,7 +98,24 @@ struct InkPoint {
 
 final class NoteDocument {
   var snapshot: JSON
-  var elements: [Element] = []
+  private var archiveChunks: [ArchiveChunk] = []
+  private var appendingStroke = false
+  var elements: [Element] = [] {
+    didSet { if !appendingStroke { archiveChunks.removeAll() } }
+  }
+
+  func chunksForSave() -> [ArchiveChunk] {
+    for start in stride(from: 0, to: elements.count, by: ArchiveChunk.capacity) {
+      let end = min(start + ArchiveChunk.capacity, elements.count)
+      let index = start / ArchiveChunk.capacity
+      if index == archiveChunks.count {
+        archiveChunks.append(ArchiveChunk(elements[start..<end]))
+      } else if !archiveChunks[index].valid || archiveChunks[index].values.count != end-start {
+        archiveChunks[index] = ArchiveChunk(elements[start..<end])
+      }
+    }
+    return archiveChunks
+  }
   var title: String = "Untitled"
   var fileURL: URL?
   var undoStates: [NoteHistory] = []
@@ -142,17 +159,19 @@ final class NoteDocument {
     return CGSize(
       width: max(32, number(f["width"], 794)), height: max(32, number(f["height"], 1123)))
   }
-  var paperRect: CGRect {
+  var paperRect: CGRect { paperRect(contentBounds: nil) }
+  private func paperRect(contentBounds: CGRect?) -> CGRect {
     let size = pageSize
     let layout = config["layout"] as? String ?? "infinite"
     if layout == "fixed_size" { return CGRect(origin: .zero, size: size) }
     if layout == "continuous_vertical" {
-      let bottom = elements.map { $0.bounds.maxY }.max() ?? size.height
+      let bottom = contentBounds.map { $0.isNull ? size.height : $0.maxY } ?? elements.map { $0.bounds.maxY }.max() ?? size.height
       return CGRect(
         x: 0, y: 0, width: size.width,
         height: max(size.height, ceil(bottom / size.height) * size.height))
     }
-    return elements.reduce(CGRect(origin: .zero, size: size)) { $0.union($1.bounds) }
+    let content = contentBounds ?? elements.reduce(CGRect.null) { $0.union($1.bounds) }
+    return CGRect(origin: .zero, size: size).union(content)
   }
   var config: JSON {
     get { (snapshot["document"] as? JSON)?["config"] as? JSON ?? [:] }
@@ -218,11 +237,11 @@ final class NoteDocument {
     undoStates.append(applyHistory(state))
     notify()
   }
-  func archiveMetadata() -> JSON {
+  func archiveMetadata(contentBounds: CGRect? = nil) -> JSON {
     var s = snapshot
     s["ipad_title"] = title
     var doc = s["document"] as? JSON ?? [:]
-    let bounds = paperRect
+    let bounds = paperRect(contentBounds: contentBounds)
     doc["x"] = bounds.minX
     doc["y"] = bounds.minY
     doc["width"] = bounds.width
@@ -346,7 +365,9 @@ final class NoteDocument {
   }
   func add(_ element: Element) {
     recordUndo(.removeLast(snapshot))
+    appendingStroke = true
     elements.append(element)
+    appendingStroke = false
     markChanged()
   }
   static func brush(

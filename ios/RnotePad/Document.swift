@@ -171,13 +171,15 @@ final class NoteDocument {
     }
   }
   func historySnapshot() -> NoteHistory {
-    NoteHistory(metadata: snapshot, elements: elements.map(HistoryElement.init))
+    .snapshot(snapshot, elements.map(HistoryElement.init))
   }
-  func checkpoint() {
-    undoStates.append(historySnapshot())
-    // Upstream retains 100 history states including the live state.
+  private func recordUndo(_ state: NoteHistory) {
+    undoStates.append(state)
     if undoStates.count > 99 { undoStates.removeFirst() }
     redoStates.removeAll()
+  }
+  func checkpoint() {
+    recordUndo(historySnapshot())
   }
   func notify() {
     geometryGeneration += 1
@@ -188,20 +190,33 @@ final class NoteDocument {
     dirty = true
     changed?()
   }
-  func restoreHistory(_ state: NoteHistory) {
-    snapshot = state.metadata
-    elements = state.elements.map { $0.restore() }
-    notify()
+  private func applyHistory(_ action: NoteHistory) -> NoteHistory {
+    switch action {
+    case let .snapshot(metadata, stored):
+      let inverse = historySnapshot()
+      snapshot = metadata
+      elements = stored.map { $0.restore() }
+      return inverse
+    case let .removeLast(metadata):
+      let inverse = NoteHistory.append(snapshot, HistoryElement(elements.removeLast()))
+      snapshot = metadata
+      return inverse
+    case let .append(metadata, item):
+      let inverse = NoteHistory.removeLast(snapshot)
+      elements.append(item.restore())
+      snapshot = metadata
+      return inverse
+    }
   }
   func undo() {
     guard let state = undoStates.popLast() else { return }
-    redoStates.append(historySnapshot())
-    restoreHistory(state)
+    redoStates.append(applyHistory(state))
+    notify()
   }
   func redo() {
     guard let state = redoStates.popLast() else { return }
-    undoStates.append(historySnapshot())
-    restoreHistory(state)
+    undoStates.append(applyHistory(state))
+    notify()
   }
   func encodedJSON() throws -> Data {
     var s = snapshot
@@ -314,7 +329,7 @@ final class NoteDocument {
     dirty = false
   }
   func add(_ element: Element) {
-    checkpoint()
+    recordUndo(.removeLast(snapshot))
     elements.append(element)
     markChanged()
   }
@@ -400,7 +415,8 @@ struct HistoryElement {
     return Element(raw: raw, layer: layer, id: original.id)
   }
 }
-struct NoteHistory {
-  let metadata: JSON
-  let elements: [HistoryElement]
+enum NoteHistory {
+  case snapshot(JSON, [HistoryElement])
+  case removeLast(JSON)
+  case append(JSON, HistoryElement)
 }

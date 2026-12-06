@@ -218,7 +218,7 @@ final class NoteDocument {
     undoStates.append(applyHistory(state))
     notify()
   }
-  func encodedJSON() throws -> Data {
+  func archiveMetadata() -> JSON {
     var s = snapshot
     s["ipad_title"] = title
     var doc = s["document"] as? JSON ?? [:]
@@ -228,6 +228,10 @@ final class NoteDocument {
     doc["width"] = bounds.width
     doc["height"] = bounds.height
     s["document"] = doc
+    return s
+  }
+  func encodedJSON() throws -> Data {
+    var s = archiveMetadata()
     var strokes: [JSON] = [["value": NSNull(), "version": 0]]
     var chrono: [JSON] = [["value": NSNull(), "version": 0]]
     for (i, element) in elements.enumerated() {
@@ -324,7 +328,8 @@ final class NoteDocument {
     dirty = false
   }
   func write(_ url: URL) throws {
-    try Gzip.process(encodedJSON(), compress: true).write(to: url, options: .atomic)
+    let temp = try DocumentArchive(self).stage(beside: url)
+    try DocumentArchive.publish(temp, to: url)
     fileURL = url
     dirty = false
   }

@@ -482,3 +482,22 @@ extension DocumentTests {
     XCTAssertFalse(files.fileExists(atPath: old.path))
   }
 }
+
+extension DocumentTests {
+  func testArchiveCaptureIsIndependentOfLaterEdits() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let url = root.appendingPathComponent("Snapshot.rnote")
+    let note = NoteDocument()
+    let stroke = NoteDocument.shape("rect", start: .zero, end: CGPoint(x: 30, y: 20), color: .black, width: 2)
+    note.add(stroke)
+    let snapshot = DocumentArchive(note)
+    let original = try note.encodedJSON()
+    stroke.apply(CGAffineTransform(translationX: 50, y: 50))
+    try DocumentArchive.publish(snapshot.stage(beside: url), to: url)
+    let loaded = NoteDocument()
+    try loaded.load(url)
+    XCTAssertEqual(try loaded.encodedJSON(), original)
+  }
+}

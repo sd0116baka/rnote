@@ -11,6 +11,10 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
   var workbench: RnoteWorkbench!
   var openDocuments: [NoteDocument] = []
   private var saveTimer: Timer?
+  private var autosaveRunning = false
+  private var autosaveQueued = false
+  private var saveEpoch = 0
+  private var editGeneration = 0
   var pendingFit = true
   private var importing = false
   let libraryURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -125,9 +129,55 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
     refresh()
   }
   func scheduleAutosave() {
+    editGeneration += 1
     saveTimer?.invalidate()
     saveTimer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: false) { [weak self] _ in
-      self?.save()
+      self?.autosave()
+    }
+  }
+  private func snapshotForSave() -> NoteDocument {
+    document.snapshot["ipad_camera"] = [
+      "zoom": canvas.zoom, "offset": [canvas.offset.x, canvas.offset.y],
+    ]
+    return inlineDocumentSnapshot() ?? document
+  }
+  private func rememberSavedSession(_ url: URL) {
+    UserDefaults.standard.set(url.path, forKey: "lastDocument")
+    UserDefaults.standard.set(openDocuments.compactMap { $0.fileURL?.path }, forKey: "openDocuments")
+  }
+  func autosave() {
+    guard let url = document.fileURL else { return }
+    if autosaveRunning {
+      autosaveQueued = true
+      return
+    }
+    workbench?.rememberControlPreferences()
+    let archive = DocumentArchive(snapshotForSave())
+    let epoch = saveEpoch, edits = editGeneration, note = document
+    autosaveRunning = true
+    DispatchQueue.global(qos: .utility).async { [weak self] in
+      let result = Result { try archive.stage(beside: url) }
+      DispatchQueue.main.async {
+        guard let self, self.document === note, note.fileURL == url, self.saveEpoch == epoch else {
+          if case .success(let temp) = result { try? FileManager.default.removeItem(at: temp) }
+          self?.autosaveFinished()
+          return
+        }
+        do {
+          try DocumentArchive.publish(result.get(), to: url)
+          if self.editGeneration == edits { note.dirty = false }
+          self.rememberSavedSession(url)
+          self.refresh()
+        } catch { self.showError(error) }
+        self.autosaveFinished()
+      }
+    }
+  }
+  private func autosaveFinished() {
+    autosaveRunning = false
+    if autosaveQueued {
+      autosaveQueued = false
+      autosave()
     }
   }
   @objc func backgroundSave() {
@@ -135,22 +185,15 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
     save()
   }
   @discardableResult func save() -> Bool {
+    saveEpoch += 1
+    autosaveQueued = false
     workbench?.rememberControlPreferences()
     saveTimer?.invalidate()
     guard let url = document.fileURL else { return true }
     do {
-      document.snapshot["ipad_camera"] = [
-        "zoom": canvas.zoom, "offset": [canvas.offset.x, canvas.offset.y],
-      ]
-      if let snapshot = inlineDocumentSnapshot() {
-        try snapshot.write(url)
-        document.dirty = false
-      } else {
-        try document.write(url)
-      }
-      UserDefaults.standard.set(url.path, forKey: "lastDocument")
-      UserDefaults.standard.set(
-        openDocuments.compactMap { $0.fileURL?.path }, forKey: "openDocuments")
+      try snapshotForSave().write(url)
+      document.dirty = false
+      rememberSavedSession(url)
       refresh()
       return true
     } catch {

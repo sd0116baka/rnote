@@ -468,6 +468,7 @@ pub unsafe extern "C" fn rnote_svg_size(
 
 mod shape_builder;
 mod spatial;
+mod archive_bridge;
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rnote_model_path(input: *const c_char) -> *mut c_char {

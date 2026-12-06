@@ -1344,6 +1344,7 @@ dependencies = [
 name = "rnote-ios-core"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "hayro-interpret",
  "hayro-svg",
  "hayro-syntax",

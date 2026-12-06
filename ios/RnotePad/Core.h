@@ -21,4 +21,7 @@ void rnote_index_add(RnoteSpatialIndex *index, RnoteSpatialEntry entry);
 size_t *rnote_index_query(const RnoteSpatialIndex *index, RnoteSpatialEntry area, bool all, size_t *len);
 void rnote_index_results_free(size_t *keys, size_t len);
 void rnote_index_free(RnoteSpatialIndex *index);
+typedef bool (*RnoteFetchComponent)(void *snapshot, size_t index, bool chrono, void *sink);
+bool rnote_write_archive(const char *path, const uint8_t *meta, size_t len, size_t count, void *snapshot, RnoteFetchComponent fetch);
+void rnote_archive_bytes(void *sink, const uint8_t *bytes, size_t len);
 #endif

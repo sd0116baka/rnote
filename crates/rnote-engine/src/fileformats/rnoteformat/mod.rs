@@ -5,6 +5,9 @@
 //!
 //! Then [TryFrom] can be implemented to allow conversions and chaining from older to newer versions.
 
+mod archive;
+use archive::RnotefileWrapper;
+
 // Modules
 pub(crate) mod maj0min13;
 pub(crate) mod maj0min15;
@@ -23,16 +26,8 @@ use self::maj0min15::RnoteFileMaj0Min15;
 
 use super::{FileFormatLoader, FileFormatSaver};
 use anyhow::Context;
-use serde::{Deserialize, Serialize};
-use std::io::{Read, Write};
+use std::io::Read;
 use tracing::debug;
-
-/// Compress bytes with gzip.
-fn compress_to_gzip(to_compress: &[u8]) -> Result<Vec<u8>, anyhow::Error> {
-    let mut encoder = flate2::write::GzEncoder::new(Vec::<u8>::new(), flate2::Compression::new(5));
-    encoder.write_all(to_compress)?;
-    Ok(encoder.finish()?)
-}
 
 /// Decompress from gzip.
 fn decompress_from_gzip(compressed: &[u8]) -> Result<Vec<u8>, anyhow::Error> {
@@ -63,18 +58,6 @@ fn decompress_from_gzip(compressed: &[u8]) -> Result<Vec<u8>, anyhow::Error> {
     Ok(bytes)
 }
 
-/// The rnote file wrapper.
-///
-/// Used to extract and match the version up front, before deserializing the data.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename = "rnotefile_wrapper")]
-struct RnotefileWrapper {
-    #[serde(rename = "version")]
-    version: semver::Version,
-    #[serde(rename = "data")]
-    data: ijson::IValue,
-}
-
 /// The Rnote file in the newest format version.
 ///
 /// This struct exists to allow for upgrading older versions before loading the file in.
@@ -86,7 +69,7 @@ impl RnoteFile {
 
 impl FileFormatLoader for RnoteFile {
     fn load_from_bytes(bytes: &[u8]) -> anyhow::Result<Self> {
-        let wrapper = serde_json::from_slice::<RnotefileWrapper>(
+        let wrapper = serde_json::from_slice::<RnotefileWrapper<semver::Version, ijson::IValue>>(
             &decompress_from_gzip(bytes).context("decompressing bytes failed.")?,
         )
         .context("deserializing RnotefileWrapper from bytes failed.")?;
@@ -164,11 +147,6 @@ impl FileFormatSaver for RnoteFile {
             version: semver::Version::parse(Self::SEMVER).unwrap(),
             data: ijson::to_value(self).context("converting RnoteFile to JSON value failed.")?,
         };
-        let compressed = compress_to_gzip(
-            &serde_json::to_vec(&wrapper).context("Serializing RnoteFileWrapper failed.")?,
-        )
-        .context("compressing bytes failed.")?;
-
-        Ok(compressed)
+        archive::write(Vec::new(), &wrapper).context("writing compressed Rnote file failed")
     }
 }

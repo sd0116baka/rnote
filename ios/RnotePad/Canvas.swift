@@ -89,6 +89,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
   private var activeTouch: UITouch?
   private var cachedCanvas: UIImage?
   let strokeIndex = StrokeIndex()
+  let inkTiles = InkTiles()
   private var cachedKey = ""
   private var erased = false
   private lazy var pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
@@ -108,6 +109,10 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     pencil.delegate = self
     addInteraction(pencil)
     updateGestures()
+    inkTiles.didRefine = { [weak self] in
+      self?.cachedKey = ""
+      self?.setNeedsDisplay()
+    }
   }
   required init?(coder: NSCoder) { fatalError() }
   func updateGestures() {
@@ -165,11 +170,17 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
         if document.config["layout"] as? String == "fixed_size" {
           context.clip(to: document.paperRect)
         }
-        if editingSelection { strokeIndex.invalidate() }
-        strokeIndex.synchronize(document)
-        for key in strokeIndex.keys(in: visibleWorld) {
-          let element = document.elements[key]
-          if element.id != hiddenTextID { element.draw(context) }
+        if editingSelection {
+          inkTiles.clear()
+          strokeIndex.invalidate()
+          strokeIndex.synchronize(document)
+          for key in strokeIndex.keys(in: visibleWorld) {
+            let element = document.elements[key]
+            if element.id != hiddenTextID { element.draw(context) }
+          }
+        } else {
+          inkTiles.draw(document, index: strokeIndex, visible: visibleWorld, zoom: zoom,
+                        scale: contentScaleFactor, hidden: hiddenTextID)
         }
         context.restoreGState()
       }
@@ -449,6 +460,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     if let activeTouch, touches.contains(activeTouch) { cancelStroke() }
   }
   func invalidateCommittedCanvas() {
+    inkTiles.clear()
     strokeIndex.invalidate()
     cachedKey = ""
     setNeedsDisplay()

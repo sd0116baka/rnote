@@ -91,3 +91,27 @@ extension InputTests {
     XCTAssertEqual(index.keys(in: area), [3, 2, 1, 4, 0])
   }
 }
+
+extension InputTests {
+  @MainActor func testTileAppendKeepsHighlighterAbovePenAndUndoClearsTile() throws {
+    let doc = NoteDocument()
+    let area = CGRect(x: 0, y: 0, width: 256, height: 256)
+    let samples = [InkPoint(p: CGPoint(x: 80, y: 80), pressure: 1),
+                   InkPoint(p: CGPoint(x: 160, y: 80), pressure: 1)]
+    doc.add(NoteDocument.brush(samples, color: .yellow, width: 18, marker: true))
+    let cache = InkTiles(), index = StrokeIndex()
+    func pixels(_ tiles: InkTiles) -> Data? {
+      UIGraphicsImageRenderer(size: area.size).image { _ in
+        tiles.draw(doc, index: index, visible: area, zoom: 1, scale: 2, hidden: nil)
+      }.pngData()
+    }
+    let initial = try XCTUnwrap(pixels(cache))
+    doc.add(NoteDocument.brush([InkPoint(p: CGPoint(x: 120, y: 40), pressure: 1),
+                                InkPoint(p: CGPoint(x: 120, y: 120), pressure: 1)], color: .blue, width: 10))
+    let added = try XCTUnwrap(pixels(cache))
+    XCTAssertNotEqual(initial, added)
+    XCTAssertEqual(added, pixels(InkTiles()))
+    doc.undo()
+    XCTAssertEqual(initial, pixels(cache))
+  }
+}

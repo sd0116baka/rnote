@@ -99,9 +99,17 @@ struct InkPoint {
 final class NoteDocument {
   var snapshot: JSON
   private var archiveChunks: [ArchiveChunk] = []
-  private var appendingStroke = false
-  var elements: [Element] = [] {
-    didSet { if !appendingStroke { archiveChunks.removeAll() } }
+  private var storedElements: [Element] = []
+  var elements: [Element] {
+    get { storedElements }
+    set {
+      archiveChunks.removeAll()
+      storedElements = newValue
+    }
+    _modify {
+      archiveChunks.removeAll()
+      yield &storedElements
+    }
   }
 
   func chunksForSave() -> [ArchiveChunk] {
@@ -365,9 +373,7 @@ final class NoteDocument {
   }
   func add(_ element: Element) {
     recordUndo(.removeLast(snapshot))
-    appendingStroke = true
-    elements.append(element)
-    appendingStroke = false
+    storedElements.append(element)
     markChanged()
   }
   static func brushStyle(color: UIColor, width: Double, marker: Bool, styleName: String,

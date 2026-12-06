@@ -26,6 +26,19 @@ final class EditorTests: XCTestCase {
     drag(app, CGVector(dx: 0.25, dy: 0.35), CGVector(dx: 0.6, dy: 0.45))
     XCTAssertEqual(count(app), 1)
   }
+  func testBrowseLocalNotesAndReturnToCanvas() {
+    let app = XCUIApplication()
+    app.launch()
+    app.buttons["App Menu"].tap()
+    app.buttons["Notes"].tap()
+    let newFolder = app.buttons["New Folder"]
+    XCTAssertTrue(newFolder.waitForExistence(timeout: 5))
+    newFolder.tap()
+    XCTAssertTrue(app.alerts.textFields.firstMatch.waitForExistence(timeout: 3))
+    app.alerts.buttons["Cancel"].tap()
+    app.buttons["Back"].tap()
+    XCTAssertTrue(app.otherElements["canvas"].isHittable)
+  }
   func count(_ app: XCUIApplication) -> Int {
     Int((app.otherElements["canvas"].value as? String ?? "").split(separator: " ").first ?? "-1")
       ?? -1

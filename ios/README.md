@@ -4,6 +4,10 @@
 
 ![原版布局与高级构造器](docs/screenshots/rnote-layout-advanced-shapes.png)
 
+## 本机笔记
+
+在 App Menu 中点击 Notes（⌘L），以缩略图浏览应用 Documents 目录内的笔记。点文件夹进入下一层，点笔记返回编辑器。点右上的文件夹加号新建文件夹；用 Select 选择本层的一篇或多篇笔记，再用 Move 选择目标文件夹并点 Move Here。同名笔记会阻止移动。开发工具可以用启动参数 `--notes` 直接打开同一页面。
+
 ## 界面与操作
 
 - 顶部悬浮配色栏：笔触色、填充色、九个色块与自定义颜色。

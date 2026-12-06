@@ -70,6 +70,9 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
     }
     refreshProperties()
     refresh()
+    if ProcessInfo.processInfo.arguments.contains("--notes") {
+      DispatchQueue.main.async { self.showNotes() }
+    }
     if ProcessInfo.processInfo.arguments.contains("--sample") {
       DispatchQueue.main.async { self.openExample() }
     }
@@ -243,7 +246,7 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
         let old = self.document.fileURL
         self.document.title = title
         self.document.fileURL = NoteDocument.availableURL(
-          in: self.libraryURL, title: title, excluding: old)
+          in: old?.deletingLastPathComponent() ?? self.libraryURL, title: title, excluding: old)
         if self.save() {
           if let old, old != self.document.fileURL { try? FileManager.default.removeItem(at: old) }
         } else {
@@ -258,6 +261,12 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
     if let url = Bundle.main.url(forResource: "Original Rnote", withExtension: "rnote") {
       importURL(url)
     }
+  }
+  func relocateOpenNote(from old: URL, to new: URL) {
+    guard let note = openDocuments.first(where: { $0.fileURL?.standardizedFileURL == old.standardizedFileURL }) else { return }
+    note.fileURL = new
+    UserDefaults.standard.set(openDocuments.compactMap { $0.fileURL?.path }, forKey: "openDocuments")
+    if note === document { UserDefaults.standard.set(new.path, forKey: "lastDocument") }
   }
   @objc func showNotes() {
     guard children.isEmpty else { return }
@@ -402,6 +411,7 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
     present(alert, animated: true)
   }
   override var keyCommands: [UIKeyCommand]? {
+    if children.contains(where: { $0 is UIHostingController<NoteLibraryView> }) { return [] }
     var commands = [
       UIKeyCommand(title: "Notes", action: #selector(showNotes), input: "l", modifierFlags: .command),
       UIKeyCommand(title: "Undo", action: #selector(keyUndo), input: "z", modifierFlags: .command),

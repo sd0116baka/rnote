@@ -419,6 +419,66 @@ extension DocumentTests {
     try Data().write(to: note)
     try Data().write(to: root.appendingPathComponent("Other.pdf"))
     try files.createSymbolicLink(at: root.appendingPathComponent("Link.rnote"), withDestinationURL: note)
-    XCTAssertEqual(try NoteLibrary(root: root).notes(in: root).map(\.lastPathComponent), ["Closed.rnote"])
+    XCTAssertEqual(try NoteLibrary(root: root).contents(in: root).notes.map(\.lastPathComponent), ["Closed.rnote"])
+  }
+}
+
+
+extension DocumentTests {
+  func testFoldersMoveNotesWithoutOverwritingOrEscapingLibrary() throws {
+    let files = FileManager.default
+    let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try files.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? files.removeItem(at: root) }
+    let library = NoteLibrary(root: root)
+    let folder = try library.createFolder(named: "Course", in: root)
+    let first = root.appendingPathComponent("A.rnote")
+    let second = root.appendingPathComponent("B.rnote")
+    let collision = folder.appendingPathComponent("B.rnote")
+    for url in [first, second, collision] { try Data(url.path.utf8).write(to: url) }
+    XCTAssertThrowsError(try library.move([first, second], into: folder) { _, _ in XCTFail() })
+    XCTAssertTrue(files.fileExists(atPath: first.path))
+    XCTAssertEqual(try Data(contentsOf: collision), Data(collision.path.utf8))
+    try files.removeItem(at: collision)
+    var moved: [URL: URL] = [:]
+    try library.move([first, second], into: folder) { moved[$0] = $1 }
+    XCTAssertEqual(moved.count, 2)
+    XCTAssertEqual(try library.contents(in: folder).notes.count, 2)
+    XCTAssertTrue(try library.contents(in: root).notes.isEmpty)
+    XCTAssertThrowsError(try library.createFolder(named: "../Outside", in: root))
+    XCTAssertThrowsError(try library.contents(in: root.deletingLastPathComponent()))
+  }
+}
+
+extension DocumentTests {
+  @MainActor func testMovingOpenNoteChangesSaveAndRestorationPaths() throws {
+    let defaults = UserDefaults.standard
+    let oldLast = defaults.object(forKey: "lastDocument")
+    let oldTabs = defaults.object(forKey: "openDocuments")
+    defer {
+      defaults.set(oldLast, forKey: "lastDocument")
+      defaults.set(oldTabs, forKey: "openDocuments")
+    }
+    let files = FileManager.default
+    let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try files.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? files.removeItem(at: root) }
+    let library = NoteLibrary(root: root)
+    let folder = try library.createFolder(named: "Folder", in: root)
+    let editor = EditorController()
+    let old = root.appendingPathComponent("Open.rnote")
+    try editor.document.write(old)
+    editor.openDocuments = [editor.document]
+    try library.move([old], into: folder, didMove: editor.relocateOpenNote)
+    let new = folder.appendingPathComponent("Open.rnote")
+    XCTAssertEqual(editor.document.fileURL, new)
+    XCTAssertEqual(defaults.string(forKey: "lastDocument"), new.path)
+    XCTAssertEqual(defaults.stringArray(forKey: "openDocuments"), [new.path])
+    editor.document.title = "Moved"
+    XCTAssertTrue(editor.save())
+    let reopened = NoteDocument()
+    try reopened.load(new)
+    XCTAssertEqual(reopened.title, "Moved")
+    XCTAssertFalse(files.fileExists(atPath: old.path))
   }
 }

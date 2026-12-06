@@ -404,7 +404,7 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
       let url = FileManager.default.temporaryDirectory.appendingPathComponent(
         "Rnote-export.\(kind)")
       if kind == "rnote" {
-        try Gzip.process(document.encodedJSON(), compress: true).write(to: url, options: .atomic)
+        try document.exportArchive(to: url)
       } else {
         var r = document.elements.reduce(CGRect.null) { $0.union($1.bounds) }.insetBy(
           dx: -24, dy: -24)

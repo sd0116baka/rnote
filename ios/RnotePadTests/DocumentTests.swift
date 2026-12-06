@@ -484,6 +484,24 @@ extension DocumentTests {
 }
 
 extension DocumentTests {
+  func testNativeExportReusesSavedArchiveWithoutChangingTheBackingFile() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let source = root.appendingPathComponent("Note.rnote")
+    let export = root.appendingPathComponent("Export.rnote")
+    let note = NoteDocument()
+    try note.write(source)
+    try note.exportArchive(to: export)
+    XCTAssertEqual(try Data(contentsOf: source), try Data(contentsOf: export))
+    note.add(NoteDocument.shape("rect", start: .zero, end: CGPoint(x: 10, y: 10), color: .blue, width: 1))
+    try note.exportArchive(to: export)
+    let reopened = NoteDocument()
+    try reopened.load(export)
+    XCTAssertEqual(reopened.elements.count, 1)
+    XCTAssertTrue(note.dirty)
+    XCTAssertEqual(note.fileURL, source)
+  }
   func testArchiveCaptureIsIndependentOfLaterEdits() throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

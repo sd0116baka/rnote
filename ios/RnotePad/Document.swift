@@ -333,6 +333,17 @@ final class NoteDocument {
     fileURL = url
     dirty = false
   }
+  func exportArchive(to url: URL) throws {
+    if !dirty, let fileURL, FileManager.default.fileExists(atPath: fileURL.path) {
+      if fileURL.standardizedFileURL == url.standardizedFileURL { return }
+      let temp = url.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).tmp")
+      defer { try? FileManager.default.removeItem(at: temp) }
+      try FileManager.default.copyItem(at: fileURL, to: temp)
+      try DocumentArchive.publish(temp, to: url)
+    } else {
+      try DocumentArchive.publish(DocumentArchive(self).stage(beside: url), to: url)
+    }
+  }
   func add(_ element: Element) {
     recordUndo(.removeLast(snapshot))
     elements.append(element)

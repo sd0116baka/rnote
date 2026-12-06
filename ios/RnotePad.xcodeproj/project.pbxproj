@@ -53,6 +53,7 @@
 		508F66D27ECF0B40195E78F0 /* Canvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = D83182B3AAE21BC3BD562A72 /* Canvas.swift */; };
 		50DA399D4530C0A649EEF29A /* pen-tools-laser-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 8F5AA50838E30121B8C2F7FB /* pen-tools-laser-symbolic.svg */; };
 		51384E573BFBF0711291A096 /* selection-deselect-all-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 3732AC8520C9E4E7564164D6 /* selection-deselect-all-symbolic.svg */; };
+		52A2866E3DE8827D4C26B0BF /* LiveInk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 766381326C2C67CDC870B7B3 /* LiveInk.swift */; };
 		55201A974F42107CF1D23698 /* GrapeNuts-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 67A32317598427B67B7353CD /* GrapeNuts-Regular.ttf */; };
 		555FB40C446D1BAA56B1D3D5 /* shapebuilder-rectangle-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = E90C22E00EE60BBA0EF29E1B /* shapebuilder-rectangle-symbolic.svg */; };
 		56D3B5BF7E18AC578BD42851 /* pen-selector-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = DD6B5294C004F85C92840605 /* pen-selector-symbolic.svg */; };
@@ -197,6 +198,7 @@
 		710BD0FF8B20F401B3EF48DD /* preferences-color-symbolic.svg */ = {isa = PBXFileReference; path = "preferences-color-symbolic.svg"; sourceTree = "<group>"; };
 		721E3671F6E660DC2372ACC2 /* pen-selector-intersectingpath-symbolic.svg */ = {isa = PBXFileReference; path = "pen-selector-intersectingpath-symbolic.svg"; sourceTree = "<group>"; };
 		73877B5D10445FAB963D55C2 /* TT2020Base-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "TT2020Base-Regular.ttf"; sourceTree = "<group>"; };
+		766381326C2C67CDC870B7B3 /* LiveInk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveInk.swift; sourceTree = "<group>"; };
 		77BEE6B9E6CF4BD86CE6C1FF /* StreamingPNG.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamingPNG.swift; sourceTree = "<group>"; };
 		7BC9C171C89B5FAE9731B7FD /* pen-eraser-trash-colliding-strokes-symbolic.svg */ = {isa = PBXFileReference; path = "pen-eraser-trash-colliding-strokes-symbolic.svg"; sourceTree = "<group>"; };
 		7C3DAE872A2219B9B55EFF28 /* shapebuilder-fociellipse-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-fociellipse-symbolic.svg"; sourceTree = "<group>"; };
@@ -446,6 +448,7 @@
 				1DD65D6B620ECCD66F98F0C9 /* Info.plist */,
 				F7E479D35451DBE334E5C322 /* InkTiles.swift */,
 				4BFD79BA1C154202D7EEFD24 /* InlineTextEditor.swift */,
+				766381326C2C67CDC870B7B3 /* LiveInk.swift */,
 				4458E31923A7A6D43A96AB95 /* NativeCore.swift */,
 				993E50E6BBD6323D38EF6B7E /* NoteLibrary.swift */,
 				DECF144B805384FCB0591DCE /* PDFExporter.swift */,
@@ -741,6 +744,7 @@
 				A5AB485B8D54C8571F21B932 /* Element.swift in Sources */,
 				78D553AA15D61423FD7D4F3E /* InkTiles.swift in Sources */,
 				28466C566B63F46F96D2FE85 /* InlineTextEditor.swift in Sources */,
+				52A2866E3DE8827D4C26B0BF /* LiveInk.swift in Sources */,
 				3F572A2109E6BBCEA9FD780D /* NativeCore.swift in Sources */,
 				B331083A377DDEBD9758EB0A /* NoteLibrary.swift in Sources */,
 				B7B58224FD74B9276F2FD3E9 /* PDFExporter.swift in Sources */,

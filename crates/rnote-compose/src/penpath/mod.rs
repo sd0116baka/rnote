@@ -118,6 +118,16 @@ impl PenPath {
         }
     }
 
+    /// Path for incrementally rendering the last emitted segments, including their start.
+    pub fn last_segments(&self, count: usize) -> Self {
+        let begin = self.segments.len().saturating_sub(count);
+        let start = begin
+            .checked_sub(1)
+            .map(|i| self.segments[i].end())
+            .unwrap_or(self.start);
+        Self::new_w_segments(start, self.segments[begin..].iter().copied())
+    }
+
     /// extracts the elements from the path. the path shape will be lost, as only the actual input elements are returned.
     pub fn into_elements(self) -> Vec<Element> {
         let mut elements = vec![self.start];

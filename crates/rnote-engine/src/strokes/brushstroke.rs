@@ -309,21 +309,7 @@ impl BrushStroke {
     ) -> Result<Option<Image>, anyhow::Error> {
         let image = match &self.style {
             Style::Smooth(options) => {
-                let path_len = self.path.segments.len();
-
-                let start_el = self
-                    .path
-                    .segments
-                    .get(path_len.saturating_sub(n_last_segments).saturating_sub(1))
-                    .map(|s| s.end())
-                    .unwrap_or(self.path.start);
-
-                let range_path = PenPath::new_w_segments(
-                    start_el,
-                    self.path.segments[path_len.saturating_sub(n_last_segments)..]
-                        .iter()
-                        .copied(),
-                );
+                let range_path = self.path.last_segments(n_last_segments);
 
                 let image = Image::gen_with_piet(
                     |piet_cx| {
@@ -345,19 +331,7 @@ impl BrushStroke {
                     options.advance_seed();
                 });
 
-                let start_el = self
-                    .path
-                    .segments
-                    .get(path_len.saturating_sub(n_last_segments).saturating_sub(1))
-                    .map(|s| s.end())
-                    .unwrap_or(self.path.start);
-
-                let range_path = PenPath::new_w_segments(
-                    start_el,
-                    self.path.segments[path_len.saturating_sub(n_last_segments)..]
-                        .iter()
-                        .copied(),
-                );
+                let range_path = self.path.last_segments(n_last_segments);
 
                 let image = Image::gen_with_piet(
                     |piet_cx| {

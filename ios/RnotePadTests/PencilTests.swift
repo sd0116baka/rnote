@@ -73,3 +73,27 @@ final class PencilTests: XCTestCase {
     XCTAssertEqual(editor.document.elements.count, 1)
   }
 }
+
+extension PencilTests {
+  @MainActor func testLiveBuilderPreservesPathAcrossCoalescedBatches() throws {
+    let canvas = CanvasView(document: NoteDocument())
+    canvas.frame = CGRect(x: 0,y: 0,width: 320,height: 320)
+    var points: [InkPoint] = []
+    for index in 0..<60 {
+      let n = Double(index)
+      let location = CGPoint(x: 4 + n * 2, y: 100 + sin(n / 4) * 15)
+      points.append(InkPoint(p: location, pressure: 0.15 + Double(index % 11) / 15, time: n / 120))
+    }
+    for mode in 0...2 {
+      canvas.pathMode = mode
+      let stroke = try XCTUnwrap(LiveInk(first: points[0], canvas: canvas, seed: 5))
+      for i in stride(from: 1, to: points.count, by: 7) {
+        stroke.append(points[i..<min(i+7,points.count)], canvas: canvas)
+      }
+      let committed = try XCTUnwrap(stroke.finish()?.body["path"] as? JSON)
+      let replay = try XCTUnwrap(NativeComposition.model(points, mode: mode))
+      XCTAssertEqual(try JSONSerialization.data(withJSONObject: committed, options: .sortedKeys),
+                     try JSONSerialization.data(withJSONObject: replay, options: .sortedKeys))
+    }
+  }
+}

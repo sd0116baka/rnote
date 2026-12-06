@@ -331,18 +331,7 @@ pub unsafe extern "C" fn rnote_pdf_pages(input: *const u8, len: usize) -> *mut c
 /// Run captured Pencil samples through Rnote's original stroke modeler.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rnote_build_path(input: *const c_char, mode: i32) -> *mut c_char {
-    use rnote_compose::{
-        Constraints, PenEvent,
-        builders::{
-            PenPathCurvedBuilder, PenPathModeledBuilder, PenPathSimpleBuilder,
-            buildable::{Buildable, BuilderCreator, BuilderProgress},
-        },
-        penpath::Element,
-    };
-    use std::{
-        collections::HashSet,
-        time::{Duration, Instant},
-    };
+    use rnote_compose::penpath::Element;
     let result = catch_unwind(AssertUnwindSafe(|| -> Result<Value, String> {
         if input.is_null() {
             return Err("Missing samples".into());
@@ -358,46 +347,13 @@ pub unsafe extern "C" fn rnote_build_path(input: *const c_char, mode: i32) -> *m
             .map(|v| serde_json::from_value(v.clone()))
             .collect::<Result<_, _>>()
             .map_err(|e| e.to_string())?;
-        let first = elements[0];
-        let now = Instant::now();
-        let mut builder: Box<dyn Buildable<Emit = rnote_compose::penpath::Segment>> = match mode {
-            0 => Box::new(PenPathSimpleBuilder::start(first, now)),
-            1 => Box::new(PenPathCurvedBuilder::start(first, now)),
-            _ => Box::new(PenPathModeledBuilder::start(first, now)),
-        };
-        let mut segments = vec![];
         let first_time = values[0]["time"].as_f64().unwrap_or(0.);
-        let mut previous_time = 0.;
-        for (i, element) in elements.iter().enumerate().skip(1) {
-            let time = (values[i]["time"].as_f64().unwrap_or(i as f64 / 120.) - first_time)
-                .max(previous_time + 0.0001)
-                .min(86400.);
-            previous_time = time;
-            let result = builder.handle_event(
-                PenEvent::Down {
-                    element: *element,
-                    modifier_keys: HashSet::new(),
-                },
-                now + Duration::from_secs_f64(time),
-                Constraints::default(),
-            );
-            if let BuilderProgress::EmitContinue(s) | BuilderProgress::Finished(s) = result.progress
-            {
-                segments.extend(s)
-            }
+        let mut builder = live_pen::StrokeBuilder::new(elements[0], first_time, mode);
+        for (i, &element) in elements.iter().enumerate().skip(1) {
+            builder.push(element, values[i]["time"].as_f64().unwrap_or(i as f64 / 120.));
         }
-        let result = builder.handle_event(
-            PenEvent::Up {
-                element: *elements.last().unwrap(),
-                modifier_keys: HashSet::new(),
-            },
-            now + Duration::from_secs_f64(previous_time + 0.008),
-            Constraints::default(),
-        );
-        if let BuilderProgress::EmitContinue(s) | BuilderProgress::Finished(s) = result.progress {
-            segments.extend(s)
-        }
-        serde_json::to_value(PenPath::new_w_segments(first, segments)).map_err(|e| e.to_string())
+        builder.finish();
+        serde_json::to_value(builder.path).map_err(|e| e.to_string())
     }));
     let output = match result {
         Ok(Ok(v)) => v,
@@ -468,6 +424,7 @@ pub unsafe extern "C" fn rnote_svg_size(
 
 mod shape_builder;
 mod spatial;
+mod live_pen;
 mod archive_bridge;
 
 #[unsafe(no_mangle)]

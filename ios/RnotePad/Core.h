@@ -24,4 +24,10 @@ void rnote_index_free(RnoteSpatialIndex *index);
 typedef bool (*RnoteFetchComponent)(void *snapshot, size_t index, bool chrono, void *sink);
 bool rnote_write_archive(const char *path, const uint8_t *meta, size_t len, size_t count, void *snapshot, RnoteFetchComponent fetch);
 void rnote_archive_bytes(void *sink, const uint8_t *bytes, size_t len);
+typedef struct RnoteLivePen RnoteLivePen;
+typedef struct { double x, y, pressure, time; } RnoteSample;
+RnoteLivePen *rnote_live_new(RnoteSample first, int mode, const char *style);
+char *rnote_live_push(RnoteLivePen *pen, const RnoteSample *samples, size_t count);
+char *rnote_live_finish(RnoteLivePen *pen);
+void rnote_live_free(RnoteLivePen *pen);
 #endif

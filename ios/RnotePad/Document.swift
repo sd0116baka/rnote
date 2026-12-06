@@ -370,11 +370,8 @@ final class NoteDocument {
     appendingStroke = false
     markChanged()
   }
-  static func brush(
-    _ points: [InkPoint], color: UIColor, width: Double, marker: Bool = false,
-    preview: Bool = false, styleName: String = "smooth", curve: String = "linear", seed: UInt64 = 1,
-    density: Double = 5
-  ) -> Element {
+  static func brushStyle(color: UIColor, width: Double, marker: Bool, styleName: String,
+                         curve: String, seed: UInt64, density: Double) -> JSON {
     var style: JSON = [
       "stroke_width": width, "stroke_color": colorJSON(color), "fill_color": NSNull(),
       "pressure_curve": marker ? "const" : curve, "line_style": "solid",
@@ -384,13 +381,21 @@ final class NoteDocument {
       style["density"] = density
       style["seed"] = seed
     }
+    return [marker ? "smooth" : styleName: style]
+  }
+  static func brush(
+    _ points: [InkPoint], color: UIColor, width: Double, marker: Bool = false,
+    preview: Bool = false, styleName: String = "smooth", curve: String = "linear", seed: UInt64 = 1,
+    density: Double = 5
+  ) -> Element {
+    let style = brushStyle(color: color, width: width, marker: marker, styleName: styleName, curve: curve, seed: seed, density: density)
     return Element(
       raw: [
         "brushstroke": [
           "path": [
             "start": points[0].json,
             "segments": points.dropFirst().map { ["lineto": ["end": $0.json]] },
-          ], "style": [marker ? "smooth" : styleName: style],
+          ], "style": style,
         ]
       ], layer: marker ? "highlighter" : ["user_layer": 0], preview: preview)
   }

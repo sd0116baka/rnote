@@ -78,6 +78,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
   var onText: ((CGPoint, Element?) -> Void)?
   private var points: [InkPoint] = []
   private var preview: Element?
+  private var liveInk: LiveInk?
   private var start = CGPoint.zero
   private var last = CGPoint.zero
   private var dragging = false
@@ -427,7 +428,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
       penAudio.moved(marker: tool == .marker)
     }
     last = p
-    setNeedsDisplay()
+    if liveInk == nil { setNeedsDisplay() }
   }
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
     if let pencil = touches.first(where: { $0.type == .pencil }) {
@@ -476,7 +477,9 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
       if erased { document.notify() }
     } else {
       append(t, event: event)
-      if let preview {
+      if let committed = liveInk?.finish() {
+        document.add(committed)
+      } else if let preview {
         if preview.kind == "brushstroke", let path = NativeComposition.model(points, mode: pathMode)
         {
           var body = preview.body
@@ -489,6 +492,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
       }
     }
     activeTouch = nil
+    liveInk = nil
     preview = nil
     points = []
     setNeedsDisplay()
@@ -515,12 +519,14 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
       document.undo()
     }
     activeTouch = nil
+    liveInk = nil
     preview = nil
     points = []
     selectionRect = nil
     setNeedsDisplay()
   }
   private func append(_ touch: UITouch, event: UIEvent?) {
+    let before = points.count
     for t in event?.coalescedTouches(for: touch) ?? [touch] {
       let p = world(t.preciseLocation(in: self))
       if let last = points.last, hypot(last.p.x - p.x, last.p.y - p.y) < 0.15 { continue }
@@ -529,7 +535,11 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
         ? max(0, min(1, Double(t.force / max(t.maximumPossibleForce, 0.01)))) : 0.5
       points.append(InkPoint(p: p, pressure: pressure, time: t.timestamp))
     }
-    if !points.isEmpty {
+    guard points.count > before else { return }
+    if before == 0 { liveInk = LiveInk(first: points[0], canvas: self, seed: strokeSeed) }
+    if let liveInk {
+      liveInk.append(points[max(1,before)...], canvas: self)
+    } else {
       preview = NoteDocument.brush(
         points, color: inkColor,
         width: inkWidth, marker: tool == .marker,

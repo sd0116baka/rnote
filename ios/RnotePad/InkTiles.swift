@@ -34,12 +34,31 @@ final class InkTiles {
   private var count = 0
   private var frame = 0
   private var displayScale: CGFloat = 0
+  private struct Overview {
+    let image: UIImage
+    let rect: CGRect
+    let count: Int
+  }
+  private var overview: Overview?
+  private var overviewJob: BlockOperation?
+  private var overviewDirty = CGRect.null
+  private var overviewUnavailable = false
+  private var lastZoom: CGFloat?
+  private var zoomPause: DispatchWorkItem?
   var didRefine: (() -> Void)?
-  var pending: Bool { !jobs.isEmpty }
+  var pending: Bool { !jobs.isEmpty || zoomPause != nil }
 
   func clear() {
     for operation in jobs.values { operation.cancel() }
     jobs.removeAll()
+    overviewJob?.cancel()
+    overviewJob = nil
+    overview = nil
+    overviewDirty = .null
+    overviewUnavailable = false
+    lastZoom = nil
+    zoomPause?.cancel()
+    zoomPause = nil
     cache.removeAll()
     generation = -1
   }
@@ -65,6 +84,7 @@ final class InkTiles {
     } else if count < doc.elements.count {
       for i in count..<doc.elements.count {
         let e = doc.elements[i]
+        overviewDirty = overviewDirty.union(e.bounds)
         // A new highlighter or lower-layer pen can overlap existing ink. Repaint
         // that region in desktop chronology, including anti-aliased edge pixels.
         for key in Array(cache.keys) {
@@ -93,9 +113,74 @@ final class InkTiles {
     count = doc.elements.count
   }
 
+  /// Build the navigation preview from the same immutable desktop display lists.
+  /// Mixed documents also keep their exact PDF and text tiles.
+  private func updateOverview(_ doc: NoteDocument, index: StrokeIndex) {
+    guard count >= 1000, overviewJob == nil, !overviewUnavailable, overview?.count != count else { return }
+    let previous = overview
+    let rect = (previous?.rect ?? .null).union(previous == nil ? doc.paperRect : overviewDirty)
+    let scale = min(2, 1280 / max(1, rect.width, rect.height))
+    guard scale.isFinite, scale > 0, rect.width * scale >= 1, rect.height * scale >= 1 else { return }
+    let patch = previous?.rect == rect ? overviewDirty.insetBy(dx: -2/scale, dy: -2/scale) : rect
+    let keys = index.keys(in: patch)
+    let paths = keys.compactMap { doc.elements[$0].composition }
+    guard paths.count == keys.count else {
+      overviewUnavailable = true
+      overview = nil
+      return
+    }
+    let capturedCount = count
+    let work = BlockOperation()
+    overviewJob = work
+    work.addExecutionBlock { [weak self, weak work] in
+      guard let work, !work.isCancelled else { return }
+      let image = Self.raster(rect, scale: scale) { c in
+        if let previous, previous.rect == rect {
+          previous.image.draw(in: rect)
+          c.clip(to: patch)
+          c.clear(patch)
+        }
+        for path in paths {
+          if work.isCancelled { return }
+          path.draw(c)
+        }
+      }
+      DispatchQueue.main.async {
+        guard let self, self.overviewJob === work, let doc = self.document else { return }
+        self.overviewJob = nil
+        self.overview = Overview(image: image, rect: rect, count: capturedCount)
+        self.overviewDirty = doc.elements.dropFirst(capturedCount).reduce(.null) { $0.union($1.bounds) }
+        self.didRefine?()
+      }
+    }
+    workers.addOperation(work)
+  }
+
+  private func showOverview(in rect: CGRect) {
+    guard let overview, let c = UIGraphicsGetCurrentContext() else { return }
+    c.saveGState()
+    c.clip(to: rect)
+    overview.image.draw(in: overview.rect)
+    c.restoreGState()
+  }
+
   func draw(_ doc: NoteDocument, index: StrokeIndex, visible: CGRect, zoom: CGFloat,
             scale: CGFloat, hidden: UUID?) {
     synchronize(doc, index: index, scale: scale)
+    let zoomChanged = lastZoom != nil && lastZoom != zoom
+    if lastZoom == nil || zoomChanged {
+      if hidden == nil { updateOverview(doc, index: index) }
+      if zoomChanged && overview != nil {
+        zoomPause?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+          self?.zoomPause = nil
+          self?.didRefine?()
+        }
+        zoomPause = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: work)
+      }
+    }
+    lastZoom = zoom
     frame += 1
     let level = Int(ceil(log2(zoom)))
     let size = 256 / pow(2, CGFloat(level))
@@ -105,17 +190,37 @@ final class InkTiles {
     guard let minX = Int(exactly: lower.x), let minY = Int(exactly: lower.y),
           let endX = Int(exactly: upper.x), let endY = Int(exactly: upper.y),
           endX > minX, endY > minY else { return }
+    if zoomPause != nil, hidden == nil, overview != nil, !overviewDirty.intersects(visible) {
+      for job in jobs.values { job.cancel() }
+      jobs.removeAll()
+      showOverview(in: visible)
+      return
+    }
     var wanted = Set<Key>()
     for y in minY..<endY {
       for x in minX..<endX { wanted.insert(Key(level: level, x: x, y: y)) }
     }
     for key in Array(jobs.keys) where !wanted.contains(key) { jobs.removeValue(forKey: key)?.cancel() }
+    var overviewRects: [CGRect] = []
     for key in wanted {
+      if zoomPause != nil, hidden == nil, cache[key]?.exact != true, overview != nil,
+         !overviewDirty.intersects(key.rect) {
+        overviewRects.append(key.rect)
+        continue
+      }
       if cache[key]?.exact != true && jobs[key] == nil {
         prepare(key, doc: doc, index: index, hidden: hidden)
       }
       cache[key]?.used = frame
-      cache[key]?.image?.draw(in: key.rect)
+      if let tile = cache[key], let image = tile.image {
+        image.draw(in: key.rect)
+      } else if cache[key]?.exact == false { overviewRects.append(key.rect) }
+    }
+    if !overviewRects.isEmpty, let overview, let c = UIGraphicsGetCurrentContext() {
+      c.saveGState()
+      c.clip(to: overviewRects)
+      overview.image.draw(in: overview.rect)
+      c.restoreGState()
     }
     // Retina RGBA tiles are 1 MiB each on iPad. Keep the current viewport and
     // evict the least recently drawn tiles first.
@@ -141,7 +246,9 @@ final class InkTiles {
       }, exact: true, used: frame)
       return
     }
-    if cache[key]?.image == nil {
+    if hidden == nil && overview != nil && !overviewDirty.intersects(rect) {
+      cache[key] = Tile(image: nil, exact: false, used: frame)
+    } else if cache[key]?.image == nil {
       let previewScale = scale / 4
       let image: UIImage
       if let coarse = cache[key.parent], coarse.exact, let parent = coarse.image {

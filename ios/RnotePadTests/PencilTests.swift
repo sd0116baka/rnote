@@ -97,3 +97,36 @@ extension PencilTests {
     }
   }
 }
+
+extension PencilTests {
+  @MainActor func testLivePreviewContainsTheStrokeBeforeLiftAndClearsOnCancel() throws {
+    let canvas = CanvasView(document: NoteDocument())
+    canvas.frame = CGRect(x:0,y:0,width:220,height:160)
+    canvas.offset = .zero
+    canvas.inkColor = UIColor.red.withAlphaComponent(0.55)
+    canvas.inkWidth = 8
+    let samples = (0..<80).map { i -> InkPoint in
+      let n = Double(i)
+      return InkPoint(p: CGPoint(x:20+n*2,y:80+sin(n/12)*20), pressure:0.65,time:n/120)
+    }
+    var live: LiveInk? = try XCTUnwrap(LiveInk(first: samples[0], canvas: canvas, seed: 2))
+    for start in stride(from:1,to:samples.count,by:4) {
+      live?.append(samples[start..<min(start+4,samples.count)],canvas:canvas)
+    }
+    func coveredColumns() throws -> Set<Int> {
+      let c = try XCTUnwrap(CGContext(data:nil,width:220,height:160,bitsPerComponent:8,bytesPerRow:880,
+                                     space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue))
+      c.setFillColor(UIColor.white.cgColor)
+      c.fill(canvas.bounds)
+      canvas.layer.render(in:c)
+      let bytes = c.data!.assumingMemoryBound(to:UInt8.self)
+      var columns = Set<Int>()
+      for i in 0..<(220*160) where Int(bytes[i*4])-Int(bytes[i*4+1]) > 30 { columns.insert(i%220) }
+      return columns
+    }
+    XCTAssertGreaterThan(try coveredColumns().count, 110)
+    live = nil
+    XCTAssertTrue(try coveredColumns().isEmpty)
+    XCTAssertTrue(canvas.document.elements.isEmpty)
+  }
+}

@@ -188,7 +188,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
       }
       context.restoreGState()
     }
-    if activeTouch != nil && !editingSelection {
+    if activeTouch != nil && liveInk == nil && !editingSelection {
       if key != cachedKey || cachedCanvas == nil {
         let format = UIGraphicsImageRendererFormat()
         format.opaque = true
@@ -395,7 +395,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     } else {
       append(t, event: event)
     }
-    setNeedsDisplay()
+    if liveInk == nil { setNeedsDisplay() }
     onStatus?()
   }
   override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {

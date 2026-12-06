@@ -87,6 +87,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
   private var gestureZoom: CGFloat = 1
   private var gestureAnchor = CGPoint.zero
   private var activeTouch: UITouch?
+  private var paperTexture: (name: String, step: CGFloat, zoom: CGFloat, scale: CGFloat, color: CGColor, image: CGImage)?
   private var cachedCanvas: UIImage?
   let strokeIndex = StrokeIndex()
   let inkTiles = InkTiles()
@@ -157,36 +158,44 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     // Reuse the committed canvas while Pencil samples arrive. This keeps
     // stroke latency independent of the number of existing vector objects.
     let editingSelection = activeTouch != nil && (tool == .select || tool == .eraser)
-    if key != cachedKey || cachedCanvas == nil || editingSelection {
-      let format = UIGraphicsImageRendererFormat()
-      format.opaque = true
-      format.scale = contentScaleFactor
-      cachedCanvas = UIGraphicsImageRenderer(size: bounds.size, format: format).image { renderer in
-        let context = renderer.cgContext
-        context.translateBy(x: offset.x, y: offset.y)
-        context.scaleBy(x: zoom, y: zoom)
-        drawPage(context, rect: visibleWorld)
-        context.saveGState()
-        if document.config["layout"] as? String == "fixed_size" {
-          context.clip(to: document.paperRect)
-        }
-        if editingSelection {
-          inkTiles.clear()
-          strokeIndex.invalidate()
-          strokeIndex.synchronize(document)
-          for key in strokeIndex.keys(in: visibleWorld) {
-            let element = document.elements[key]
-            if element.id != hiddenTextID { element.draw(context) }
-          }
-        } else {
-          inkTiles.draw(document, index: strokeIndex, visible: visibleWorld, zoom: zoom,
-                        scale: contentScaleFactor, hidden: hiddenTextID)
-        }
-        context.restoreGState()
+    func paintCommitted(_ context: CGContext) {
+      context.saveGState()
+      defer { context.restoreGState() }
+      context.translateBy(x: offset.x, y: offset.y)
+      context.scaleBy(x: zoom, y: zoom)
+      drawPage(context, rect: visibleWorld)
+      context.saveGState()
+      if document.config["layout"] as? String == "fixed_size" {
+        context.clip(to: document.paperRect)
       }
-      cachedKey = key
+      if editingSelection {
+        inkTiles.clear()
+        strokeIndex.invalidate()
+        strokeIndex.synchronize(document)
+        for key in strokeIndex.keys(in: visibleWorld) {
+          let element = document.elements[key]
+          if element.id != hiddenTextID { element.draw(context) }
+        }
+      } else {
+        inkTiles.draw(document, index: strokeIndex, visible: visibleWorld, zoom: zoom,
+                      scale: contentScaleFactor, hidden: hiddenTextID)
+      }
+      context.restoreGState()
     }
-    cachedCanvas?.draw(in: bounds)
+    if activeTouch != nil && !editingSelection {
+      if key != cachedKey || cachedCanvas == nil {
+        let format = UIGraphicsImageRendererFormat()
+        format.opaque = true
+        format.scale = contentScaleFactor
+        cachedCanvas = UIGraphicsImageRenderer(size: bounds.size, format: format).image {
+          paintCommitted($0.cgContext)
+        }
+        cachedKey = key
+      }
+      cachedCanvas?.draw(in: bounds)
+    } else {
+      paintCommitted(c)
+    }
     c.translateBy(x: offset.x, y: offset.y)
     c.scaleBy(x: zoom, y: zoom)
     c.saveGState()
@@ -242,7 +251,9 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     c.setLineWidth(0.5 / renderZoom)
     let x0 = floor(visible.minX / step) * step
     let y0 = floor(visible.minY / step) * step
-    if pattern == "dots" {
+    if !exporting && pattern != "none" && step.isFinite && step <= 4096 {
+      drawPaperTexture(c, name: pattern, step: step, color: patternColor)
+    } else if pattern == "dots" {
       for x in stride(from: x0, through: visible.maxX, by: step) {
         for y in stride(from: y0, through: visible.maxY, by: step) {
           c.fillEllipse(in: CGRect(x: x - 0.8, y: y - 0.8, width: 1.6, height: 1.6))
@@ -274,6 +285,36 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
         c.addLine(to: CGPoint(x: paper.width, y: y))
       }
       c.strokePath()
+    }
+  }
+  private func drawPaperTexture(_ c: CGContext, name: String, step: CGFloat, color: CGColor) {
+    if paperTexture?.name != name || paperTexture?.step != step || paperTexture?.zoom != zoom
+        || paperTexture?.scale != contentScaleFactor || paperTexture?.color != color {
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = min(512, max(1, (step * zoom * contentScaleFactor).rounded())) / step
+      format.preferredRange = .standard
+      let image = UIGraphicsImageRenderer(size: CGSize(width: step, height: step), format: format).image { renderer in
+        let ctx = renderer.cgContext
+        let mid = step / 2
+        if name == "dots" {
+          ctx.setFillColor(color)
+          ctx.fillEllipse(in: CGRect(x: mid - 0.8, y: mid - 0.8, width: 1.6, height: 1.6))
+        } else {
+          ctx.setStrokeColor(color)
+          ctx.setLineWidth(0.5 / zoom)
+          ctx.move(to: CGPoint(x: 0, y: mid))
+          ctx.addLine(to: CGPoint(x: step, y: mid))
+          if name != "lines" {
+            ctx.move(to: CGPoint(x: mid, y: 0))
+            ctx.addLine(to: CGPoint(x: mid, y: step))
+          }
+          ctx.strokePath()
+        }
+      }
+      if let cg = image.cgImage { paperTexture = (name, step, zoom, contentScaleFactor, color, cg) }
+    }
+    if let texture = paperTexture {
+      c.draw(texture.image, in: CGRect(x: -step / 2, y: -step / 2, width: step, height: step), byTiling: true)
     }
   }
   func allowsDrawingInput(_ type: UITouch.TouchType) -> Bool {

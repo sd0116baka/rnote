@@ -119,7 +119,9 @@ final class InkTiles {
     guard count >= 1000, overviewJob == nil, !overviewUnavailable, overview?.count != count else { return }
     let previous = overview
     let rect = (previous?.rect ?? .null).union(previous == nil ? doc.paperRect : overviewDirty)
-    let scale = min(2, 1280 / max(1, rect.width, rect.height))
+    // Match a tile resolution exactly so a sufficiently detailed overview
+    // can remain the final image at fit-to-page scale.
+    let scale = min(2, pow(2, floor(log2(2560 / max(1, rect.width, rect.height)))))
     guard scale.isFinite, scale > 0, rect.width * scale >= 1, rect.height * scale >= 1 else { return }
     let patch = previous?.rect == rect ? overviewDirty.insetBy(dx: -2/scale, dy: -2/scale) : rect
     let keys = index.keys(in: patch)
@@ -190,7 +192,12 @@ final class InkTiles {
     guard let minX = Int(exactly: lower.x), let minY = Int(exactly: lower.y),
           let endX = Int(exactly: upper.x), let endY = Int(exactly: upper.y),
           endX > minX, endY > minY else { return }
-    if zoomPause != nil, hidden == nil, overview != nil, !overviewDirty.intersects(visible) {
+    if let overview, hidden == nil, !overviewDirty.intersects(visible),
+       zoomPause != nil || overview.image.scale >= zoom * scale {
+      if overview.image.scale >= zoom * scale {
+        zoomPause?.cancel()
+        zoomPause = nil
+      }
       for job in jobs.values { job.cancel() }
       jobs.removeAll()
       showOverview(in: visible)

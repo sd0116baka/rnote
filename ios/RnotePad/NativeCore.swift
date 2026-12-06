@@ -17,9 +17,8 @@ final class NativeComposition {
   }
   let bounds: CGRect
   let commands: [Command]
-  convenience init?(raw: JSON) {
-    guard let data = try? JSONSerialization.data(withJSONObject: raw),
-      let json = String(data: data, encoding: .utf8),
+  convenience init?(data: Data) {
+    guard let json = String(data: data, encoding: .utf8),
       let pointer = json.withCString({ rnote_compose_json($0) })
     else { return nil }
     defer { rnote_string_free(pointer) }

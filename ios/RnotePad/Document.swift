@@ -407,17 +407,17 @@ final class NoteDocument {
 struct HistoryElement {
   let original: Element
   let revision: UInt64
-  let raw: JSON
+  let payload: ElementPayload
   let layer: Any
   init(_ element: Element) {
     original = element
     revision = element.stateRevision
-    raw = element.raw
+    payload = element.payload
     layer = element.layer
   }
   func restore() -> Element {
     if original.stateRevision == revision { return original }
-    return Element(raw: raw, layer: layer, id: original.id)
+    return Element(raw: payload.object, layer: layer, id: original.id)
   }
 }
 enum NoteHistory {

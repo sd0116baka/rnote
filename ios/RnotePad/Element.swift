@@ -1,10 +1,44 @@
 import PDFKit
 import UIKit
 
+/// Committed native strokes retain the exact input accepted by the Rust
+/// composer. Editing materializes a dictionary; saves reuse the encoded value.
+enum ElementPayload {
+  case object(JSON)
+  case composed(Data)
+
+  var object: JSON {
+    switch self {
+    case let .object(value): return value
+    case let .composed(data):
+      // Only locally serialized JSON objects accepted by the composer enter this case.
+      guard let value = try? JSONSerialization.jsonObject(with: data) as? JSON else {
+        preconditionFailure("Invalid in-memory composer input")
+      }
+      return value
+    }
+  }
+  func encoded() throws -> Data {
+    switch self {
+    case let .object(value): return try JSONSerialization.data(withJSONObject: value)
+    case let .composed(data): return data
+    }
+  }
+}
+
 final class Element {
   let id: UUID
   var stateRevision: UInt64 = 0
-  var raw: JSON { didSet { stateRevision &+= 1 } }
+  private(set) var payload: ElementPayload
+  private(set) var kind: String
+  var raw: JSON {
+    get { payload.object }
+    set {
+      payload = .object(newValue)
+      kind = newValue.keys.first ?? "unknown"
+      stateRevision &+= 1
+    }
+  }
   var layer: Any { didSet { stateRevision &+= 1 } }
   var path = UIBezierPath()
   var ink: [InkPoint] = []
@@ -43,12 +77,12 @@ final class Element {
   var bounds: CGRect = .zero
   init(raw: JSON, layer: Any = ["user_layer": 0], preview: Bool = false, id: UUID = UUID()) {
     self.id = id
-    self.raw = raw
+    self.payload = .object(raw)
+    self.kind = raw.keys.first ?? "unknown"
     self.layer = layer
     self.isPreview = preview
     rebuild()
   }
-  var kind: String { raw.keys.first ?? "unknown" }
   var body: JSON { raw[kind] as? JSON ?? [:] }
   func rebuild() {
     composition = nil
@@ -201,8 +235,9 @@ final class Element {
       pdf = PDFDocument(data: bytes)
     }
     if !isPreview && (kind == "brushstroke" || kind == "shapestroke"),
-      let native = NativeComposition(raw: raw)
+      let data = try? payload.encoded(), let native = NativeComposition(data: data)
     {
+      payload = .composed(data)
       composition = native
       bounds = native.bounds
       supported = true

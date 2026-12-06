@@ -4,11 +4,11 @@ import Foundation
 /// or UIKit object is accessed by the saving queue.
 final class DocumentArchive {
   let metadata: JSON
-  private let strokes: [(raw: JSON, layer: Any)]
+  private let strokes: [(payload: ElementPayload, layer: Any)]
 
   init(_ document: NoteDocument) {
     metadata = document.archiveMetadata()
-    strokes = document.elements.map { ($0.raw, $0.layer) }
+    strokes = document.elements.map { ($0.payload, $0.layer) }
   }
 
   /// The caller publishes the file only after the encoder has closed it.
@@ -22,8 +22,10 @@ final class DocumentArchive {
         let archive = Unmanaged<DocumentArchive>.fromOpaque(opaque).takeUnretainedValue()
         return autoreleasepool {
           let stroke = archive.strokes[index]
-          let value: Any = chrono ? stroke.layer : stroke.raw
-          guard let json = try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed) else { return false }
+          let data = chrono
+            ? try? JSONSerialization.data(withJSONObject: stroke.layer, options: .fragmentsAllowed)
+            : try? stroke.payload.encoded()
+          guard let json = data else { return false }
           json.withUnsafeBytes { bytes in
             rnote_archive_bytes(sink, bytes.bindMemory(to: UInt8.self).baseAddress, json.count)
           }

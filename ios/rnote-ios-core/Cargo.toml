@@ -10,6 +10,8 @@ license = "GPL-3.0-or-later"
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
+p2d = { package = "parry2d-f64", version = "0.31.1" }
+rstar = "0.13.0"
 rnote-compose = { path = "../../crates/rnote-compose", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

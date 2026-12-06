@@ -40,6 +40,7 @@
 		40A34FCCCD08F2DF57716295 /* pen-typewriter-fontchooser-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = DBC86B747A131878DC3256A9 /* pen-typewriter-fontchooser-symbolic.svg */; };
 		43B3895B629AC793FD4B4FBB /* text-align-end-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 4B3A6420ED4C84FB9A821F53 /* text-align-end-symbolic.svg */; };
 		470FCF0D0E0486C289F23FC4 /* sidebar-reveal-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 0D9507CFA518524A9AF2855C /* sidebar-reveal-symbolic.svg */; };
+		49A7CDDF5E547EB70E7F33EC /* StrokeIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10274BB2C8656FA5E9F945B /* StrokeIndex.swift */; };
 		49B23A9CCEEA83BA4DD2F4E8 /* shapebuilder-coordsystem2d-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = F228633777761B338E1D245E /* shapebuilder-coordsystem2d-symbolic.svg */; };
 		4AB90138C54A68DB2F4C40CD /* pen-brush-style-textured-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = AAFA17841871AF03DCDE6C45 /* pen-brush-style-textured-symbolic.svg */; };
 		4AC0775B69DF5F451542390C /* pen-brush-style-solid-symbolic.svg in Resources */ = {isa = PBXBuildFile; fileRef = 888DA6A35CA0872F0D1CE47F /* pen-brush-style-solid-symbolic.svg */; };
@@ -257,6 +258,7 @@
 		EE9663E5BB1E3D62772B9DEA /* pen-tools-zoomtool-symbolic.svg */ = {isa = PBXFileReference; path = "pen-tools-zoomtool-symbolic.svg"; sourceTree = "<group>"; };
 		F056DE07ACA3FD18676B47E8 /* text-align-fill-symbolic.svg */ = {isa = PBXFileReference; path = "text-align-fill-symbolic.svg"; sourceTree = "<group>"; };
 		F05F380CFF039098508DCA1F /* Original Rnote.rnote */ = {isa = PBXFileReference; path = "Original Rnote.rnote"; sourceTree = "<group>"; };
+		F10274BB2C8656FA5E9F945B /* StrokeIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrokeIndex.swift; sourceTree = "<group>"; };
 		F228633777761B338E1D245E /* shapebuilder-coordsystem2d-symbolic.svg */ = {isa = PBXFileReference; path = "shapebuilder-coordsystem2d-symbolic.svg"; sourceTree = "<group>"; };
 		F38DDFC5F8C9A9FD618F7B6D /* text-italic-symbolic.svg */ = {isa = PBXFileReference; path = "text-italic-symbolic.svg"; sourceTree = "<group>"; };
 		F918A5E80BE6DB2AF4790DB6 /* marker_13.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = marker_13.wav; sourceTree = "<group>"; };
@@ -445,6 +447,7 @@
 				660837765D306CDD0AD1AE6B /* PencilPreferences.swift */,
 				0278FD934682280618028065 /* RnoteWorkbench.swift */,
 				77BEE6B9E6CF4BD86CE6C1FF /* StreamingPNG.swift */,
+				F10274BB2C8656FA5E9F945B /* StrokeIndex.swift */,
 				FF1CB3FD21C5640116B9E214 /* SVGExport.swift */,
 				8B99B806A349F5210BECC29C /* TextOutlines.swift */,
 				85F9CEA5DE72D85BE176D6D7 /* TextStyle.swift */,
@@ -738,6 +741,7 @@
 				11D79169DCD14B4F26A72BF1 /* RnoteWorkbench.swift in Sources */,
 				EE6F381BDC592BFC49B298C8 /* SVGExport.swift in Sources */,
 				7568D05B8B9184BDBFA2B405 /* StreamingPNG.swift in Sources */,
+				49A7CDDF5E547EB70E7F33EC /* StrokeIndex.swift in Sources */,
 				5793DAF6405C7DA47E05BA53 /* TextOutlines.swift in Sources */,
 				7A86DB3D8DAC8B578E7A3BA5 /* TextStyle.swift in Sources */,
 				92CE2EC3C32349E5AAB26293 /* WorkbenchInspector.swift in Sources */,

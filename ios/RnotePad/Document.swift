@@ -105,6 +105,7 @@ final class NoteDocument {
   var redoStates: [NoteHistory] = []
   var changed: (() -> Void)?
   var dirty = false
+  private(set) var geometryGeneration = 0
   var revision = 0
   init() {
     snapshot = [
@@ -179,6 +180,10 @@ final class NoteDocument {
     redoStates.removeAll()
   }
   func notify() {
+    geometryGeneration += 1
+    markChanged()
+  }
+  private func markChanged() {
     revision += 1
     dirty = true
     changed?()
@@ -287,6 +292,7 @@ final class NoteDocument {
       let element = Element(raw: normalized, layer: ch["layer"] ?? ["user_layer": 0])
       indexed.append((Int(number(ch["t"], Double(i))), element))
     }
+    geometryGeneration += 1
     snapshot = s
     snapshot.removeValue(forKey: "stroke_components")
     snapshot.removeValue(forKey: "chrono_components")
@@ -310,7 +316,7 @@ final class NoteDocument {
   func add(_ element: Element) {
     checkpoint()
     elements.append(element)
-    notify()
+    markChanged()
   }
   static func brush(
     _ points: [InkPoint], color: UIColor, width: Double, marker: Bool = false,

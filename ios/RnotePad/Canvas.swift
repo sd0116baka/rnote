@@ -88,6 +88,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
   private var gestureAnchor = CGPoint.zero
   private var activeTouch: UITouch?
   private var cachedCanvas: UIImage?
+  let strokeIndex = StrokeIndex()
   private var cachedKey = ""
   private var erased = false
   private lazy var pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
@@ -164,8 +165,11 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
         if document.config["layout"] as? String == "fixed_size" {
           context.clip(to: document.paperRect)
         }
-        for e in orderedElements where e.id != hiddenTextID && e.bounds.intersects(visibleWorld) {
-          e.draw(context)
+        if editingSelection { strokeIndex.invalidate() }
+        strokeIndex.synchronize(document)
+        for key in strokeIndex.keys(in: visibleWorld) {
+          let element = document.elements[key]
+          if element.id != hiddenTextID { element.draw(context) }
         }
         context.restoreGState()
       }
@@ -198,15 +202,8 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     }
   }
   var orderedElements: [Element] {
-    document.elements.enumerated().sorted {
-      func rank(_ e: Element) -> Int {
-        if let s = e.layer as? String { return s == "document" ? -2 : s == "highlighter" ? -1 : 0 }
-        return Int(number((e.layer as? JSON)?["user_layer"]))
-      }
-      let a = rank($0.element)
-      let b = rank($1.element)
-      return a == b ? $0.offset < $1.offset : a < b
-    }.map(\.element)
+    strokeIndex.synchronize(document)
+    return strokeIndex.keys(in: nil).map { document.elements[$0] }
   }
   func drawPage(_ c: CGContext, rect: CGRect, exporting: Bool = false) {
     let renderZoom: CGFloat = exporting ? 1 : zoom
@@ -452,6 +449,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     if let activeTouch, touches.contains(activeTouch) { cancelStroke() }
   }
   func invalidateCommittedCanvas() {
+    strokeIndex.invalidate()
     cachedKey = ""
     setNeedsDisplay()
   }

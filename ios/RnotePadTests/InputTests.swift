@@ -67,3 +67,27 @@ private final class TestPan: UIPanGestureRecognizer {
     set { testState = newValue }
   }
 }
+
+extension InputTests {
+  @MainActor func testViewportUsesDesktopLayerOrderAndTracksDocumentChanges() {
+    let doc = NoteDocument()
+    for layer: Any in ["highlighter", ["user_layer": 0], "image", "document"] {
+      let e = NoteDocument.shape("rect", start: .zero, end: CGPoint(x: 50, y: 50), color: .black, width: 2)
+      e.layer = layer
+      doc.add(e)
+    }
+    let index = StrokeIndex()
+    let area = CGRect(x: 0, y: 0, width: 5, height: 5)
+    index.synchronize(doc)
+    XCTAssertEqual(index.keys(in: area), [3, 2, 1, 0])
+    let outside = NoteDocument.shape("rect", start: CGPoint(x: 300, y: 300), end: CGPoint(x: 310, y: 310), color: .black, width: 2)
+    doc.add(outside)
+    index.synchronize(doc)
+    XCTAssertEqual(index.keys(in: nil), [3, 2, 1, 4, 0])
+    XCTAssertEqual(index.keys(in: area), [3, 2, 1, 0])
+    outside.apply(CGAffineTransform(translationX: -300, y: -300))
+    doc.notify()
+    index.synchronize(doc)
+    XCTAssertEqual(index.keys(in: area), [3, 2, 1, 4, 0])
+  }
+}

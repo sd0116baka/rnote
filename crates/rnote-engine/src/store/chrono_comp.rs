@@ -2,80 +2,11 @@
 use super::{StrokeKey, StrokeStore};
 use p2d::bounding_volume::Aabb;
 use rayon::slice::ParallelSliceMut;
-use serde::{Deserialize, Serialize};
-use std::cmp::Ordering;
 use std::sync::Arc;
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, Eq)]
-#[serde(rename = "stroke_layer")]
-pub enum StrokeLayer {
-    #[serde(rename = "user_layer", alias = "UserLayer")]
-    UserLayer(u32),
-    #[serde(rename = "highlighter", alias = "Highlighter")]
-    Highlighter,
-    #[serde(rename = "image", alias = "Image")]
-    Image,
-    #[serde(rename = "document", alias = "Document")]
-    Document,
-}
-
-impl Default for StrokeLayer {
-    fn default() -> Self {
-        Self::UserLayer(0)
-    }
-}
-
-impl PartialEq for StrokeLayer {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::UserLayer(l0), Self::UserLayer(r0)) => l0 == r0,
-            _ => core::mem::discriminant(self) == core::mem::discriminant(other),
-        }
-    }
-}
-
-impl PartialOrd for StrokeLayer {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for StrokeLayer {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        let key = |layer: &StrokeLayer| match layer {
-            StrokeLayer::Document => (0_u8, 0_u32),
-            StrokeLayer::Image => (1_u8, 0_u32),
-            StrokeLayer::UserLayer(layer_no) => (2_u8, *layer_no),
-            StrokeLayer::Highlighter => (3_u8, 0_u32),
-        };
-
-        key(self).cmp(&key(other))
-    }
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, Eq, Ord, PartialEq, PartialOrd)]
-#[serde(default, rename = "chrono_component")]
-pub struct ChronoComponent {
-    #[serde(rename = "t")]
-    t: u32,
-    #[serde(rename = "layer")]
-    pub layer: StrokeLayer,
-}
-
-impl Default for ChronoComponent {
-    fn default() -> Self {
-        Self {
-            t: 0,
-            layer: StrokeLayer::default(),
-        }
-    }
-}
-
-impl ChronoComponent {
-    pub(crate) fn new(t: u32, layer: StrokeLayer) -> Self {
-        Self { t, layer }
-    }
-}
+#[path = "stroke_order.rs"]
+mod stroke_order;
+pub use stroke_order::{ChronoComponent, StrokeLayer};
 
 /// Systems that are related to their chronological ordering.
 impl StrokeStore {
@@ -111,13 +42,7 @@ impl StrokeStore {
             if let Some(first_chrono) = chrono_components.get(first)
                 && let Some(second_chrono) = chrono_components.get(second)
             {
-                let layer_order = first_chrono.layer.cmp(&second_chrono.layer);
-
-                if layer_order != std::cmp::Ordering::Equal {
-                    layer_order
-                } else {
-                    first_chrono.t.cmp(&second_chrono.t)
-                }
+                first_chrono.draw_order(second_chrono)
             } else {
                 std::cmp::Ordering::Equal
             }

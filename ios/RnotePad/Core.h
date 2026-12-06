@@ -14,4 +14,11 @@ uint8_t *rnote_svg_png(const uint8_t *input, size_t len, uint32_t max_dimension,
 bool rnote_svg_size(const uint8_t *input, size_t len, double *width, double *height);
 char *rnote_pdf_pages(const uint8_t *input, size_t len);
 void rnote_bytes_free(uint8_t *data, size_t len);
+typedef struct RnoteSpatialIndex RnoteSpatialIndex;
+typedef struct { double x0, y0, x1, y1; int64_t layer; } RnoteSpatialEntry;
+RnoteSpatialIndex *rnote_index_new(const RnoteSpatialEntry *entries, size_t count);
+void rnote_index_add(RnoteSpatialIndex *index, RnoteSpatialEntry entry);
+size_t *rnote_index_query(const RnoteSpatialIndex *index, RnoteSpatialEntry area, bool all, size_t *len);
+void rnote_index_results_free(size_t *keys, size_t len);
+void rnote_index_free(RnoteSpatialIndex *index);
 #endif

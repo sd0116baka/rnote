@@ -178,3 +178,22 @@ extension InputTests {
     XCTAssertLessThan(Double(total)/Double(moving.count),2)
   }
 }
+
+extension InputTests {
+  @MainActor func testNotesButtonOpensLibraryInNarrowAndWideEditor() throws {
+    let editor = EditorController()
+    editor.loadViewIfNeeded()
+    let workbench = try XCTUnwrap(editor.workbench)
+    let notes = try XCTUnwrap(workbench.left.arrangedSubviews.first as? UIButton)
+    for width: CGFloat in [320, 744, 1133] {
+      workbench.frame = CGRect(x: 0, y: 0, width: width, height: 700)
+      workbench.layoutIfNeeded()
+      let center = notes.convert(CGPoint(x: notes.bounds.midX, y: notes.bounds.midY), to: workbench)
+      XCTAssertTrue(workbench.hitTest(center, with: nil) === notes)
+      XCTAssertFalse(workbench.left.frame.intersects(workbench.right.frame))
+    }
+    notes.sendActions(for: .touchUpInside)
+    XCTAssertTrue(workbench.isHidden)
+    XCTAssertEqual(editor.children.count, 1)
+  }
+}

@@ -29,7 +29,6 @@ final class EditorTests: XCTestCase {
   func testBrowseLocalNotesAndReturnToCanvas() {
     let app = XCUIApplication()
     app.launch()
-    app.buttons["App Menu"].tap()
     app.buttons["Notes"].tap()
     let newFolder = app.buttons["New Folder"]
     XCTAssertTrue(newFolder.waitForExistence(timeout: 5))

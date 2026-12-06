@@ -85,6 +85,8 @@ final class RnoteWorkbench: UIView {
     title.addGestureRecognizer(
       UITapGestureRecognizer(target: editor, action: #selector(EditorController.renameFromHeader)))
     left.addArrangedSubview(
+      control("Notes", "books.vertical") { [weak editor] in editor?.showNotes() })
+    left.addArrangedSubview(
       control("New", "tab-new-symbolic") { [weak editor] in editor?.newDocument() })
     let overviewButton = control("View Open Tabs", "view-grid-symbolic") { [weak self] in
       self?.showOverview()
@@ -218,16 +220,20 @@ final class RnoteWorkbench: UIView {
       overviewWidth = bounds.width
       rebuildOverview()
     }
-    let headerHeight: CGFloat = focusMode ? 0 : 48
     let tabHeight: CGFloat = focusMode ? 0 : 38
     let pinned = sidebarVisible && bounds.width >= 1250
     let sideWidth = min(500, bounds.width - 70)
     let contentWidth = bounds.width - (pinned ? sideWidth : 0)
+    let buttonWidth: CGFloat = 172
+    let twoRows = contentWidth < 2 * buttonWidth + 64
+    let headerHeight: CGFloat = focusMode ? 0 : (twoRows ? 92 : 48)
     header.frame = CGRect(x: 0, y: 0, width: contentWidth, height: headerHeight)
-    left.frame = CGRect(x: 6, y: 5, width: 128, height: 38)
-    right.frame = CGRect(x: contentWidth - 178, y: 5, width: 172, height: 38)
-    title.frame = CGRect(x: 144, y: 6, width: max(10, contentWidth - 332), height: 20)
-    subtitle.frame = CGRect(x: 140, y: 26, width: max(10, contentWidth - 324), height: 16)
+    left.frame = CGRect(x: 6, y: 5, width: buttonWidth, height: 38)
+    right.frame = CGRect(x: contentWidth - buttonWidth - 6, y: twoRows ? 49 : 5, width: buttonWidth, height: 38)
+    let titleStart = left.frame.maxX + 8
+    let titleEnd = twoRows ? contentWidth - 6 : right.frame.minX - 8
+    title.frame = CGRect(x: titleStart, y: 6, width: max(0, titleEnd - titleStart), height: 20)
+    subtitle.frame = CGRect(x: titleStart, y: 26, width: title.frame.width, height: 16)
     tabsScroll.frame = CGRect(x: 0, y: headerHeight, width: contentWidth, height: tabHeight)
     let tabWidth = max(contentWidth, CGFloat(editor.openDocuments.count) * 220)
     tabs.frame = CGRect(x: 6, y: 3, width: tabWidth - 12, height: 32)

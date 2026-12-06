@@ -107,7 +107,9 @@ final class EditorController: UIViewController, UIDocumentPickerDelegate,
     canvas.document = document
     document.changed = { [weak self] in
       guard let self else { return }
-      self.canvas.selected.formIntersection(Set(self.document.elements.map(\.id)))
+      if !self.canvas.selected.isEmpty {
+        self.canvas.selected.formIntersection(Set(self.document.elements.map(\.id)))
+      }
       self.canvas.setNeedsDisplay()
       self.refresh()
       self.scheduleAutosave()

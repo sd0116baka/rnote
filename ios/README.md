@@ -4,6 +4,12 @@
 
 ![原版布局与高级构造器](docs/screenshots/rnote-layout-advanced-shapes.png)
 
+## 与桌面端共用的代码
+
+构建 6 的 iPad Rust 核心直接编译桌面引擎的 `store/keytree.rs` 和 `store/stroke_order.rs`，按同一空间索引、图层和时间顺序查询可见笔画。笔迹与形状继续由上游 `rnote-compose` 合成。iPad 与桌面共用 `fileformats/rnoteformat/archive.rs` 写入压缩文档，iPad 自动保存通过不可变快照在后台执行。
+
+UIKit 和 Core Graphics 负责 iPad 输入与显示。画布按文档坐标缓存透明图块，缩放时可复用后台生成的整页笔迹预览。完整向量数据用于编辑与导出。真机大页负载与测量边界见 [验证记录](docs/VALIDATION.md)。
+
 ## 本机笔记
 
 在 App Menu 中点击 Notes（⌘L），以缩略图浏览应用 Documents 目录内的笔记。点文件夹进入下一层，点笔记返回编辑器。点右上的文件夹加号新建文件夹；用 Select 选择本层的一篇或多篇笔记，再用 Move 选择目标文件夹并点 Move Here。同名笔记会阻止移动。开发工具可以用启动参数 `--notes` 直接打开同一页面。

@@ -828,7 +828,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				INFOPLIST_FILE = RnotePad/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Rnote;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
@@ -1005,7 +1005,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				INFOPLIST_FILE = RnotePad/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Rnote;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;

@@ -4,6 +4,16 @@ import XCTest
 @testable import RnotePad
 
 final class InputTests: XCTestCase {
+  @MainActor func testToolbarProtectionCoversLongStrokesAndGapsBetweenStrokes() {
+    let guardGesture = ToolbarPalmGuard()
+    XCTAssertFalse(guardGesture.protectsControls(at: 1))
+    guardGesture.pencilContact(down: true, at: 2)
+    XCTAssertTrue(guardGesture.protectsControls(at: 20))
+    guardGesture.pencilContact(down: false, at: 21)
+    XCTAssertTrue(guardGesture.protectsControls(at: 21.2))
+    XCTAssertFalse(guardGesture.protectsControls(at: 21.5))
+  }
+
   @MainActor func testDefaultSeparatesFingerNavigationFromPencilDrawing() throws {
     let canvas = CanvasView(document: NoteDocument())
     for tool in Tool.allCases {

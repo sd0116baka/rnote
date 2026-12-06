@@ -73,6 +73,7 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
   var offset = CGPoint(x: 50, y: 40)
   var selected = Set<UUID>()
   var onStatus: (() -> Void)?
+  var onPencilContact: ((Bool, TimeInterval) -> Void)?
   var onPencilShortcut: ((PencilGesture) -> Void)?
   var onText: ((CGPoint, Element?) -> Void)?
   private var points: [InkPoint] = []
@@ -271,7 +272,9 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     type == .pencil || !pencilOnly
   }
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-    guard activeTouch == nil, let t = touches.first, !(tool == .hand && toolsMode == "move"),
+    let pencil = touches.first { $0.type == .pencil }
+    if let pencil { onPencilContact?(true, pencil.timestamp) }
+    guard activeTouch == nil, let t = pencil ?? touches.first, !(tool == .hand && toolsMode == "move"),
       allowsDrawingInput(t.type)
     else { return }
     if t.type != .pencil && (event?.allTouches?.filter { $0.phase != .ended }.count ?? 1) > 1 {
@@ -378,6 +381,9 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     setNeedsDisplay()
   }
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+    if let pencil = touches.first(where: { $0.type == .pencil }) {
+      onPencilContact?(false, pencil.timestamp)
+    }
     guard let t = activeTouch, touches.contains(t) else { return }
     penAudio.stop()
     if tool == .hand {
@@ -439,7 +445,12 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate, UIPencilInteraction
     setNeedsDisplay()
     onStatus?()
   }
-  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { cancelStroke() }
+  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+    if let pencil = touches.first(where: { $0.type == .pencil }) {
+      onPencilContact?(false, pencil.timestamp)
+    }
+    if let activeTouch, touches.contains(activeTouch) { cancelStroke() }
+  }
   func invalidateCommittedCanvas() {
     cachedKey = ""
     setNeedsDisplay()

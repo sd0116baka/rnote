@@ -1,7 +1,9 @@
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// Mirrors rnote-ui's mainheader.ui, overlays.ui, penpicker.ui and penssidebar.
 final class RnoteWorkbench: UIView {
+  let palmGuard = ToolbarPalmGuard()
   unowned let editor: EditorController
   let overview = UIScrollView()
   var overviewVisible = false
@@ -53,6 +55,11 @@ final class RnoteWorkbench: UIView {
     addSubview(tabsScroll)
     addSubview(stage)
     stage.addSubview(editor.canvas)
+    palmGuard.canvas = editor.canvas
+    addGestureRecognizer(palmGuard)
+    editor.canvas.onPencilContact = { [weak palmGuard] down, time in
+      palmGuard?.pencilContact(down: down, at: time)
+    }
     header.backgroundColor = .secondarySystemBackground
     tabsScroll.backgroundColor = .secondarySystemBackground
     tabsScroll.showsHorizontalScrollIndicator = false
@@ -436,4 +443,61 @@ final class RnoteWorkbench: UIView {
 
 extension EditorController {
   @objc func renameFromHeader() { rename() }
+}
+
+// Only observes direct touches on workbench controls. UIKit retains ownership of
+// the cancelled contact until lift, even if the Pencil lifts before the palm.
+final class ToolbarPalmGuard: UIGestureRecognizer, UIGestureRecognizerDelegate {
+  weak var canvas: CanvasView?
+  private var pencilDown = false
+  private var lastLift = -Double.infinity
+  private var pendingContacts = Set<UITouch>()
+
+  init() {
+    super.init(target: nil, action: nil)
+    allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+    delegate = self
+  }
+
+  func pencilContact(down: Bool, at time: TimeInterval) {
+    pencilDown = down
+    if down {
+      if !pendingContacts.isEmpty && state == .possible { state = .began }
+    } else {
+      lastLift = time
+    }
+  }
+
+  func protectsControls(at time: TimeInterval) -> Bool {
+    pencilDown || time - lastLift < 0.4
+  }
+
+  func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch)
+    -> Bool
+  {
+    guard let target = touch.view, let canvas else { return false }
+    return !target.isDescendant(of: canvas)
+  }
+
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+    pendingContacts.formUnion(touches)
+    if state == .possible && touches.contains(where: { protectsControls(at: $0.timestamp) }) {
+      state = .began
+    }
+  }
+
+  override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+    pendingContacts.subtract(touches)
+    if pendingContacts.isEmpty { state = state == .possible ? .failed : .ended }
+  }
+
+  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+    pendingContacts.subtract(touches)
+    if pendingContacts.isEmpty { state = state == .possible ? .failed : .cancelled }
+  }
+
+  override func reset() {
+    super.reset()
+    pendingContacts.removeAll()
+  }
 }

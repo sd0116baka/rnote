@@ -294,3 +294,25 @@ pub(crate) fn no_subsegments_for_segment_len(len: f64) -> i32 {
         MAX_SUBSEGMENT_ELEMENTS
     }
 }
+
+#[cfg(test)]
+mod incremental_tests {
+    use super::*;
+
+    #[test]
+    fn a_segment_batch_starts_at_the_previous_endpoint() {
+        let start = Element::default();
+        let mut middle = start;
+        middle.pos.x += 4.0;
+        let mut end = middle;
+        end.pos.y += 8.0;
+        let path = PenPath::new_w_segments(
+            start,
+            [Segment::LineTo { end: middle }, Segment::LineTo { end }],
+        );
+        assert_eq!(path.last_segments(2).start, start);
+        assert_eq!(path.last_segments(1).start, middle);
+        assert_eq!(path.last_segments(0).start, end);
+        assert!(path.last_segments(0).segments.is_empty());
+    }
+}
